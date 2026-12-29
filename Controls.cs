@@ -18,11 +18,12 @@ internal sealed partial class Voyage
         switch (view)
         {
             case View.Deck:
-                Add(36,389,165,"Cast  (-5)",Cast);
+                Add(36,389,165,"Depth",Cast);
                 Add(216,389,165,"Chart",()=>{ region=Here.Area; Go(View.Chart); });
                 Add(396,389,165,"Shipyard",()=>Go(View.Yard));
                 Add(576,389,165,"Field log",()=>Go(View.Log));
-                Add(756,389,165,"Go ashore",()=>exitThisMenu());
+                Add(756,389,165,"Go ashore",Ashore);
+                if(last>=0 && Count(last)>0) Add(756,445,165,"Release one",()=>Go(View.Release));
                 if (Has(2)) Add(36,445,165,"Livewell",()=>Go(View.Tank));
                 if (Here.Wreck && Read("salvage")!=day.ToString()) Add(216,445,165,"Salvage",Rescue);
                 if (Rank>=20)
@@ -61,13 +62,12 @@ internal sealed partial class Voyage
                 BackButton();
                 break;
             case View.Cast:
-                Add(710,396,190,"Hook",Hook);
-                Add(710,450,190,"Retrieve",Back);
+                Add(710,396,190,"Fish on deck",FishFromDeck);
+                Add(710,450,190,"Back",Back);
                 break;
-            case View.Reel: break;
-            case View.Landed:
-                Add(230,410,230,"Keep",()=>Land(false));
-                Add(500,410,230,"Release  +20% XP",()=>Land(true));
+            case View.Release:
+                Add(245,360,215,"Keep",Back);
+                Add(495,360,215,"Release",Release);
                 break;
             case View.Tank:
                 if (int.TryParse(Read("pair"),out int pair))
@@ -106,8 +106,7 @@ internal sealed partial class Voyage
 
     private void Back()
     {
-        if (view==View.Deck) exitThisMenu();
-        else if (view==View.Landed) notice="Keep or release your catch first.";
+        if (view==View.Deck) Ashore();
         else Go(View.Deck);
     }
     private void Move(int dir)

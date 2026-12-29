@@ -37,8 +37,8 @@ internal static class Sea
         new("Livewell",13,3200,"Keep a breeding pair"),
         new("Sonar",14,4000,"Identify passing fish"),
         new("Trawl",16,6000,"Net a minnow per new site"),
-        new("Winch",17,7500,"160 m line and faster reel"),
-        new("Lights",18,8500,"Wider hook range in deep waters")
+        new("Winch",17,7500,"160 m line and larger fishing bar"),
+        new("Lights",18,8500,"Less school drift in deep waters")
     };
 
     internal static Site[] Chart(long farm, int day)
@@ -57,20 +57,4 @@ internal static class Sea
         <12 => 15, <16 => 40, <18 => rank>=17 && winch ? 160 : 80, 18 => 160, _ => 300
     };
     internal static int Depth(int area, int band) => Floors[area] * new[]{22,55,89}[band] / 100;
-}
-
-internal sealed class Fight
-{
-    internal float Tension = 32, Progress = 12, Time;
-    internal bool Surge => Time % 3.8f > 2.45f;
-    internal int Step(float dt, bool pull, int strength, bool angler, bool winch)
-    {
-        Time += dt;
-        float strain = (Surge ? 65 : 19) + strength*3;
-        Tension += dt * (pull ? strain * (angler ? .75f : 1) : -41);
-        Tension = Math.Max(0,Tension);
-        Progress += dt * (pull ? (winch ? 29 : 22)/(1+strength*.16f) : Surge ? -7 : -3);
-        if (Tension>=100 || Progress<=0 || Time>=55) return -1;
-        return Progress>=100 ? 1 : 0;
-    }
 }

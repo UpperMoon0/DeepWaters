@@ -9,7 +9,7 @@ namespace DeepWaters;
 
 internal sealed partial class Voyage : IClickableMenu
 {
-    private enum View { Deck, Chart, Yard, Log, Cast, Reel, Career, Tank, Landed }
+    private enum View { Deck, Chart, Yard, Log, Cast, Career, Tank, Release }
     private View view;
     private readonly IValleySkills api;
     private readonly IModHelper helper;
@@ -17,10 +17,10 @@ internal sealed partial class Voyage : IClickableMenu
     private readonly Site[] sites;
     private readonly int day;
     private int pairIndex;
-    private int index, selected, region, page, hooked, stage, track, pose=2;
-    private float clock, depth, deckX=430;
+    private int index, selected, region, page, track, pose=2;
+    private float clock, depth=8, deckX=430;
     private string notice = "";
-    private Fight fight = new();
+
     private Farmer Player => Game1.player;
     private Site Here => sites[index];
     private int Rank => api.GetLevel("Fishing");
@@ -58,7 +58,7 @@ internal sealed partial class Voyage : IClickableMenu
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);
         Layout();
-        Go(View.Deck,"Welcome aboard! Choose Chart to sail or Cast to fish.");
+        Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
 
     private void Go(View target,string message="")
@@ -77,6 +77,7 @@ internal sealed partial class Voyage : IClickableMenu
         if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
         Player.Stamina-=cost;
         index=destination;
+        depth=Sea.Depth(site.Area,0);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (Has(4) && Read("net"+index)!=day.ToString())
         {
@@ -132,64 +133,16 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Cast()
     {
-        if (Player.Stamina<=5) { notice="Rest before another cast."; return; }
-        Player.Stamina-=5;
-        depth=8;
         Go(View.Cast);
     }
 
     private int Fish(int lane) => lane switch { 3 => Boss, 5 => Math.Min(14,Here.Area*3+3), 6 => 10, _ => Here.Area*3+(lane==4 ? Here.School : lane) };
     private float LaneDepth(int lane) => lane==3 ? 285 : lane==5 ? Floor*.38f : lane==6 ? 142 : Sea.Depth(Here.Area,lane==4 ? Here.School : lane);
     private float Swim(int lane) => 354 + 214*MathF.Sin(clock*(.75f+.09f*lane+.11f*Current)+Here.Phase+lane*2);
-    private int Target()
-    {
-        int best=-1;
-        float distance=float.MaxValue;
-        for(int lane=0;lane<7;lane++)
-        {
-            if (!Visible(lane) || LaneDepth(lane)>MaxDepth) continue;
-            float x=Math.Abs(Swim(lane)-354);
-            float y=Math.Abs(LaneDepth(lane)-depth)/Floor;
-            if (x>(Has(6) && Here.Area>=3 ? 128 : 85) || y>.075f) continue;
-            float score=x+y*600;
-            if (score<distance) { best=lane; distance=score; }
-        }
-        return best;
-    }
-
-    private void Hook()
-    {
-        int lane=Target();
-        if (lane<0) { notice="Wait for a fish inside the lure box."; return; }
-        hooked=Fish(lane);
-        if (hooked>=15 && BaitCost>0)
-        {
-            if (Count(Bait)==0) { notice="Bring a "+Sea.Species[Bait].Name+" for bait."; return; }
-            Consume(Bait,1);
-        }
-        stage=1;
-        fight=new Fight();
-        Go(View.Reel);
-    }
-
-    private void Land(bool release)
-    {
-        if (view!=View.Landed) return;
-        if (!release && !Give(hooked)) { notice="Backpack full. Release for XP."; return; }
-        bool first=Read("seen"+hooked)=="";
-        Write("seen"+hooked,1);
-        if (hooked>=15) Write("giant",day);
-        int xp=(hooked>=15 ? 600 : 80+Here.Area*35+hooked%3*10)+(first?100:0);
-        if (Career=="biology") xp+=xp/4;
-        if (release) xp+=xp/5;
-        Player.gainExperience(1,xp);
-        Go(View.Deck,$"{(release?"Released":"Landed")} {Sea.Species[hooked].Name}  +{xp} Fishing XP");
-    }
-
     public override void update(GameTime time)
     {
         base.update(time);
-        if ((int)Game1.stats.DaysPlayed!=day || Game1.currentLocation.Name!="Beach") { exitThisMenu(); return; }
+        if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && Game1.currentLocation.Name!=ModEntry.Boat)) { exitThisMenu(); return; }
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));
@@ -203,15 +156,6 @@ internal sealed partial class Voyage : IClickableMenu
         {
             int dir=(Held(SButton.S,SButton.Down,SButton.DPadDown)?1:0)-(Held(SButton.W,SButton.Up,SButton.DPadUp)?1:0);
             depth=Math.Clamp(depth+dir*dt*Floor*.47f,0,MaxDepth);
-        }
-        if (view!=View.Reel) return;
-        bool pull=Held(SButton.Space,SButton.MouseLeft,SButton.ControllerA);
-        int result=fight.Step(dt,pull,Here.Area+Current+(hooked>=15?stage:0),Career=="angler",Has(5));
-        if (result<0) Go(View.Deck,fight.Tension>=100?"The line snapped!":"The fish escaped.");
-        if (result>0)
-        {
-            if (hooked>=15 && stage<3) { stage++; fight=new Fight(); }
-            else Go(View.Landed);
         }
     }
 }

@@ -28,6 +28,7 @@ public sealed partial class ModEntry : Mod
     {
         settings = helper.ReadConfig<Settings>();
         RegisterChecks();
+        InstallFishing();
         helper.Events.Content.AssetRequested += Assets;
         helper.Events.GameLoop.GameLaunched += (_, _) =>
         {
@@ -41,16 +42,24 @@ public sealed partial class ModEntry : Mod
         };
         helper.Events.Input.ButtonPressed += (_, e) =>
         {
-            if (!Context.IsPlayerFree || Game1.currentLocation.Name != "Beach" ||
+            if (!Context.IsPlayerFree || (Game1.currentLocation.Name != "Beach" && Game1.currentLocation.Name!=Boat) ||
                 e.Button != settings.BoardKey || helper.Input.IsSuppressed(e.Button)) return;
             helper.Input.Suppress(e.Button);
-            if (api.GetLevel("Fishing") < 11) Game1.showRedMessage("Offshore trips unlock at Fishing 11.");
+            if(Game1.currentLocation.Name==Boat)
+            {
+                if(Active.Value is { } voyage) voyage.OpenDeck();
+                else Game1.warpFarmer("Beach",27,33,2);
+            }
+            else if (api.GetLevel("Fishing") < 11) Game1.showRedMessage("Offshore trips unlock at Fishing 11.");
             else if (!Game1.player.Items.Any(i => i is FishingRod)) Game1.showRedMessage("Bring a fishing rod to board.");
-            else Game1.activeClickableMenu = new Voyage(api, helper);
+            else (Active.Value = new Voyage(api, helper)).OpenDeck();
         };
         helper.Events.Display.RenderedHud += (_, e) =>
         {
-            if (Context.IsPlayerFree && Game1.currentLocation.Name == "Beach" && api.GetLevel("Fishing") >= 11)
+            if (Context.IsPlayerFree && Game1.currentLocation.Name==Boat)
+                StardewValley.Menus.IClickableMenu.drawHoverText(e.SpriteBatch, $"{settings.BoardKey}  Deck    {Active.Value?.Status}",
+                    Game1.smallFont,overrideX:12,overrideY:90);
+            else if (Context.IsPlayerFree && Game1.currentLocation.Name == "Beach" && api.GetLevel("Fishing") >= 11)
                 StardewValley.Menus.IClickableMenu.drawHoverText(e.SpriteBatch, $"{settings.BoardKey}  Board the Tidefin",
                     Game1.smallFont, overrideX: 12, overrideY: 90);
         };
@@ -63,8 +72,18 @@ public sealed partial class ModEntry : Mod
         Game1.addHUDMessage(new HUDMessage($"Willy: Bring a rod to the Beach and press {settings.BoardKey} to sail!", 2));
     }
 
-    private static void Assets(object? sender, AssetRequestedEventArgs e)
+    private void Assets(object? sender, AssetRequestedEventArgs e)
     {
+        if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))
+            e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Boat]=new()
+            {
+                DisplayName="Tidefin", CreateOnLoad=new() { MapPath=Helper.ModContent.GetInternalAssetName("assets/Tidefin.tmx").BaseName }
+            });
+        if(e.NameWithoutLocale.IsEquivalentTo("Data/Fish"))
+            e.Edit(a=>{
+                var fish=a.AsDictionary<string,string>().Data;
+                for(int i=0;i<17;i++) fish[Sea.Id(i)]=Voyage.FishData(i);
+            });
         const string texture = "Mods/NsTut.DeepWaters/Catch";
         if (e.NameWithoutLocale.IsEquivalentTo(texture))
             e.LoadFromModFile<Texture2D>("assets/catch.png", AssetLoadPriority.Exclusive);
@@ -78,7 +97,7 @@ public sealed partial class ModEntry : Mod
                     data[Sea.Id(i)] = new ObjectData {
                         Name=Sea.Id(i), DisplayName=fish.Name, Description=fish.Note,
                         Texture=texture, SpriteIndex=i, Type="Basic", Category=i==17 ? -8 : -4,
-                        Price=fish.Price, ExcludeFromRandomSale=true, ExcludeFromShippingCollection=true
+                        Price=fish.Price, ExcludeFromRandomSale=true, ExcludeFromFishingCollection=true, ExcludeFromShippingCollection=true
                     };
                 }
             });

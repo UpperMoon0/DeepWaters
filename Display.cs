@@ -33,14 +33,6 @@ internal sealed partial class Voyage
             b.Draw(icons,R(x,y,size,size),new Rectangle(16*id,0,16,16),tint??Color.White);
         void Water(int x,int y,int w,int h) =>
             b.Draw(sea,R(x,y,w,h),new Rectangle(0,Here.Area*120,220,120),Color.White);
-        void Meter(string name,float value,int y,Color color)
-        {
-            Text(name,100,y,Paper);
-            Box(258,y-2,594,26,Dim);
-            Box(260,y,590,22,Panel);
-            Box(260,y,Math.Clamp((int)(value*5.9f),0,590),22,color);
-        }
-
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.62f);
         Box(-5,-5,970,580,Ink);
         Box(-2,-2,964,574,Gold);
@@ -48,7 +40,7 @@ internal sealed partial class Voyage
         Box(5,5,950,55,Panel);
         string title=view switch {
             View.Deck=>"Tidefin",View.Yard=>"Shipyard",View.Log=>"Field log",View.Chart=>"Sea chart",
-            View.Cast=>"Depth fishing",View.Reel=>"On the line",View.Landed=>"Catch",View.Tank=>"Livewell",_=>"Specialization"
+            View.Cast=>"Set line depth",View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
         };
         Text(title,32,15,Gold,258,1.28f);
         Text($"{Sea.Areas[Here.Area]}  /  {(char)('A'+index%3)}",310,20,Paper,285);
@@ -137,7 +129,7 @@ internal sealed partial class Voyage
                     Text($"{Floor*i/4}m",40,y,Paper);
                 }
                 int hookY=109+(int)(depth*350/Floor);
-                int target=Target();
+                int target=Nearest(true);
                 for(int i=0;i<7;i++)
                 {
                     if(!Visible(i)) continue;
@@ -145,33 +137,20 @@ internal sealed partial class Voyage
                     int size=i==3?88:48;
                     Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.24f:i==target?Gold:Has(3)?Color.White:Ink*.87f);
                 }
-                int range=Has(6)&&Here.Area>=3?128:85;
+                int range=85;
                 Box(354-range,hookY-26,range*2,52,(target>=0?Gold:Aqua)*.28f);
                 Box(353,94,2,hookY-94,Paper);
                 Box(349,hookY-5,10,10,Gold);
                 Text($"{(int)depth} / {MaxDepth} m",709,97,Gold,200,1.35f);
                 Text("Click water or use",709,162,Paper,212);
                 Text("W / S to set depth.",709,191,Paper,212);
-                Text("Hook when gold.",709,236,Paper);
+                Text("Gold marks target",709,236,Paper);
                 if (MaxDepth<Floor) Text("40 m at Fishing 12",709,264,Gold,210);
-                Text(target<0?"Waiting...":Has(3)?Sea.Species[Fish(target)].Name:"Hook now!",709,308,Aqua,210);
+                Text(Has(3)?Sea.Species[Fish(target)].Name:"School selected",709,308,Aqua,210);
                 break;
-            case View.Reel:
-                Water(35,78,890,198);
-                Icon(hooked,390+(int)(Math.Sin(clock*4)*95),102,150);
-                Box(48,93,310,44,Ink*.76f);
-                Box(592,209,320,48,Ink*.76f);
-                Text(Sea.Species[hooked].Name+(hooked>=15?$"   {stage}/3":""),58,101,Paper,310,1.2f);
-                Text(fight.Surge?"SURGE! Release":"Hold to reel",605,215,Gold,300,1.2f);
-                Meter("Tension",fight.Tension,320,fight.Tension>75?Color.Salmon:Gold);
-                Meter("Landed",fight.Progress,375,Aqua);
-                Text("Hold Space or left mouse to reel. Release before tension fills.",96,447,Paper);
-                Text("Keep some progress or the fish escapes.",96,487,Dim);
-                break;
-            case View.Landed:
-                Icon(hooked,400,95,160);
-                Text(Sea.Species[hooked].Name+"    "+Sea.Species[hooked].Price+"g base",327,280,Gold,465,1.2f);
-                Text(Sea.Species[hooked].Note,230,338,Paper,580);
+            case View.Release:
+                Icon(last,410,100,140);
+                Text($"Release one {Sea.Species[last].Name} from your pack for {releaseXp} Fishing XP?",180,265,Paper,635);
                 break;
             case View.Career:
                 Text("Permanent specialization",95,125,Gold,700,1.3f);
@@ -193,6 +172,7 @@ internal sealed partial class Voyage
                 break;
         }
         void BackButtonHint() { if(notice=="") Text("Esc to return to deck",36,515,Dim); }
+        if(view==View.Cast) Text("Choose a depth, then cast with your rod on the boat. Currents can bring other fish.",36,515,Paper);
         if(notice!="") Text(notice,36,515,Gold,730);
         Point mouse=Local(Game1.getMouseX(),Game1.getMouseY());
         for(int i=0;i<commands.Count;i++)

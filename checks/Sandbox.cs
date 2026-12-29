@@ -1,3 +1,4 @@
+using StardewValley.Tools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
@@ -14,7 +15,10 @@ public sealed partial class ModEntry
         string file=Path.Combine(Helper.DirectoryPath,"result.txt");
         if (!File.Exists(Path.Combine(Helper.DirectoryPath,"run-in-sandbox"))) return;
         bool boot=false;
-        int step=0,wait=0;
+        int step=0,wait=0,baseCount=0;
+        FishingRod rod=null!;
+        string caught="";
+        int timeout=0;
         Voyage? trip=null;
         string? capture=null;
         Helper.Events.GameLoop.UpdateTicked += (_,e)=>{
@@ -58,18 +62,78 @@ public sealed partial class ModEntry
                         Game1.player.experiencePoints[1]=xp;
                         if(api.GetLevel("Fishing")!=i) throw new Exception("At "+i);
                     }
-                    trip=new Voyage(api,Helper);
+                    if (Game1.getLocationFromName(Boat)==null) throw new Exception("No boat");
+                    rod=new FishingRod(3);
+                    Game1.player.Items[0]=rod;
+                    Game1.player.CurrentToolIndex=0;
+                    rod.attachments[0]=(StardewValley.Object)ItemRegistry.Create("(O)DeluxeBait",10);
+                    rod.attachments[1]=(StardewValley.Object)ItemRegistry.Create("(O)695");
+                    trip=Active.Value=new Voyage(api,Helper);
                     Game1.activeClickableMenu=trip;
-                    trip.Check();
+                    trip.Check(rod);
                 }
-                if(Game1.activeClickableMenu!=trip) throw new Exception($"Closed at {step} in {Game1.currentLocation.Name} {Game1.activeClickableMenu}"); capture=trip!.Screen(step++);
-                if(capture==null) { File.WriteAllText(file,"PASS"); Game1.game1.Exit(); }
-                wait=5;
+                if (++timeout>800) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
+                if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
+                var player=Game1.player;
+                var location=Game1.currentLocation;
+                switch(step)
+                {
+                    case 8: trip!.Launch();step++;wait=30;break;
+                    case 9:
+                        if(location.Name!=Boat || !location.isTileFishable(24,24) || location.isTileFishable(24,19)
+                            || location.isTilePassable(new Vector2(24,20)) || !location.isTilePassable(new Vector2(24,19)))
+                            throw new Exception("Map or water failed "+location.Name);
+                        player.caughtFish("(O)145",10,false,1);
+                        player.faceDirection(2);
+                        rod.beginUsing(location,0,0,player);
+                        rod.isTimingCast=false;
+                        rod.bobber.Set(new Vector2(24,24)*64);
+                        rod.DoFunction(location,0,0,0,player);
+                        if(!rod.isFishing) throw new Exception("Cast failed");
+                        rod.isNibbling=true;
+                        rod.fishingNibbleAccumulator=20;
+                        rod.DoFunction(location,0,0,0,player);
+                        step++;break;
+                    case 10:
+                        if(Game1.activeClickableMenu is not BobberBar bar) return;
+                        caught=bar.whichFish;
+                        if(!caught.StartsWith("NsTut.DeepWaters_")) throw new Exception("Wrong fish "+caught);
+                        baseCount=player.Items.CountId("(O)"+caught);
+                        step++;wait=28;break;
+                    case 11:
+                        var native=(BobberBar)Game1.activeClickableMenu;
+                        if(native.bobberBarHeight!=96+80+24+12+12) throw new Exception("Bar "+native.bobberBarHeight);
+                        capture="Native";step++;wait=5;break;
+                    case 12:
+                        var end=(BobberBar)Game1.activeClickableMenu;
+                        end.distanceFromCatching=1.01f;
+                        step++;break;
+                    case 13:
+                        if(!rod.fishCaught) return;
+                        if(!player.modData.ContainsKey(Sea.Key+"seen"+caught.Split('_').Last())) throw new Exception("No field record");
+                        rod.doneHoldingFish(player);step++;wait=30;break;
+                    case 14:
+                        if(player.Items.CountId("(O)"+caught)!=baseCount+1 || rod.GetBait()?.Stack!=9)
+                            throw new Exception("Inventory or bait "+rod.GetBait()?.Stack+" count="+player.Items.CountId("(O)"+caught));
+                        trip!.OpenDeck();
+                        trip.Return();step++;wait=30;break;
+                    case 15:
+                        if(location.Name!="Beach") throw new Exception("Return failed");
+                        File.WriteAllText(file,"PASS "+caught);
+                        Game1.game1.Exit();break;
+                }
             }
             catch(Exception ex) {File.WriteAllText(file,ex.ToString());Game1.game1.Exit();}
         };
+        Helper.Events.Display.Rendered+=(_,e)=>{
+            if(capture!="Native" || --wait>2) return;
+            var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
+            using var output=File.Create(Path.Combine(Helper.DirectoryPath,"Native.png"));
+            rt.SaveAsPng(output,rt.Width,rt.Height);
+            capture=null;
+        };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || --wait>2) return;
+            if(capture==null || capture=="Native" || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();
@@ -87,7 +151,9 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    internal void Check()
+    internal void Launch()=>FishFromDeck();
+    internal void Return()=>Ashore();
+    internal void Check(FishingRod rod)
     {
         void Check(bool ok,string msg) { if(!ok) throw new Exception(msg); }
         for(int i=0;i<18;i++)
@@ -99,14 +165,6 @@ internal sealed partial class Voyage
         {
             var chart=Sea.Chart(123,i);
             Check(chart.SequenceEqual(Sea.Chart(123,i)) && chart.Count(s=>s.Wreck)==1,"chart");
-        }
-        for(int i=0;i<=9;i++)
-        {
-            var battle=new Fight();
-            int result=0;
-            for(int t=0;t<3500 && result==0;t++)
-                result=battle.Step(1f/60,!battle.Surge && battle.Tension<78,i,false,i>4);
-            Check(result==1,"unwinnable "+i);
         }
         Player.experiencePoints[1]=20000;
         Check(MaxDepth==15 && Rank==11,"first trip");
@@ -126,34 +184,13 @@ internal sealed partial class Voyage
         Rescue(); Rescue();
         Check(Count(17)==1,"salvage");
         Sail(0);
-        Cast();
-        depth=LaneDepth(0);
-        clock=-Here.Phase/.75f;
-        for(int i=0;i<500 && Target()<0;i++) clock+=.03f;
-        Check(Target()>=0,"no fish");
-        Hook();
-        Check(view==View.Reel,"hook");
-        int old=Count(hooked),xp=Player.experiencePoints[1];
-        fight.Progress=101;
-        update(new GameTime(TimeSpan.Zero,TimeSpan.FromSeconds(.01)));
-        Check(view==View.Landed,"land");
-        Land(false); Land(false);
-        Check(Count(hooked)==old+1 && Player.experiencePoints[1]>xp,"catch and XP");
+        Give(0);
         Tank();
         Check(Read("pair")!="","stock");
         Write("spawn",day);
         int before=Count(0);
         Tank();Tank();
         Check(Count(0)==before+1,"breed");
-        var backup=Player.Items.ToArray();
-        for(int i=0;i<Player.MaxItems;i++) Player.Items[i]=ItemRegistry.Create("(O)388",999);
-        Go(View.Landed);
-        xp=Player.experiencePoints[1];
-        Land(false);
-        Check(view==View.Landed && Player.experiencePoints[1]==xp,"full backpack");
-        for(int i=0;i<backup.Length;i++) Player.Items[i]=backup[i];
-        Land(true);
-        Check(Player.experiencePoints[1]>xp,"release");
         for(int i=0;i<3;i++)
         {
             Sail((track+1)*3+Trail);
@@ -162,22 +199,14 @@ internal sealed partial class Voyage
         Sail(12+Trail);
         Check(Giant,"trail");
         depth=285;
-        for(int i=0;i<500 && Target()!=3;i++) clock+=.03f;
-        Check(Target()==3,"boss target");
-        Hook();
-        Check(view!=View.Reel,"bait gate");
+        Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");
         Give(Bait);
-        Hook();
-        Check(view==View.Reel && Count(Bait)==0,"paid bait");
-        for(int i=1;i<=3;i++)
-        {
-            Check(stage==i,"stage");
-            fight.Progress=101;
-            update(new GameTime(TimeSpan.Zero,TimeSpan.FromSeconds(.01)));
-        }
-        Check(view==View.Landed,"giant landing");
-        Land(false);
-        Check(Count(Boss)==1 && !Giant,"daily giant");
+        Check(Bite(rod).ItemId==Sea.Id(Boss) && Count(Bait)==0,"bait");
+        var boss=new BobberBar(Sea.Id(Boss),.8f,false,new(),null,true);
+        foreach(float progress in new[]{.3f,.6f,.9f}) {boss.distanceFromCatching=progress;Tune(boss);}
+        Check(phase==3 && boss.motionType==1,"three stages");
+        Record("(O)"+Sea.Id(Boss));
+        Check(!Giant,"daily");
         Sail(0);
         foreach (var path in new[]{"biology","angler"})
         {
@@ -194,13 +223,13 @@ internal sealed partial class Voyage
         Write("specialty","");
         clock=0;
         depth=8;
-        fight=new Fight();
+
     }
     internal string? Screen(int i)
     {
         if(i>9) return null;
         var mode=(View)(i-1);
-        if(mode==View.Reel) index=12;
+
         Go(mode);
         return mode.ToString();
     }
