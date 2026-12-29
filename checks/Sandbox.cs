@@ -10,7 +10,7 @@ namespace DeepWaters;
 // Compiled only for the disposable test farm. Never include in distribution builds.
 public sealed partial class ModEntry
 {
-    private static void VerifyWaters(Farmer p)
+    private static void VerifyWaters(Farmer p,string testDirectory)
     {
         foreach(var f in Rarity.All)
         {
@@ -52,11 +52,32 @@ public sealed partial class ModEntry
                     bar.distanceFromCatching=t<100?.3f:.6f;
                     if(fight.Copies!=(t<100?1:2)) throw new Exception("Copies");
                 }
-                if(f.Id=="BramblePike" && t==138 && bar.bobberSpeed>=0) throw new Exception("Pike lunge");
+
                 if(f.Id=="Wickfin" && t==140 && bar.bobberBarHeight>=height) throw new Exception("Pulse");
             }
             if(bar.bobberBarHeight!=height) throw new Exception("Restore");
         }
+        var results=new List<string>();
+        p.professions.Add(6);p.professions.Add(8);
+        foreach(var fish in Rarity.All)
+            results.Add(fish.Name+" "+string.Join(", ",new[]{0,1,2,4}.Select(q=>ItemRegistry.Create("(O)"+fish.ItemId,1,q).sellToStorePrice())));
+        for(int attempt=0;attempt<12;attempt++)
+        {
+            var pike=new BobberBar(Rarity.All[1].ItemId,.8f,false,new(),null,true){scale=1,fadeIn=false};
+            var encounter=new Encounter(pike,1);
+            for(int i=0;i<85;i++) encounter.Advance();
+            pike.bobberPosition=new float[]{10,150,265,267,395,523}[attempt%6];
+            pike.bobberSpeed=0;
+            var time=new GameTime(TimeSpan.Zero,TimeSpan.FromSeconds(1.0/60));
+            int dir=pike.bobberPosition>266?-1:1;
+            for(int i=0;i<18;i++){encounter.Advance();pike.update(time);}
+            float start=pike.bobberPosition;
+            for(int i=0;i<12;i++){encounter.Advance();pike.update(time);}
+            float distance=(pike.bobberPosition-start)*dir;
+            results.Add($"Dash {start:F0} -> {pike.bobberPosition:F0}, {distance:F0} pixels");
+            if(distance<250 || distance>375) throw new Exception(results.Last());
+        }
+        File.WriteAllLines(Path.Combine(testDirectory,"measurements.txt"),results);
         Game1.timeOfDay=1100;
     }
 
@@ -171,7 +192,7 @@ public sealed partial class ModEntry
                     case 15:
                         if(location.Name!="Beach") throw new Exception("Return failed");
                         player.experiencePoints[1]=15000;
-                        VerifyWaters(player);
+                        VerifyWaters(player,Helper.DirectoryPath);
                         Game1.activeClickableMenu=new RareGuide(Helper);
                         capture="Guide";step++;wait=5;break;
                     case 16:
@@ -224,7 +245,7 @@ public sealed partial class ModEntry
                             throw new Exception("Bar "+rareIndex+" "+test.difficulty);
                         test.bobberPosition=275;
                         test.distanceFromCatching=.62f;
-                        for(int i=0;i<new[]{35,99,125}[rareIndex];i++) encounter.Value.Advance();
+                        for(int i=0;i<new[]{35,82,125}[rareIndex];i++) encounter.Value.Advance();
                         capture="Rare"+rareIndex;
                         step++;wait=5;break;
                     case 18:

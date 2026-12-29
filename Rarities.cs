@@ -133,20 +133,7 @@ internal sealed class Encounter
     {
         if(!Playing) return;
         tick++;
-        if(species==1)
-        {
-            if(Cycle==95) direction=Bar.bobberPosition>266 ? -1 : 1;
-            if(Cycle is >=95 and <138)
-            {
-                Bar.bobberTargetPosition=Bar.bobberPosition;
-                Bar.bobberSpeed*=.55f;
-            }
-            if(Cycle==138)
-            {
-                Bar.bobberTargetPosition=Math.Clamp(Bar.bobberPosition+direction*225,0,532);
-                Bar.bobberSpeed=direction*14;
-            }
-        }
+        if(species==1) AdvancePike();
         if(species==2)
         {
             // Remove only our contribution, preserving buffs and tackle.
@@ -157,6 +144,45 @@ internal sealed class Encounter
             Bar.bobberBarPos=Math.Clamp(Bar.bobberBarPos+(cut-removed)*.5f,0,568-Bar.bobberBarHeight);
             removed=cut;
         }
+    }
+
+    private const int Windup=18, Burst=12;
+    private int warningAt=86;
+    private float launch, destination;
+    private bool Warning => tick>=warningAt && tick<warningAt+Windup;
+
+    private void AdvancePike()
+    {
+        int frame=tick-warningAt;
+        if(frame<0) return;
+        if(frame==0) direction=Bar.bobberPosition>266 ? -1 : 1;
+        if(frame<Windup)
+        {
+            // Coil away from the arrows instead of resting in the catch bar.
+            Bar.bobberTargetPosition=Bar.bobberPosition;
+            Bar.bobberSpeed=-direction*1.65f;
+            return;
+        }
+
+        int step=frame-Windup;
+        if(step==0)
+        {
+            launch=Bar.bobberPosition;
+            destination=Math.Clamp(launch+direction*360,4,528);
+        }
+        if(step<Burst)
+        {
+            // The native bar damps speed every tick. Steer toward the next
+            // point of the burst so random retargets cannot cancel it.
+            float t=(step+1f)/Burst;
+            float next=MathHelper.Lerp(launch,destination,t*(1.65f-.65f*t));
+            Bar.bobberTargetPosition=Bar.bobberPosition;
+            Bar.bobberSpeed=Math.Clamp((next-Bar.bobberPosition)*1.25f,-64,64);
+            return;
+        }
+        Bar.bobberSpeed*=.15f;
+        Bar.bobberTargetPosition=-1;
+        warningAt=tick+Game1.random.Next(118,161);
     }
 
     internal void Draw(SpriteBatch b,Texture2D icons)
@@ -180,7 +206,7 @@ internal sealed class Encounter
                         Color.White*opacity,0,new Vector2(10),2,SpriteEffects.None,.88f);
                 }
             }
-            else if(species==1 && Cycle is >=95 and <138)
+            else if(species==1 && Warning)
                 b.Draw(icons,origin+new Vector2(-45,Bar.bobberPosition+direction*20),new Rectangle(48,0,16,16),
                     Color.White,0,new Vector2(8),2,direction<0?SpriteEffects.None:SpriteEffects.FlipVertically,.9f);
             else if(species==2 && Cycle is >=72 and <198)
