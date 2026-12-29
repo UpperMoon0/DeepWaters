@@ -4,6 +4,20 @@
 
 Take the Tidefin offshore, follow moving schools through five regions, and raise Fishing from 10 to 20. A SMAPI expansion for [Valley Skills](https://github.com/UpperMoon0/ValleySkills).
 
+## Rare fish at Fishing 10
+
+![Mirage Veil, Bramble Pike and Wickfin](assets/waters.png)
+
+Equip a rod and press **G** to open the illustrated guide. You can rebind GuideKey in config.json. Fish directly in these waters, even before unlocking the boat. The three species use the native fishing bar. Catching them is optional for vanilla collection completion.
+
+| Fish | Where and when | Difficulty | Base price | How to land it |
+| --- | --- | ---: | ---: | --- |
+| Mirage Veil | Desert, northwest pond, 10 am to 6 pm | 108 | 3,200g | Follow the fully opaque fish. One reflection becomes two at 50% progress. Only the real one counts. |
+| Bramble Pike | Secret Woods pond, 6 am to noon | 96 | 2,650g | The pike pauses, then lunges in the direction of the green arrows. Start moving before it springs. |
+| Wickfin | Witch’s Swamp, 6 pm to 2 am, after the henchman leaves | 112 | 3,800g | A blue flame warns that your green bar will contract by 30%. Keep the fish centered until the bar recovers. |
+
+All three appear in every season at permanent Fishing 10 or above. The base spawn roll is 12%, or 20% with a Curiosity Lure, before other catch selection rules. Training rods are excluded. Each species stops biting for that farmer after a successful catch until the next day. Misses have no daily limit.
+
 ## First trip
 
 Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. Bring any fishing rod to the Beach at Fishing 11 and press **B**. Change BoardKey in config.json to rebind it.
@@ -47,4 +61,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. Never distribute the test build.
 
-Version 0.2.0 is a single-player preview. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Multiplayer, gamepad-only play and compatibility with other Fishing progression providers are unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.3.0 is a single-player preview. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Multiplayer, gamepad-only play and compatibility with other Fishing progression providers are unverified. Back up saves before testing or removing mods that supply custom items.

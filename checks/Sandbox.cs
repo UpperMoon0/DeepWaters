@@ -10,6 +10,56 @@ namespace DeepWaters;
 // Compiled only for the disposable test farm. Never include in distribution builds.
 public sealed partial class ModEntry
 {
+    private static void VerifyWaters(Farmer p)
+    {
+        foreach(var f in Rarity.All)
+        {
+            var water=Game1.getLocationFromName(f.Map);
+            if(water==null || !Game1.locationData[f.Map].Fish.Any(x=>x.Id==f.ItemId)) throw new Exception("Missing "+f.Map);
+            Game1.timeOfDay=f.Start;
+            if(f.Map=="WitchSwamp")
+            {
+                if(f.Available) throw new Exception("Quest override");
+                p.mailReceived.Add("henchmanGone");
+            }
+            p.fishingLevel.Value=9;
+            if(f.Available) throw new Exception("Level 9");
+            p.fishingLevel.Value=10;
+            if(!f.Available) throw new Exception("Locked "+f.Map);
+            int rolls=0;
+            for(int x=0;x<water.Map.Layers[0].LayerWidth && rolls==0;x++)
+                for(int y=0;y<water.Map.Layers[0].LayerHeight && rolls==0;y++)
+                {
+                    if(!water.isTileFishable(x,y)) continue;
+                    for(int i=0;i<150;i++)
+                    {
+                        var fish=water.getFish(20,null,3,p,0,new Vector2(x,y));
+                        if(fish?.ItemId==f.ItemId && fish.TryGetTempData<bool>("IsBossFish",out var boss) && boss) rolls++;
+                    }
+                    if(rolls==0) throw new Exception("No bites "+f.Map);
+                }
+            if(rolls==0) throw new Exception("No water "+f.Map);
+            Game1.timeOfDay=f.End;
+            if(f.Available) throw new Exception("End time");
+            var bar=new BobberBar(f.ItemId,.8f,false,new(),null,true){scale=1,fadeIn=false,bobberPosition=340};
+            var fight=new Encounter(bar,Rarity.Index(f.ItemId));
+            int height=bar.bobberBarHeight;
+            for(int t=1;t<=216;t++)
+            {
+                fight.Advance();
+                if(f.Id=="MirageVeil")
+                {
+                    bar.distanceFromCatching=t<100?.3f:.6f;
+                    if(fight.Copies!=(t<100?1:2)) throw new Exception("Copies");
+                }
+                if(f.Id=="BramblePike" && t==138 && bar.bobberSpeed>=0) throw new Exception("Pike lunge");
+                if(f.Id=="Wickfin" && t==140 && bar.bobberBarHeight>=height) throw new Exception("Pulse");
+            }
+            if(bar.bobberBarHeight!=height) throw new Exception("Restore");
+        }
+        Game1.timeOfDay=1100;
+    }
+
     partial void RegisterChecks()
     {
         string file=Path.Combine(Helper.DirectoryPath,"result.txt");
@@ -18,7 +68,8 @@ public sealed partial class ModEntry
         int step=0,wait=0,baseCount=0;
         FishingRod rod=null!;
         string caught="";
-        int timeout=0;
+        int timeout=0,rareIndex=0;
+        Vector2 cast=Vector2.Zero;
         Voyage? trip=null;
         string? capture=null;
         Helper.Events.GameLoop.UpdateTicked += (_,e)=>{
@@ -72,7 +123,7 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=trip;
                     trip.Check(rod);
                 }
-                if (++timeout>800) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
+                if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
                 var player=Game1.player;
                 var location=Game1.currentLocation;
@@ -119,21 +170,90 @@ public sealed partial class ModEntry
                         trip.Return();step++;wait=30;break;
                     case 15:
                         if(location.Name!="Beach") throw new Exception("Return failed");
-                        File.WriteAllText(file,"PASS "+caught);
+                        player.experiencePoints[1]=15000;
+                        VerifyWaters(player);
+                        Game1.activeClickableMenu=new RareGuide(Helper);
+                        capture="Guide";step++;wait=5;break;
+                    case 16:
+                        Game1.exitActiveMenu();
+                        var rare=Rarity.All[rareIndex];
+                        Game1.timeOfDay=rare.Start+20;
+                        var map=Game1.getLocationFromName(rare.Map);
+                        var spots=new List<(int X,int Y,int Distance)>();
+                        for(int x=1;x<map.Map.Layers[0].LayerWidth-1;x++)
+                        for(int y=1;y<map.Map.Layers[0].LayerHeight-6;y++)
+                        {
+                            if(!map.isTileLocationOpen(new Vector2(x,y)) || !map.isTilePassable(new Vector2(x,y))) continue;
+                            for(int d=3;d<=5;d++)
+                                if(map.isTileFishable(x,y+d) && map.isTileFishable(x+1,y+d) && map.isTileFishable(x-1,y+d)
+                                    && map.isTileFishable(x,y+d-1) && map.isTileFishable(x,y+d+1))
+                                    spots.Add((x,y,d));
+                        }
+                        if(spots.Count==0) throw new Exception("No south-facing cast "+rare.Map);
+                        var shore=spots.OrderByDescending(v=>v.Distance).ThenBy(v=>v.Y).First();
+                        cast=new Vector2(shore.X,shore.Y+shore.Distance);
+                        Game1.warpFarmer(rare.Map,shore.X,shore.Y,2);
+                        step=21;wait=40;break;
+                    case 21:
+                        var specimen=Rarity.All[rareIndex];
+                        if(location.Name!=specimen.Map) throw new Exception("Warp "+location.Name);
+                        player.faceDirection(2);
+                        rod.beginUsing(location,0,0,player);
+                        rod.isTimingCast=false;
+                        rod.bobber.Set(cast*64);
+                        rod.DoFunction(location,0,0,0,player);
+                        if(!rod.isFishing) throw new Exception("Unable to cast "+location.Name);
+                        // Make this one scripted hook deterministic after testing normal rates above.
+                        var entry=Game1.locationData[specimen.Map].Fish.Single(x=>x.Id==specimen.ItemId);
+                        float chance=entry.Chance;
+                        try
+                        {
+                            entry.Chance=1;
+                            rod.isNibbling=true;
+                            rod.fishingNibbleAccumulator=30;
+                            rod.DoFunction(location,0,0,0,player);
+                        }
+                        finally { entry.Chance=chance; }
+                        step=22;break;
+                    case 22:
+                        if(Game1.activeClickableMenu is BobberBar) {step=17;wait=26;}
+                        break;
+                    case 17:
+                        var test=(BobberBar)Game1.activeClickableMenu;
+                        if(!test.bossFish || test.difficulty!=Rarity.All[rareIndex].Difficulty || encounter.Value?.Bar!=test)
+                            throw new Exception("Bar "+rareIndex+" "+test.difficulty);
+                        test.bobberPosition=275;
+                        test.distanceFromCatching=.62f;
+                        for(int i=0;i<new[]{35,99,125}[rareIndex];i++) encounter.Value.Advance();
+                        capture="Rare"+rareIndex;
+                        step++;wait=5;break;
+                    case 18:
+                        ((BobberBar)Game1.activeClickableMenu).distanceFromCatching=1.01f;
+                        step++;break;
+                    case 19:
+                        if(!rod.fishCaught) return;
+                        if(!Rarity.All[rareIndex].Landed) throw new Exception("Daily lock "+rareIndex);
+                        rod.doneHoldingFish(player);
+                        step++;wait=25;break;
+                    case 20:
+                        var landed=Rarity.All[rareIndex];
+                        if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
+                        if(++rareIndex<3) {step=16; break;}
+                        File.WriteAllText(file,"PASS "+caught+" and three rare catches");
                         Game1.game1.Exit();break;
                 }
             }
             catch(Exception ex) {File.WriteAllText(file,ex.ToString());Game1.game1.Exit();}
         };
         Helper.Events.Display.Rendered+=(_,e)=>{
-            if(capture!="Native" || --wait>2) return;
+            if(capture==null || (capture!="Native" && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
-            using var output=File.Create(Path.Combine(Helper.DirectoryPath,"Native.png"));
+            using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture=="Native" || --wait>2) return;
+            if(capture==null || capture=="Native" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();

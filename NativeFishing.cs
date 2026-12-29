@@ -41,7 +41,10 @@ public sealed partial class ModEntry
 
     private static void RecordCatch(FishingRod __instance)
     {
-        if (Game1.currentLocation?.Name==Boat && Game1.player.CurrentTool==__instance && __instance.fishCaught)
+        if(Game1.player?.CurrentTool!=__instance || !__instance.fishCaught) return;
+        int index=Array.FindIndex(Rarity.All,f=>"(O)"+f.ItemId==__instance.whichFish.QualifiedItemId);
+        if(index>=0) Game1.player.modData[Rarity.All[index].TodayKey]=Game1.stats.DaysPlayed.ToString();
+        if (Game1.currentLocation?.Name==Boat)
             Active.Value?.Record(__instance.whichFish.QualifiedItemId);
     }
 }

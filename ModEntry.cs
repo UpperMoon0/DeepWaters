@@ -16,6 +16,7 @@ public interface IValleySkills
 
 public sealed class Settings
 {
+    public SButton GuideKey { get; set; } = SButton.G;
     public SButton BoardKey { get; set; } = SButton.B;
 }
 
@@ -29,6 +30,7 @@ public sealed partial class ModEntry : Mod
         settings = helper.ReadConfig<Settings>();
         RegisterChecks();
         InstallFishing();
+        InstallRarities();
         helper.Events.Content.AssetRequested += Assets;
         helper.Events.GameLoop.GameLaunched += (_, _) =>
         {
