@@ -1,0 +1,19 @@
+{
+  "Id": "Fishing", "Name": "Fishing", "Icon": "(O)NsTut.DeepWaters_0", "MaxLevel": 20,
+  "XpPerLevel": {
+    "11": 5000, "12": 5500, "13": 6000, "14": 6500, "15": 7000,
+    "16": 7500, "17": 8000, "18": 8500, "19": 9000, "20": 9500
+  },
+  "Rewards": {
+    "11": { "Name": "Coastal Waters", "Description": "Bring a fishing rod to the Beach and press B to board." },
+    "12": { "Name": "Sliding sinker", "Description": "Fish down to 40 m." },
+    "13": { "Name": "Coral Reefs", "Description": "Visit the reef and fit a livewell.", "Icon": "(O)NsTut.DeepWaters_4" },
+    "14": { "Name": "Sonar", "Description": "Fit sonar to identify schools before hooking." },
+    "15": { "Name": "Offshore profession", "Description": "Biologists earn extra research XP. Anglers ease line tension.", "Choices": { "biology": "Marine Biologist", "angler": "Deep Sea Angler" } },
+    "16": { "Name": "Open Ocean", "Description": "Fish to 80 m and fit a trawl.", "Icon": "(O)NsTut.DeepWaters_7" },
+    "17": { "Name": "Power winch", "Description": "Fit a winch for faster reeling and 160 m lines." },
+    "18": { "Name": "Midnight Waters", "Description": "Reach 160 m and fit deck lights.", "Icon": "(O)NsTut.DeepWaters_10" },
+    "19": { "Name": "The Abyss", "Description": "Descend to 300 m and salvage wrecks.", "Icon": "(O)NsTut.DeepWaters_14" },
+    "20": { "Name": "Leviathan hunt", "Description": "Choose a specialization on deck and follow migrating giants." }
+  }
+}

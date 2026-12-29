@@ -1,0 +1,157 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
+using StardewValley;
+
+namespace DeepWaters;
+
+internal sealed partial class Voyage
+{
+    private record Command(Rectangle Rect, string Label, Action Run, bool Enabled);
+    private readonly List<Command> commands=new();
+
+    private void Actions()
+    {
+        commands.Clear();
+        void Add(int x,int y,int w,string title,Action run,bool enabled=true) =>
+            commands.Add(new(new Rectangle(x,y,w,42),title,run,enabled));
+        void BackButton() => Add(780,505,144,"Back",Back);
+        switch (view)
+        {
+            case View.Deck:
+                Add(36,389,165,"Cast  (-5)",Cast);
+                Add(216,389,165,"Chart",()=>{ region=Here.Area; Go(View.Chart); });
+                Add(396,389,165,"Shipyard",()=>Go(View.Yard));
+                Add(576,389,165,"Field log",()=>Go(View.Log));
+                Add(756,389,165,"Go ashore",()=>exitThisMenu());
+                if (Has(2)) Add(36,445,165,"Livewell",()=>Go(View.Tank));
+                if (Here.Wreck && Read("salvage")!=day.ToString()) Add(216,445,165,"Salvage",Rescue);
+                if (Rank>=20)
+                {
+                    Add(396,445,165,"Specialize",()=>Go(View.Career));
+                    if (track<3 && index==(track+1)*3+Trail)
+                        Add(576,445,165,"Track wake",()=>{track++;Go(View.Deck,"Follow the next wake on the chart.");});
+                }
+                break;
+            case View.Chart:
+                for (int i=0;i<5;i++)
+                {
+                    int r=i;
+                    bool open=Rank>=Sea.Gates[i];
+                    Add(35,95+65*i,245,open?Sea.Areas[i]:"Fishing "+Sea.Gates[i],()=>{region=r;Actions();},open);
+                }
+                for (int i=0;i<3;i++)
+                {
+                    int dest=region*3+i;
+                    Add(754,125+94*i,150,dest==index?"Here":$"Sail  (-{Energy(sites[dest])})",()=>Sail(dest),dest!=index);
+                }
+                BackButton();
+                break;
+            case View.Yard:
+                for (int i=0;i<Sea.Parts.Length;i++)
+                {
+                    int part=i;
+                    var gear=Sea.Parts[i];
+                    Add(727,73+i*56,185,Has(i)?"Installed":Rank<gear.Rank?"Fishing "+gear.Rank:gear.Cost+"g",
+                        ()=>Buy(part),!Has(i) && Rank>=gear.Rank);
+                }
+                BackButton();
+                break;
+            case View.Log:
+                Add(36,505,196,page==0?"Next page":"Previous page",()=>page=1-page);
+                BackButton();
+                break;
+            case View.Cast:
+                Add(710,396,190,"Hook",Hook);
+                Add(710,450,190,"Retrieve",Back);
+                break;
+            case View.Reel: break;
+            case View.Landed:
+                Add(230,410,230,"Keep",()=>Land(false));
+                Add(500,410,230,"Release  +20% XP",()=>Land(true));
+                break;
+            case View.Tank:
+                if (int.TryParse(Read("pair"),out int pair))
+                {
+                    Add(265,370,200,"Collect",Tank,day>=int.Parse(Read("spawn")));
+                    Add(495,370,200,"Return pair",()=>{
+                        var item=ItemRegistry.Create("(O)"+Sea.Id(pair),2);
+                        if (!Player.couldInventoryAcceptThisItem(item)) {notice="Make room for two fish.";return;}
+                        Player.addItemToInventoryBool(item);
+                        Write("pair","");
+                        Go(View.Tank,"Pair returned.");
+                    });
+                }
+                else
+                {
+                    Add(230,370,235,"Stock pair",Tank,SelectedPair>=0);
+                    Add(495,370,235,"Next pair",()=>pairIndex=(pairIndex+1)%Pairs.Length,Pairs.Length>1);
+                }
+                BackButton();
+                break;
+            case View.Career:
+                if (Career!=null && Spec=="")
+                {
+                    string[] names=Career=="biology"?new[]{"Naturalist","Oceanographer"}:new[]{"Hunter","Captain"};
+                    for (int i=0;i<2;i++)
+                    {
+                        string choice=names[i];
+                        Add(95+i*410,330,355,choice,()=>{Write("specialty",choice);Go(View.Career);});
+                    }
+                }
+                BackButton();
+                break;
+        }
+        if (commands.Count>selected && !commands[selected].Enabled) Move(1);
+    }
+
+    private void Back()
+    {
+        if (view==View.Deck) exitThisMenu();
+        else if (view==View.Landed) notice="Keep or release your catch first.";
+        else Go(View.Deck);
+    }
+    private void Move(int dir)
+    {
+        for (int i=0;i<commands.Count;i++)
+        {
+            selected=(selected+commands.Count+dir)%commands.Count;
+            if (commands[selected].Enabled) break;
+        }
+    }
+    private void Accept()
+    {
+        if (commands.Count>selected && commands[selected].Enabled) commands[selected].Run();
+    }
+    public override void receiveLeftClick(int x,int y,bool playSound=true)
+    {
+        var p=Local(x,y);
+        for (int i=0;i<commands.Count;i++)
+            if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
+        if (view==View.Cast && p.X is >38 and <675)
+            depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
+        if (view==View.Deck && p.Y is >185 and <345)
+        {
+            if (p.X is >=160 and <=315) { region=Here.Area; Go(View.Chart); }
+            else if (Has(2) && p.X is >=581 and <=659) Go(View.Tank);
+            else if (Has(5) && p.X is >=681 and <=765) Cast();
+            else deckX=Math.Clamp(p.X,280,690);
+        }
+    }
+    public override void receiveKeyPress(Keys key)
+    {
+        if (key==Keys.Escape) Back();
+        else if (key is Keys.Enter or Keys.Space) Accept();
+        else if (key==Keys.Tab || (view!=View.Cast && key==Keys.Down) || key==Keys.Right) Move(1);
+        else if ((view!=View.Cast && key==Keys.Up) || key==Keys.Left) Move(-1);
+    }
+    public override void receiveGamePadButton(Buttons button)
+    {
+        switch (button)
+        {
+            case Buttons.B: Back(); break;
+            case Buttons.A: Accept(); break;
+            case Buttons.DPadRight: case Buttons.RightShoulder: Move(1); break;
+            case Buttons.DPadLeft: case Buttons.LeftShoulder: Move(-1); break;
+        }
+    }
+}
