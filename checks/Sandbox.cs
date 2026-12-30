@@ -312,9 +312,17 @@ public sealed partial class ModEntry
                         player.setTileLocation(new Vector2(10,8));
                         step=41;
                         Interact(Bins(location).Single());
-                        if(Game1.activeClickableMenu is not Ledger)throw new Exception("Hold");
+                        if(Game1.activeClickableMenu is not ShipBinMenu binMenu)throw new Exception("Hold");
+                        int testSlot=player.Items.ToList().FindIndex(i=>i?.ItemId==caught);
+                        var click=binMenu.Slot(testSlot);
+                        binMenu.receiveLeftClick(click.X,click.Y);
+                        if(Trip.Cargo.Count!=1||player.Items[testSlot]!=null)throw new Exception("Grid shipment");
                         capture="Hold";step++;wait=8;break;
                     case 42:
+                        var shipping=(ShipBinMenu)Game1.activeClickableMenu;
+                        shipping.receiveLeftClick(shipping.UndoPoint.X,shipping.UndoPoint.Y);
+                        shipping.receiveLeftClick(shipping.UndoPoint.X,shipping.UndoPoint.Y);
+                        if(Trip.Cargo.Count!=0||player.Items.CountId("(O)"+caught)!=baseCount+1)throw new Exception("Undo");
                         Game1.exitActiveMenu();
                         int slot=player.Items.ToList().FindIndex(i=>i?.ItemId==caught);
                         var item=(StardewValley.Object)player.Items[slot];
@@ -349,7 +357,7 @@ public sealed partial class ModEntry
                         trip.ChartTrip(1,1);
                         step=65;wait=45;break;
                     case 65:
-                        if(location.Name!=Boat||Trip.Site!=4)throw new Exception("Cabin crossing");
+                        if(location.Name!=Boat||Trip.Area!=1)throw new Exception("Cabin crossing");
                         var settled=Trip;
                         Send("return");
                         Settle(settled);
@@ -480,15 +488,15 @@ internal sealed partial class Voyage
         var pos=R(pt.X,pt.Y,1,1);
         receiveLeftClick(pos.X,pos.Y);
     }
-    internal void ChartTrip(int area,int site)
+    internal void ChartTrip(int area,int row)
     {
         if(view!=View.Chart)throw new Exception("Chart did not open");
         int start=index,n=chart!.Regions.Length;
         ClickMap(Array.FindIndex(chart.Regions,p=>p.Area==area));
-        ClickMap(n+site);
-        if(index!=start||destinationSite!=area*3+site)throw new Exception("Route preview");
-        ClickMap(n+3);
-        if(index!=area*3+site||ModEntry.Trip.Site!=index)throw new Exception("Sailing");
+        ClickMap(n+row);
+        if(index!=start||destinationSite!=area)throw new Exception("Route preview");
+        ClickMap(n+5);
+        if(index!=area||ModEntry.Trip.Area!=index)throw new Exception("Sailing");
     }
     internal void Launch(){OpenChart();ChartTrip(2,0);}
     internal void Return()=>Ashore();
@@ -505,20 +513,26 @@ internal sealed partial class Voyage
             var chart=Sea.Chart(123,i);
             Check(chart.SequenceEqual(Sea.Chart(123,i)) && chart.Count(s=>s.Wreck)==1,"chart");
         }
+        Check(sites.Length==5&&chart!.Cost(3,-1,false)==0&&chart.Cost(1,4,false)>chart.Cost(2,4,false),"distance fares");
+        foreach(var pool in FishingPools.Areas)
+            foreach(var visitor in pool)
+                Check(!ItemRegistry.GetDataOrErrorItem("(O)"+visitor.ItemId).IsErrorItem,"pool fish");
+        Check(!FishingPools.Areas[0][2].Matches("spring",1200,false)&&FishingPools.Areas[0][2].Matches("spring",1900,false),"time gate");
+        Check(!FishingPools.Areas[2][1].Matches("spring",1200,true)&&!FishingPools.Areas[3][3].Matches("summer",1200,true),"weather and season");
         Player.experiencePoints[1]=20000;
         Check(MaxDepth==15 && Rank==11,"first trip");
         Check(view==View.Chart&&Departing,"boarding chart");
         ClickMap(1);
-        Check(!commands[chart!.Regions.Length+3].Enabled,"locked route");
+        Check(!commands[chart!.Regions.Length+5].Enabled,"locked route");
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadLeft);
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadDown);
-        Check(destinationSite==1&&index==0,"controller site preview");
+        Check(aim==0&&index==-1,"controller fish preview");
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.A);
-        Check(selected==chart.Regions.Length+3&&index==0,"controller confirmation");
+        Check(selected==chart.Regions.Length+5&&index==-1,"controller confirmation");
         receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Up);
         Check(destinationSite==0,"keyboard selection");
         Sail(3); Buy(1);
-        Check(index==0 && !Has(1),"rank gates");
+        Check(index==-1 && !Has(1),"rank gates");
         Player.experiencePoints[1]=87500;
         Player.Money=50000;
         for(int i=0;i<7;i++)
@@ -527,12 +541,27 @@ internal sealed partial class Voyage
             Buy(i); Buy(i);
             Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
         }
-        Sail(14);
-        Check(index==14 && MaxDepth==300 && Count(0)==1,"travel");
+        Go(View.Deck);
+        float startingEnergy=Player.Stamina;
+        int fare=Energy(4);
+        Sail(4);
+        Check(Player.Stamina==startingEnergy-fare,"departure fare");
+        Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        Check(Bite(new FishingRod(1)).ItemId=="152","training rod respects the Abyss pool");
         Sail(Array.FindIndex(sites,s=>s.Wreck));
         Rescue(); Rescue();
         Check(Count(17)==1,"salvage");
         Sail(0);
+        var coastal=Pool.Where(x=>x.Active).Select(x=>x.ItemId).ToHashSet();
+        depth=12;
+        bool anchovy=false;
+        for(int n=0;n<40;n++)
+        {
+            var id=Bite(rod).ItemId;
+            Check(coastal.Contains(id),"active pool only");
+            anchovy|=id=="129";
+        }
+        Check(anchovy,"spring visitor at 12 m");
         Give(0);
         Tank();
         Check(Read("pair")!="","stock");
@@ -542,10 +571,10 @@ internal sealed partial class Voyage
         Check(Count(0)==before+1,"breed");
         for(int i=0;i<3;i++)
         {
-            Sail((track+1)*3+Trail);
+            Sail(track+1);
             commands.Single(c=>c.Label=="Track wake").Run();
         }
-        Sail(12+Trail);
+        Sail(4);
         Check(Giant,"trail");
         depth=285;
         Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");

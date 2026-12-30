@@ -95,7 +95,7 @@ function icon(n,rows){stamp(n*16+Math.floor((16-Math.max(...rows.map(r=>r.length
 // Energy, current, depth, home, helm, shoal, pennant, lock, check, wake.
 icon(0,['....dddddd','...dwyyyd.','..dwyoyd..','..dyyod...','.dyyod....','dwyyodddd','dyyyyyyod.','dddddyod..','...dyod...','..dyod....','.dyod.....','.dod......','.dd.......'])
 icon(1,['...vvv.....vvv.','..vwwav...vwwav','.vwaauvvvvwaauv','vwauuuuaaauuuv.','vuuuvvvuuuvvv..','.vvv...vvv.....','...vvv.....vvv.','..vwwav...vwwav','.vwaauvvvvwaauv','vwauuuuaaauuuv.','vuuuvvvuuuvvv..','.vvv...vvv.....'])
-icon(2,['....kkk....','...kwalk...','...kwalk...','...kwalk...','...kwalk...','...kwalk...','kkkkwalkkkk','kwwwwaaaauk','.kwaaaaauk.','..kwauuuk..','...kaauk...','....kuk....','.....k.....'])
+icon(2,['..bbbbbbbbb..','.dyyyoyoyoyd.','..bbbbbbbbb..','......k......','......n......','......k......','......n......','.....kkk.....','....klwnk....','....klank....','...klwankk...','...kllannk...','..kllannvvk..','..kvvvvvvvk..','...kkkkkkk...'])
 icon(3,['.....ddd..dd.','....doyod.db.','...doyyyoddb.','..doyrrryodb.','.doyrrrrryod.','doyrooooooyod','dddwwwwwwwddd','..dwwdwwwwd..','..dwdodauwd..','..dwdoduvwd..','..dsdbdsssd..','..ddddddddd..'])
 icon(4,['......ddd......','..dd..dyd..dd..','.dyddddyddddyd.','.ddoyyyyyyyodd.','..dydsdydbdyd..','..dydbdddssyd..','dddyddyyyddyddd','dyyyydywydyyyyd','dddyddyyyddyddd','..dydsdddssyd..','..dydbdydsdyd..','.ddoyyyyyyyodd.','.dyddddyddddyd.','..dd..dyd..dd..','......ddd......'])
 icon(5,['....kkk......','..kkaauk..kk.','.kwkaaukkkkk.','kwwaauuuvuk..','.kaauuvkkvk..','..kkvvk..kkk.','....kk.......','.........kk..','..kk...kkauk.','..kukkkauukvk','...kvuvuuvvk.','..kkk..kkk...'])

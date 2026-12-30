@@ -61,7 +61,7 @@ public sealed partial class ModEntry
             if(stage[i]==0&&Context.IsPlayerFree)
             {
                 p.fishingLevel.Value=10;p.experiencePoints[1]=40000;p.Items[0]=new FishingRod(3);
-                p.Items[1]=ItemRegistry.Create("(O)"+Sea.Id(i),i+1,2);
+                p.Items[1]=ItemRegistry.Create("(O)"+Sea.Id(0),i+1,2);
                 Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
             }
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
@@ -70,11 +70,23 @@ public sealed partial class ModEntry
             {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,10,7,2);stage[i]++;return;}
             if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
-            if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null)
-            {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",3);stage[i]++;return;}
-            if(stage[i]==5&&Trip.Site==3&&Active.Value?.Region==1)
+            if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null&&!TransferPending)
+            {
+                var lot=Trip.LastPacked[p.UniqueMultiplayerID];
+                Send("undo",item:lot.Id,quality:lot.Quality,count:lot.Count);
+                stage[i]=14;return;
+            }
+            if(stage[i]==14&&!TransferPending&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
+            {
+                int slot=p.Items.ToList().FindIndex(it=>it?.ItemId==Sea.Id(0));
+                if(slot<0||p.Items[slot].Stack!=i+1||p.Items[slot].Quality!=2)throw new Exception("Undo quantity or quality");
+                Log("undo OK");Send("deposit",slot,p.Items[slot].QualifiedItemId,2,i+1);stage[i]=15;return;
+            }
+            if(stage[i]==15&&Trip.Cargo.Count==2&&!TransferPending)
+            {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",1);stage[i]=5;return;}
+            if(stage[i]==5&&Trip.Area==1&&Active.Value?.Region==1)
             {Log("route OK");stage[i]++;return;}
-            if(stage[i]==6&&stage.All(x=>x>=6)&&e.IsMultipleOf(30)){
+            if(stage[i]==6&&stage.All(x=>x>=6&&x<14)&&e.IsMultipleOf(30)){
                 Log("ready to sleep "+p.Stamina);
                 p.setTileLocation(new Vector2(4,6));
                 Interact(Bunk);
@@ -84,13 +96,13 @@ public sealed partial class ModEntry
                 Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
                 return;
             }
-            if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Site==3&&Trip.Cargo.Count==2){
+            if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
                 Log("awake in cabin");
                 stage[i]=9;
             }
             if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}
             if(stage[i]==10&&Game1.activeClickableMenu is Ledger)
-            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?112:314))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
+            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?112:224))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
             if(i==0&&stage.All(s=>s==8)){Log("PASS");Game1.game1.Exit();}
         }catch(Exception ex){Log(ex.ToString());Game1.game1.Exit();}
         };

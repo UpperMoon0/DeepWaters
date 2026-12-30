@@ -11,6 +11,7 @@ internal sealed partial class Voyage
 
     private void Actions()
     {
+        if(view is View.Chart or View.Deck)menuState=MenuState();
         commands.Clear();
         void Add(int x,int y,int w,string title,Action run,bool enabled=true) =>
             commands.Add(new(new Rectangle(x,y,w,42),title,run,enabled));
@@ -18,24 +19,28 @@ internal sealed partial class Voyage
         switch (view)
         {
             case View.Deck:
-                Add(36,389,165,"Depth",Cast);
-                Add(216,389,165,"Chart",OpenChart);
-                Add(396,389,165,"Shipyard",()=>Go(View.Yard));
-                Add(576,389,165,"Field log",()=>Go(View.Log));
-                Add(756,389,165,"Return crew",Ashore);
-                if(last>=0 && Count(last)>0) Add(756,445,165,"Release one",()=>Go(View.Release));
-                if (Has(2)) Add(36,445,165,"Livewell",()=>Go(View.Tank));
-                if (Here.Wreck && Read("salvage")!=day.ToString()) Add(216,445,165,"Salvage",Rescue);
-                if (Rank>=20)
+                void Tile(string title,Action run,bool enabled=true)
                 {
-                    Add(396,445,165,"Specialize",()=>Go(View.Career));
-                    if (track<3 && index==(track+1)*3+Trail)
-                        Add(576,445,165,"Track wake",()=>{track++;Go(View.Deck,"Follow the next wake on the chart.");});
+                    int i=commands.Count;
+                    commands.Add(new(new(730+i%2*184,90+i/2*112,176,103),title,run,enabled));
                 }
-                Add(722,505,199,ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
+                Tile("Chart",OpenChart);
+                Tile("Depth",Cast,!Departing);
+                Tile("Shipyard",()=>Go(View.Yard));
+                Tile("Field log",()=>Go(View.Log));
+                Tile("Livewell",()=>Go(View.Tank),Has(2));
+                Tile("Specialize",()=>Go(View.Career),Rank>=20);
+                commands.Add(new(new(28,552,222,62),"Return to port",Ashore,ModEntry.AtHelm));
+                commands.Add(new(new(450,552,250,62),ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
                     ModEntry.SteadyDeck=!ModEntry.SteadyDeck;
                     Actions();
-                });
+                },true));
+                commands.Add(new(new(730,552,360,62),Departing?"Set course":"Fish on deck",Departing?OpenChart:FishFromDeck,true));
+                void Extra(string title,Action run)=>Add(730,433+(commands.Count-9)*53,360,title,run);
+                if(last>=0 && Count(last)>0)Extra("Release one",()=>Go(View.Release));
+                if(Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
+                if(Rank>=20 && track<3 && index==track+1)
+                    Extra("Track wake",()=>{track++;Go(View.Deck,"Follow the next wake on the chart.");});
                 break;
             case View.Chart:
                 ChartActions();
@@ -99,6 +104,7 @@ internal sealed partial class Voyage
 
     private void Back()
     {
+        if(view==View.Deck&&Departing){OpenChart();return;}
         if (view==View.Deck) {exitThisMenu();if(Game1.currentLocation.Name=="Beach")Game1.warpFarmer(ModEntry.Boat,24,18,2);}
         else Go(View.Deck);
     }
@@ -127,11 +133,19 @@ internal sealed partial class Voyage
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
         if (view==View.Cast && p.X is >38 and <675)
             depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
-        if (view==View.Deck && p.Y is >132 and <285)
+        if(view==View.Deck && p.X is >=28 and <700 && p.Y is >=438 and <534 && !Departing)
         {
+            var entry=Pool[(p.X-28)*5/672];
+            if(entry.Active&&entry.Depth<=MaxDepth){depth=entry.Depth;notice="";}
+            else notice=entry.Active?"Beyond your line limit.":entry.Rule;
+            return;
+        }
+        if (view==View.Deck && p.Y is >188 and <341 && p.X is >28 and <700)
+        {
+            p.X+=116;
             if (p.X is >=196 and <=375) OpenChart();
             else if (Has(2) && p.X is >=552 and <=608) Go(View.Tank);
-            else if (Has(5) && p.X is >=610 and <=666) Cast();
+            else if (!Departing && Has(5) && p.X is >=610 and <=666) Cast();
             else deckX=Math.Clamp(p.X,385,637);
         }
     }
@@ -143,8 +157,8 @@ internal sealed partial class Voyage
             {
                 case Keys.Left: StepRegion(-1);return;
                 case Keys.Right: StepRegion(1);return;
-                case Keys.Up: StepSite(-1);return;
-                case Keys.Down: StepSite(1);return;
+                case Keys.Up: StepFish(-1);return;
+                case Keys.Down: StepFish(1);return;
                 case Keys.Enter: case Keys.Space: ConfirmCourse();return;
             }
         }
@@ -161,8 +175,8 @@ internal sealed partial class Voyage
             {
                 case Buttons.DPadLeft: case Buttons.LeftShoulder: StepRegion(-1);return;
                 case Buttons.DPadRight: case Buttons.RightShoulder: StepRegion(1);return;
-                case Buttons.DPadUp: StepSite(-1);return;
-                case Buttons.DPadDown: StepSite(1);return;
+                case Buttons.DPadUp: StepFish(-1);return;
+                case Buttons.DPadDown: StepFish(1);return;
                 case Buttons.A: ConfirmCourse();return;
                 case Buttons.Y: Ashore();return;
             }

@@ -23,7 +23,7 @@ internal sealed partial class Voyage : IClickableMenu
 
     private Farmer Player => Game1.player;
     internal int Region => Here.Area;
-    private Site Here => sites[index];
+    private Site Here => sites[Math.Max(0,index)];
     private int Rank => api.GetLevel("Fishing");
     private string? Career => api.GetChoice("Fishing",15);
     private string Read(string key) => key.StartsWith("part")?ModEntry.Shared(key):Player.modData.TryGetValue(Sea.Key+key,out var s) ? s : "";
@@ -35,15 +35,16 @@ internal sealed partial class Voyage : IClickableMenu
     private int MaxDepth => Math.Min(Floor,Sea.Limit(Rank,Has(5)));
     private bool DeepShelf => Here.Area==2 && Has(5);
     private int Floor => DeepShelf ? 160 : Sea.Floors[Here.Area];
+    private PoolFish[] Pool=>FishingPools.Areas[Here.Area];
     private bool Visible(int lane) => lane switch {
-        3 => Giant, 5 => Spec=="Oceanographer", 6 => DeepShelf, _ => true
+        3=>Giant,4=>false,5=>Spec=="Oceanographer"&&Here.Area<4&&FishingPools.Areas[Here.Area+1][0].Active,
+        6=>DeepShelf,_=>Pool[FishingPools.Row(lane)].Active
     };
     private int Boss => Game1.currentSeason is "spring" or "summer" ? 15 : 16;
-    private int Trail => (track+day+(int)(Game1.uniqueIDForThisGame%3))%3;
-    private bool Giant => Rank>=20 && track==3 && index==12+Trail && Read("giant")!=day.ToString();
+    private bool Giant => Rank>=20 && track==3 && index==4 && Read("giant")!=day.ToString();
     private int Bait => Boss==15 ? 7 : 10;
     private int BaitCost => Spec=="Hunter" ? 0 : 1;
-    private int Energy(Site site) => (4+2*CurrentAt(site))/(Has(0)?2:1);
+    private int Energy(int area)=>chart!.Cost(index,area,Has(0));
     private bool Give(int id) => Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(id)));
     private int Count(int id) => Player.Items.CountId("(O)"+Sea.Id(id));
     private void Consume(int id,int amount) => Player.Items.ReduceId("(O)"+Sea.Id(id),amount);
@@ -59,15 +60,15 @@ internal sealed partial class Voyage : IClickableMenu
         boat=helper.ModContent.Load<Texture2D>("assets/boat.png");
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);
-        index=ModEntry.Trip.Site;
-        if(index!=0)depth=Sea.Depth(Here.Area,0);
+        index=ModEntry.Trip.Area;
+        depth=Pool[0].Depth;
         Layout();
         Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
 
     private void Go(View target,string message="")
     {
-        if(target==View.Chart)destinationSite=index;
+        if(target==View.Chart){destinationSite=Here.Area;aim=-1;}
         view=target;
         Layout();
         selected=0;
@@ -79,17 +80,17 @@ internal sealed partial class Voyage : IClickableMenu
     {
         var site=sites[destination];
         if (Rank<Sea.Gates[site.Area] || destination==index) return;
-        int cost=Energy(site);
+        int cost=Energy(destination);
         if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
         if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
         ModEntry.Send("sail",destination);
     }
     internal void SyncSite(int destination)
     {
-        if(index==destination)return;
+        if(index==destination||destination<0)return;
         var site=sites[destination];
         index=destination;
-        depth=Sea.Depth(site.Area,0);
+        depth=Pool[0].Depth;
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())
         {
@@ -103,6 +104,7 @@ internal sealed partial class Voyage : IClickableMenu
         if(toDeck)
         {
             Game1.addHUDMessage(new HUDMessage(result));
+            ApplyAim();
             FishFromDeck();
         }
     }
@@ -153,13 +155,16 @@ internal sealed partial class Voyage : IClickableMenu
         Go(View.Cast);
     }
 
-    private int Fish(int lane) => lane switch { 3 => Boss, 5 => Math.Min(14,Here.Area*3+3), 6 => 10, _ => Here.Area*3+(lane==4 ? Here.School : lane) };
-    private float LaneDepth(int lane) => lane==3 ? 285 : lane==5 ? Floor*.38f : lane==6 ? 142 : Sea.Depth(Here.Area,lane==4 ? Here.School : lane);
+    private int Fish(int lane) => lane switch {3=>Boss,5=>(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
+    private float LaneDepth(int lane) => lane switch {3=>285,5=>Floor*.38f,6=>142,_=>Pool[FishingPools.Row(lane)].Depth};
     private float Swim(int lane) => 354 + 214*MathF.Sin(clock*(.75f+.09f*lane+.11f*Current)+Here.Phase+lane*2);
+    private (int,bool,bool,bool,bool) menuState;
+    private (int,bool,bool,bool,bool) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.AtHelm,Has(2),Has(5));
     public override void update(GameTime time)
     {
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
+        if((view is View.Chart or View.Deck)&&MenuState()!=menuState)Actions();
         if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>Has(i)&&c.Label!="Installed").Any())Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;

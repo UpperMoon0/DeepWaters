@@ -31,29 +31,30 @@ Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At
 
 At permanent Fishing 11 or higher, bring any fishing rod and use the completed gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
 
-Offshore, the water changes color by region. The Tidefin rocks gently as waves pass the bow. Select **Boat motion** at the bottom right of the deck menu to switch between Low and Off. Off holds the deck, docked boat and menu preview steady while the water and spray continue moving. Each farmer has their own setting. Cabin windows glow at dusk as the deck cools to moonlight. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
+Offshore, the water changes color by region. The Tidefin rocks gently as waves pass the bow. Select **Boat motion** along the bottom of the ship menu to switch between Low and Off. Off holds the deck, docked boat and menu preview steady while the water and spray continue moving. Each farmer has their own setting. Cabin windows glow at dusk as the deck cools to moonlight. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
 
 There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
-1. Choose **Ship menu** and then **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
+1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click the sounder or use W/S. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
-4. Each landed species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
+4. Each landed offshore species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
-Each farm gets 15 sites with new currents, schools and a wreck each day. Rain strengthens currents. Travel costs energy. The game clock runs on the fishing deck as it does outdoors. You can always return to shore for free. Training rods are limited to easier fish. Equip another rod for deep species and leviathans.
+Each of the five regions has one fishing spot. Its regular pool includes three native species, a visiting offshore species and a familiar ocean fish. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
+
 ## Cabin layout
 
 The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. Existing cabins automatically exchange the old blue station chest for the new bin.
 
 ## Sea chart
 
-Board at the pier or use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region, compare its three sites, then confirm the crossing. The first passage to Coastal Waters A is free. The captain sets the shared course. Crew members can inspect the map and board at the current site. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
+Board at the pier or use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. The fare is the straight-line distance from the current pin or pier divided by 32, rounded up. The engine halves that cost, rounded up. Returning to Stardew Valley is always free. The captain sets the shared course. Crew members can inspect the map and board in the current region. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
 
 ### Reading the chart
 
-Use the region arrows or Left and Right on the keyboard or D-pad. Up and Down select a site. Enter or controller A focuses the sail button, then a second press confirms. Esc or B opens the ship menu. Y opens the return prompt.
+Use the region arrows or Left and Right on the keyboard or D-pad. Up and Down select a reachable fish. Enter or controller A focuses the sail button, then a second press confirms. Esc or B opens the ship menu. Y opens the return prompt.
 
-The wave, depth arrow and lightning icons show current strength, school depth and travel energy. Red depths exceed your line length. Install sonar to see the species and its portrait. Hover over a site for details.
+The wave, sounding weight and lightning bolt show current strength, maximum depth and travel energy. Dim portraits indicate fish unavailable in this season, time or weather. Red depths exceed your line length. Sonar identifies targets on the depth sounder.
 
 ### Editing the chart
 
@@ -62,15 +63,15 @@ Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a
 - The upper strip comes from the installed world map at runtime. The Tidefin marker sits on the east end of the Fish Shop pier when departing and moves to the current site at sea. The source rectangle in ChartLayout.Coast uses the vanilla Beach coordinates.
 - Each character in **Water** selects a color from **Palette**, starting at 0. Keep all rows the same length. The renderer blends the boundaries and adds pixel-scale ripples.
 - **Landmarks** are drawn in list order. Add a transparent PNG named `assets/map-<sprite>.png` and a row with its sprite name, top-left X and Y, Width, Height and Area. One sprite pixel spans three layout units. The original sprite definitions are in [tools/chart-art.cjs](tools/chart-art.cjs). To rebuild them, run `node tools/chart-art.cjs` with pngjs installed. Multiple landmarks can link to one area. Use area -1 for the return port.
-- **Regions** sets one pin center per area. **Port** sets the pier route origin. Labels, route dots, player position and hitboxes follow these coordinates. IDs 0 through 4 follow the order in Sea.cs. Adding a new playable region also requires its gameplay data, unlock and sites.
+- **Regions** sets one pin center per area. **Port** sets the pier route origin. Labels, route dots, player position and hitboxes follow these coordinates. IDs 0 through 4 follow the order in Sea.cs. Adding a new playable region also requires its gameplay data, unlock and fish pool.
 
 ## Overnight expeditions and co-op
 
 Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
 
-* Sleep in the bed to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same site and cargo. Schools and currents refresh daily.
-* Use the teal-lidded Ship Bin to commit a whole stack of shippable fish. The hold records the depositor, quality and game sale price at packing time. Packed stacks stay aboard until the trip ends. View cargo shows the combined manifest.
-* At the chart table the captain can choose **Return crew** and confirm to sell the cargo once. Finish casting and leave the sleep prompt first. The shared wallet receives one combined payment. With separate wallets each fisher receives their own sales. Only crew members see the report. A disconnected crew member can read their report after reconnecting.
+* Sleep in the bed to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same region and cargo. Schools and currents refresh daily.
+* Open the Ship Bin and click a fish stack to ship it, or right-click to ship one. Click the last shipment above the backpack to retrieve it. Each crew member has one undo slot. The hold records the depositor, quality and game sale price at packing time. Packed stacks stay aboard until the trip ends. Crew cargo shows the combined manifest.
+* At the chart table the captain can choose **Return to port** and confirm to sell the cargo once. Finish casting and leave the sleep prompt first. The shared wallet receives one combined payment. With separate wallets each fisher receives their own sales. Only crew members see the report. A disconnected crew member can read their report after reconnecting.
 
 ## Progression
 
@@ -89,13 +90,13 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
-Equipment is purchased once per farm in the shipyard. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each site each day.
+Equipment is purchased once per farm in the shipyard. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
 
 ### Level 20
 
 Choose a permanent specialization on deck. Marine Biologists can become a Naturalist (daily offspring) or Oceanographer (extra school). Deep Sea Anglers can become a Hunter (free giant bait) or Captain (double trawl yield).
 
-Find **Wake** on the chart. Sail there and use **Track wake** on deck. Follow all three clues in one trip, then sail to the indicated Abyss site. Set the lure to 285 m. The Tidekeeper takes a Lance Marlin in spring or summer. The Frost Maw takes a Beacon Squid in fall or winter. Hooking consumes the bait. Follow three movement patterns in one continuous catch and keep or release the giant. Each farmer can record one giant per day.
+Find **Wake** on the chart. Sail there and use **Track wake** on deck. Follow all three clues in one trip, then sail to the Abyss. Set the lure to 285 m. The Tidekeeper takes a Lance Marlin in spring or summer. The Frost Maw takes a Beacon Squid in fall or winter. Hooking consumes the bait. Follow three movement patterns in one continuous catch and keep or release the giant. Each farmer can record one giant per day.
 
 ## Build and checks
 
@@ -105,4 +106,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.6 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.7 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

@@ -36,7 +36,7 @@ internal static class Sea
         new("Hull",12,2400,"Calm rough currents"),
         new("Livewell",13,3200,"Keep a breeding pair"),
         new("Sonar",14,4000,"Identify passing fish"),
-        new("Trawl",16,6000,"Net a minnow per new site"),
+        new("Trawl",16,6000,"Net a minnow per region daily"),
         new("Winch",17,7500,"160 m line and larger fishing bar"),
         new("Lights",18,8500,"Less school drift in deep waters")
     };
@@ -44,11 +44,9 @@ internal static class Sea
     internal static Site[] Chart(long farm, int day)
     {
         var rng = new Random(unchecked((int)farm + 7919*day));
-        var sites = new Site[15];
+        var sites = new Site[Areas.Length];
         for (int i=0; i<sites.Length; i++)
-            sites[i] = new Site(i/3,rng.Next(3),rng.Next(3),false,rng.Next(360));
-        int wreck = rng.Next(12,15);
-        sites[wreck] = sites[wreck] with { Wreck=true };
+            sites[i] = new Site(i,rng.Next(3),rng.Next(FishingPools.Areas[i].Length),i==4,rng.Next(360));
         return sites;
     }
 
@@ -56,5 +54,5 @@ internal static class Sea
     {
         <12 => 15, <16 => 40, <18 => rank>=17 && winch ? 160 : 80, 18 => 160, _ => 300
     };
-    internal static int Depth(int area, int band) => Floors[area] * new[]{22,55,89}[band] / 100;
+    internal static int Depth(int area, int band) => FishingPools.Areas[area][band].Depth;
 }

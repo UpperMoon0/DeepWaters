@@ -6,14 +6,14 @@ namespace DeepWaters;
 
 internal sealed partial class Voyage
 {
-    private static readonly Color Ink=new(16,30,55), Paper=new(255,235,183), Aqua=new(99,239,208),
-        Gold=new(255,194,94), Panel=new(26,56,81), Dim=new(164,190,204);
+    private static readonly Color Ink=new(16,30,55), Paper=new(82,40,25), Aqua=new(32,101,78),
+        Gold=new(140,60,26), Panel=new(255,231,177), Dim=new(122,75,48);
     private Texture2D? waves;
     private float scale;
     private int left,top;
     private void Layout()
     {
-        int w=view==View.Chart?1120:960,h=view==View.Chart?640:570;
+        int w=view is View.Chart or View.Deck?1120:960,h=view is View.Chart or View.Deck?640:570;
         scale=Math.Min(1.35f,Math.Min(Game1.uiViewport.Width/(w+20f),Game1.uiViewport.Height/(h+20f)));
         left=(int)((Game1.uiViewport.Width-w*scale)/2);
         top=(int)((Game1.uiViewport.Height-h*scale)/2);
@@ -31,8 +31,11 @@ internal sealed partial class Voyage
             float z=scale*Math.Min(size,max/Math.Max(1,font.MeasureString(s).X));
             b.DrawString(font,s,new Vector2(left+(int)(x*scale),top+(int)(y*scale)),c,0,Vector2.Zero,z,SpriteEffects.None,1);
         }
-        void Icon(int id,int x,int y,int size,Color? tint=null) =>
-            b.Draw(icons,R(x,y,size,size),new Rectangle(16*id,0,16,16),tint??Color.White);
+        void Icon(int id,int x,int y,int size,Color? tint=null)
+        {
+            var data=ItemRegistry.GetDataOrErrorItem("(O)"+(id<18?Sea.Id(id):id.ToString()));
+            b.Draw(data.GetTexture(),R(x,y,size,size),data.GetSourceRect(),tint??Color.White);
+        }
         void Water(int x,int y,int w,int h)
         {
             b.Draw(sea,R(x,y,w,h),new Rectangle(0,Here.Area*120,220,120),Color.White);
@@ -43,53 +46,19 @@ internal sealed partial class Voyage
             b.Draw(waves,R(x,y,w,h),frame,Color.White*(view==View.Deck ? .5f : .2f));
         }
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.62f);
-        if(view==View.Chart){DrawChart(b);drawMouse(b);return;}
-        Box(-5,-5,970,580,Ink);
-        Box(-2,-2,964,574,Gold);
-        Box(0,0,960,570,Ink);
-        Box(5,5,950,55,Panel);
+        if(view is View.Chart or View.Deck){DrawChart(b,Water);drawMouse(b);return;}
+        var panel=R(-6,-5,972,580);
+        drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
+        Box(26,60,908,3,new Color(190,122,61));
         string title=view switch {
             View.Deck=>"Tidefin",View.Yard=>"Shipyard",View.Log=>"Field log",View.Chart=>"Sea chart",
             View.Cast=>"Set line depth",View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
         };
         Text(title,32,15,Gold,258,1.28f);
-        Text($"{Sea.Areas[Here.Area]}  /  {(char)('A'+index%3)}",310,20,Paper,285);
+        Text(Departing?"Stardew Valley":Sea.Areas[Here.Area],310,20,Paper,285);
         Text($"Fishing {Rank}     {Math.Floor(Player.Stamina)} energy     {Player.Money}g",610,20,Aqua,315);
         switch(view)
         {
-            case View.Deck:
-                Water(20,72,920,295);
-                int bob=ModEntry.Heave/2;
-                for(int i=0;i<3;i++) Icon(Here.Area*3+i,(int)Swim(i)+120,305+14*i,34,Color.White*.55f);
-                var bounds=R(196,64+bob,568,306);
-                ModEntry.DrawVessel(b,boat,pennant,bounds,ModEntry.BoatTint);
-                void Fixture(int id,int x,int y,int size)
-                {
-                    if(Has(id)) b.Draw(equipment,R(x,y+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);
-                }
-                Fixture(0,161,256,54);
-                Fixture(1,452,305,42);
-                Fixture(2,552,174,56);
-                Fixture(3,377,164,62);
-                Fixture(4,660,252,55);
-                Fixture(5,610,173,56);
-                Fixture(6,580,108,46);
-                bool was=FarmerRenderer.isDrawingForUI;
-                try
-                {
-                    FarmerRenderer.isDrawingForUI=true;
-                    int frame=pose==2?0:6+(int)(clock*8)%4;
-                    Player.FarmerRenderer.draw(b,new FarmerSprite.AnimationFrame(frame,0,false,pose==3),frame,
-                        new Rectangle(frame%6*16,frame/6*32,16,32),new Vector2(left+(deckX-26)*scale,top+(169+bob)*scale),
-                        Vector2.Zero,.8f,pose,Color.White,0,scale*.82f,Player);
-                }
-                finally {FarmerRenderer.isDrawingForUI=was;}
-                Box(34,85,219,36,Ink*.85f);
-                Text($"Current  {new[]{"Calm","Steady","Rough","Storm"}[Current]}   /   {MaxDepth} m line",45,92,Paper,200);
-                if (Giant) Box(392,80,530,35,Ink*.85f);
-                if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",406,86,Gold,500);
-                if (notice=="") Text($"{(ModEntry.AtHelm?"Captain":"Crew")}   /   {ModEntry.Trip.Crew.Count} aboard      Tab to select    Enter to use    Esc to close",38,519,Dim,656);
-                break;
             case View.Yard:
                 for(int i=0;i<Sea.Parts.Length;i++)
                 {
@@ -119,28 +88,28 @@ internal sealed partial class Voyage
                 for (int i=0;i<=4;i++)
                 {
                     int y=109+i*350/4;
-                    Box(34,y,640,1,Paper*.4f);
-                    Text($"{Floor*i/4}m",40,y,Paper);
+                    Box(34,y,640,1,Color.White*.4f);
+                    Text($"{Floor*i/4}m",40,y,Color.White);
                 }
                 int hookY=109+(int)(depth*350/Floor);
                 int target=Nearest(true);
-                for(int i=0;i<7;i++)
+                for(int i=0;i<9;i++)
                 {
                     if(!Visible(i)) continue;
                     int x=(int)Swim(i),y=109+(int)(LaneDepth(i)*350/Floor);
                     int size=i==3?88:48;
-                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.24f:i==target?Gold:Has(3)?Color.White:Ink*.87f);
+                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.24f:i==target?Color.Gold:Has(3)?Color.White:Ink*.87f);
                 }
                 int range=85;
-                Box(354-range,hookY-26,range*2,52,(target>=0?Gold:Aqua)*.28f);
-                Box(353,94,2,hookY-94,Paper);
-                Box(349,hookY-5,10,10,Gold);
+                Box(354-range,hookY-26,range*2,52,(target>=0?Color.Gold:Aqua)*.28f);
+                Box(353,94,2,hookY-94,Color.White);
+                Box(349,hookY-5,10,10,Color.Gold);
                 Text($"{(int)depth} / {MaxDepth} m",709,97,Gold,200,1.35f);
                 Text("Click water or use",709,162,Paper,212);
                 Text("W / S to set depth.",709,191,Paper,212);
                 Text("Gold marks target",709,236,Paper);
                 if (MaxDepth<Floor) Text("40 m at Fishing 12",709,264,Gold,210);
-                Text(Has(3)?Sea.Species[Fish(target)].Name:"School selected",709,308,Aqua,210);
+                Text(Has(3)?ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(target)<18?Sea.Id(Fish(target)):Fish(target).ToString())).DisplayName:"School selected",709,308,Aqua,210);
                 break;
             case View.Release:
                 Icon(last,410,100,140);
@@ -166,7 +135,7 @@ internal sealed partial class Voyage
                 break;
         }
         void BackButtonHint() { if(notice=="") Text("Esc to return to deck",36,515,Dim); }
-        if(view==View.Cast) Text("Choose a depth, then cast with your rod on the boat. Currents can bring other fish.",36,515,Paper);
+        if(view==View.Cast&&notice=="") Text("Choose a depth, then cast with your rod on the boat. Currents can bring other fish.",36,515,Paper);
         if(notice!="") Text(notice,36,515,Gold,view==View.Deck?656:730);
         Point mouse=Local(Game1.getMouseX(),Game1.getMouseY());
         for(int i=0;i<commands.Count;i++)
@@ -174,8 +143,8 @@ internal sealed partial class Voyage
             var cmd=commands[i];
             var r=cmd.Rect;
             bool hot=cmd.Enabled && (i==selected || r.Contains(mouse));
-            Box(r.X,r.Y,r.Width,r.Height,hot?Gold:cmd.Enabled?Aqua:Panel);
-            Box(r.X+2,r.Y+2,r.Width-4,r.Height-4,hot?new Color(111,62,42):Panel);
+            Box(r.X,r.Y,r.Width,r.Height,hot?Aqua:new Color(190,122,61));
+            Box(r.X+2,r.Y+2,r.Width-4,r.Height-4,hot?new Color(255,246,204):cmd.Enabled?Panel:new Color(220,177,123));
             Text(cmd.Label,r.X+14,r.Y+9,hot?Gold:cmd.Enabled?Paper:Dim,r.Width-26);
         }
         drawMouse(b);

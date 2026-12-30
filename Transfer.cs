@@ -18,11 +18,12 @@ public sealed partial class ModEntry
         if(order.Action=="deposit")
         {
             if(f.Items[order.Arg] is not StardewValley.Object item||!Ledger.Sellable(item)
-               ||item.QualifiedItemId!=order.Item||item.Stack!=order.Count||item.Quality!=order.Quality)return;
+               ||item.QualifiedItemId!=order.Item||order.Count<1||order.Count>item.Stack||item.Quality!=order.Quality)return;
             items[order.Item]=order.Count;
-            f.Items[order.Arg]=null;
+            if(item.Stack==order.Count)f.Items[order.Arg]=null;
+            else item.Stack-=order.Count;
         }
-        else
+        else if(order.Action=="donate")
         {
             var parts=Steps[Stage].Parts.Where(p=>Remaining(p)>0).ToArray();
             var counts=order.Item.Split(',').Select(int.Parse).ToArray();
@@ -50,7 +51,9 @@ public sealed partial class ModEntry
                 &&cmd.Count is >0 and <=999&&cmd.Quality is 0 or 1 or 2 or 4
                 &&ticket.Items.GetValueOrDefault(cmd.Item)==cmd.Count
                 &&ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality) is StardewValley.Object fish&&Ledger.Sellable(fish))
-                accepted=Pack(f,fish);
+                accepted=Pack(f,fish,cmd.Count);
+            if(cmd.Action=="undo"&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID))
+                accepted=Unpack(f,cmd);
             if(cmd.Action=="donate"&&!Built&&!Pending&&Stage==cmd.Arg&&Level(f)>=10)
                 accepted=DeliverParts(f,cmd.Item,ticket.Items);
             data[key]=ticket.Token+(accepted?"+":"-");
@@ -60,25 +63,55 @@ public sealed partial class ModEntry
         var pending=JsonSerializer.Deserialize<Transfer>(outgoing)!;
         if(!result.StartsWith(pending.Token,StringComparison.Ordinal))return;
         player.modData.Remove(Outbox);
-        if(result.EndsWith("-"))
+        if(result.EndsWith("+"))
+        {
+            if(pending.Order.Action=="undo")ReturnShipment(player,pending.Order);
+            if(pending.Order.Action=="deposit")Game1.playSound("Ship");
+        }
+        else
         {
             foreach(var pair in pending.Items)
                 player.addItemByMenuIfNecessary(ItemRegistry.Create(pair.Key,pair.Value,pending.Order.Quality));
-            Game1.showRedMessage("The trip or order changed. Your items were returned.");
+            Game1.showRedMessage(pending.Order.Action=="undo"?"That shipment is no longer available.":"The trip or order changed. Your items were returned.");
         }
     }
-    private bool Pack(Farmer f,StardewValley.Object fish)
+    internal static bool TransferPending=>Game1.player.modData.ContainsKey(Outbox);
+
+    private static void ReturnShipment(Farmer f,Order cmd)
+    {
+        f.addItemByMenuIfNecessary(ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality));
+        Game1.playSound("coin");
+    }
+
+    // Undo consumes only the last contribution by this fisher, even when stacks were merged.
+    private static bool Unpack(Farmer f,Order cmd)
+    {
+        var trip=Trip;
+        long id=f.UniqueMultiplayerID;
+        if(!AtBin(f)||!trip.LastPacked.TryGetValue(id,out var lot)||lot.Owner!=id||
+            lot.Id!=cmd.Item||lot.Count!=cmd.Count||lot.Quality!=cmd.Quality)return false;
+        int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==lot.Price&&l.Quality==lot.Quality);
+        if(n<0||trip.Cargo[n].Count<lot.Count)return false;
+        int left=trip.Cargo[n].Count-lot.Count;
+        if(left==0)trip.Cargo.RemoveAt(n);
+        else trip.Cargo[n]=lot with {Count=left};
+        trip.LastPacked.Remove(id);
+        Publish(trip);
+        return true;
+    }
+
+    private bool Pack(Farmer f,StardewValley.Object fish,int count)
     {
         var trip=Trip;
         long id=f.UniqueMultiplayerID;
         int price=fish.sellToStorePrice(id);
         if(price<=0||fish.Stack<=0)return false;
-        var lot=new Lot(id,fish.QualifiedItemId,fish.Quality,fish.Stack,price);
+        var lot=new Lot(id,fish.QualifiedItemId,fish.Quality,count,price);
         int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==price&&l.Quality==lot.Quality);
         if(n<0)trip.Cargo.Add(lot);
         else trip.Cargo[n]=lot with {Count=trip.Cargo[n].Count+lot.Count};
+        trip.LastPacked[id]=lot;
         Publish(trip);
-        Notice(f,$"Packed {lot.Count} {fish.DisplayName} for the return sale.");
         return true;
     }
 }

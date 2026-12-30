@@ -53,7 +53,7 @@ public sealed partial class ModEntry
         var room=Game1.currentLocation;
         if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
         if(area==Helm)Active.Value.OpenChart();
-        else if(Bins(room).Contains(area))Game1.activeClickableMenu=new Ledger(null);
+        else if(Bins(room).Contains(area))Game1.activeClickableMenu=new ShipBinMenu();
         else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
         {
             Game1.player.setTileLocation(bed.GetBedSpot().ToVector2());
@@ -168,13 +168,11 @@ internal sealed class Ledger : IClickableMenu
     private readonly Expedition? report;
     private int page;
     private const int Rows=6;
-    private readonly List<(int Slot,Lot Sale)> rows=new();
+    private readonly List<Lot> rows=new();
     private float scale;
     private int left,top;
-    private bool packed;
     private readonly Dictionary<(string,int),Item> icons=new();
     private Expedition Trip=>report??ModEntry.Trip;
-    private bool Packing=>report==null&&!packed;
     internal static bool Sellable(Item? item)=>item is StardewValley.Object obj&&obj.Category==-4&&obj.canBeShipped();
     internal Ledger(Expedition? report)
     {
@@ -189,14 +187,7 @@ internal sealed class Ledger : IClickableMenu
         left=(Game1.uiViewport.Width-(int)(820*scale))/2;
         top=(Game1.uiViewport.Height-(int)(590*scale))/2;
         rows.Clear();
-        if(Packing)
-        {
-            var p=Game1.player;
-            for(int slot=0;slot<p.Items.Count;slot++)
-                if(p.Items[slot] is StardewValley.Object fish&&Sellable(fish))
-                    rows.Add((slot,new(p.UniqueMultiplayerID,fish.QualifiedItemId,fish.Quality,fish.Stack,fish.sellToStorePrice(p.UniqueMultiplayerID))));
-        }
-        else foreach(var l in Trip.Cargo)rows.Add((-1,l));
+        rows.AddRange(Trip.Cargo);
         page=Math.Clamp(page,0,Math.Max(0,(rows.Count-1)/Rows));
     }
     public override void receiveLeftClick(int x,int y,bool playSound=true)
@@ -205,18 +196,12 @@ internal sealed class Ledger : IClickableMenu
         if(v>=508&&v<566)
         {
             if(u>=654&&u<=794)exitThisMenu();
-            else if(u>=30&&u<=222&&report==null){packed=!packed;page=0;}
+            else if(u>=30&&u<=222&&report==null){Game1.activeClickableMenu=new ShipBinMenu();return;}
             else if(u>=294&&u<362)page--;
             else if(u>=462&&u<528)page++;
             Refresh();
             return;
         }
-        if(!Packing||u<36||u>784||v<118||v>=118+Rows*54)return;
-        int i=page*Rows+(v-118)/54;
-        if(i>=rows.Count)return;
-        var (slot,l)=rows[i];
-        ModEntry.Send("deposit",slot,l.Id,l.Quality,l.Count);
-        Refresh();
     }
     public override void receiveScrollWheelAction(int direction){page-=Math.Sign(direction);Refresh();}
     public override void receiveKeyPress(Keys key)
@@ -248,37 +233,34 @@ internal sealed class Ledger : IClickableMenu
         int total=trip.Cargo.Sum(l=>l.Count*l.Price);
         int days=report?.Days??Math.Max(1,Game1.Date.TotalDays-trip.Started+1);
         int mine=trip.Cargo.Where(l=>l.Owner==Game1.player.UniqueMultiplayerID).Sum(l=>l.Count*l.Price);
-        Text(report!=null?"Tidefin   /   Expedition earnings":Packing?"Fish hold   /   Backpack":"Fish hold   /   Crew cargo",42,30,540,1.32f);
+        Text(report!=null?"Tidefin   /   Expedition earnings":"Fish hold   /   Crew cargo",42,30,540,1.32f);
         Text($"{days} day{(days==1?"":"s")}   /   {trip.Crew.Count} crew",610,34,170);
-        Text(Packing?"Select a stack to pack it for sale. Packed fish stay in the hold until port.":
-            "Catch",43,77,735);
-        if(!Packing)
+        Text("Catch",43,77,735);
         {
             Text("Quality",304,77,90);
             Text("Fisher",405,77,130);
             Text("Qty",549,77,68);
             Text(report==null?"Value at port":"Sale price",638,77,142);
         }
-        if(rows.Count==0)Text(Packing?"No shippable fish in your backpack.":"The hold is empty.",60,220,680,1.1f);
+        if(rows.Count==0)Text("The hold is empty.",60,220,680,1.1f);
         for(int j=0;j<Rows&&page*Rows+j<rows.Count;j++)
         {
-            var lot=rows[page*Rows+j].Sale;
+            var lot=rows[page*Rows+j];
             int y=118+j*54;
             var rect=R(35,y,750,52);
-            bool hover=Packing&&rect.Contains(Game1.getMouseX(),Game1.getMouseY());
-            b.Draw(Game1.staminaRect,rect,hover?Color.Goldenrod*.45f:Color.SaddleBrown*(j%2==0?.11f:.05f));
+            b.Draw(Game1.staminaRect,rect,Color.SaddleBrown*(j%2==0?.11f:.05f));
             if(!icons.TryGetValue((lot.Id,lot.Quality),out var item))
                 icons[(lot.Id,lot.Quality)]=item=ItemRegistry.Create(lot.Id,1,lot.Quality);
             item.drawInMenu(b,R(43,y+1,0,0).Location.ToVector2(),.76f*scale,1,1,StackDrawType.Hide,Color.White,false);
             Text(item.DisplayName,104,y+10,193);
             Text(lot.Quality switch {1=>"Silver",2=>"Gold",4=>"Iridium",_=>"Normal"},304,y+10,90);
-            Text(Packing?"Pack stack":Game1.getAllFarmers().FirstOrDefault(p=>p.UniqueMultiplayerID==lot.Owner)?.Name??"Crew",405,y+10,132);
+            Text(Game1.getAllFarmers().FirstOrDefault(p=>p.UniqueMultiplayerID==lot.Owner)?.Name??"Crew",405,y+10,132);
             Text($"x{lot.Count}",549,y+10,76);
             Text($"{lot.Price*lot.Count:N0}g",638,y+10,142);
         }
         Text($"Total   {total:N0}g",45,455,355,1.25f,Color.DarkGreen);
         Text((report?.Separate??Game1.player.useSeparateWallets)?$"Your share   {mine:N0}g":$"Shared wallet   /   {trip.Cargo.Sum(l=>l.Count)} fish",432,457,350);
-        if(report==null)Button(packed?"Backpack":"View cargo",34,186);
+        if(report==null)Button("Backpack",34,186);
         if(rows.Count>Rows){Button("<",298,60);Text($"{page+1} / {(rows.Count+Rows-1)/Rows}",370,520,85);Button(">",465,60);}
         Button(report==null?"Close":"Done",655,130);
         drawMouse(b);

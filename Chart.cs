@@ -18,7 +18,19 @@ internal sealed class ChartLayout
     public int[] Port {get;set;}=null!;
     public Pin[] Regions {get;set;}=null!;
 
-    // Sample a small depth grid once. Perturb the contours to break up straight tile edges.
+    // The chart and host use the same pin coordinates for passage costs.
+    internal int Cost(int from,int to,bool engine)
+    {
+        if(to<0||from==to)return 0;
+        Vector2 PointFor(int area)
+        {
+            if(area<0)return new(Port[0],Port[1]);
+            var p=Regions.Single(r=>r.Area==area);
+            return new(p.X,p.Y);
+        }
+        int cost=(int)Math.Ceiling(Vector2.Distance(PointFor(from),PointFor(to))/32);
+        return engine?(cost+1)/2:cost;
+    }
     public Texture2D RenderWater()
     {
         var colors=Palette.Select(hex=>new Color(Convert.ToInt32(hex[..2],16),
@@ -72,32 +84,31 @@ internal sealed class ChartLayout
 internal sealed partial class Voyage
 {
     private ChartLayout? chart;
-    private int destinationSite;
-    private int DestinationArea=>destinationSite/3;
+    private int destinationSite,aim=-1;
+    private int DestinationArea=>destinationSite;
     private const int MapX=28,MapY=90;
-    private bool Wake(int site)=>Rank>=20&&Read("giant")!=day.ToString()&&site==(track+1)*3+Trail;
     internal void OpenChart()
     {
         Go(View.Chart);
         Game1.activeClickableMenu=this;
     }
 
-    private bool Departing=>Game1.currentLocation.Name=="Beach"&&ModEntry.Trip.Leg==0&&ModEntry.AtHelm;
+    private bool Departing=>index<0;
     private int ChartHit(Point p)
     {
         int button=commands.FindIndex(c=>c.Rect.Contains(p));
         if(button>=0)return button;
         if(new Rectangle(MapX+chart!.Port[0]-72,MapY+chart.Port[1]-44,109,67).Contains(p))
-            return chart.Regions.Length+5;
+            return chart.Regions.Length+7;
         foreach(var a in chart.Landmarks.Reverse())
             if(new Rectangle(MapX+a.X,MapY+a.Y,a.Width,a.Height).Contains(p))
-                return a.Area<0?chart.Regions.Length+5:Array.FindIndex(chart.Regions,pin=>pin.Area==a.Area);
+                return a.Area<0?chart.Regions.Length+7:Array.FindIndex(chart.Regions,pin=>pin.Area==a.Area);
         return -1;
     }
 
     private void PickRegion(int area)
     {
-        destinationSite=area==Here.Area?index:area*3;
+        destinationSite=area;aim=-1;
         selected=Array.FindIndex(chart!.Regions,p=>p.Area==area);
         notice="";
         Actions();
@@ -108,15 +119,20 @@ internal sealed partial class Voyage
         int pos=Array.FindIndex(pins,p=>p.Area==DestinationArea);
         PickRegion(pins[(pos+pins.Length+delta)%pins.Length].Area);
     }
-    private void StepSite(int delta)
+    private void StepFish(int delta)
     {
         if(Rank<Sea.Gates[DestinationArea])return;
-        selected=chart!.Regions.Length+(destinationSite%3+delta+3)%3;
-        Accept();
+        int n=chart!.Regions.Length;
+        for(int i=1;i<=5;i++)
+        {
+            int row=((aim<0?(delta>0?-1:5):aim)+i*delta+5)%5;
+            if(!commands[n+row].Enabled)continue;
+            selected=n+row;Accept();return;
+        }
     }
     private void ConfirmCourse()
     {
-        int sail=chart!.Regions.Length+3;
+        int sail=chart!.Regions.Length+5;
         if(selected>=sail)Accept();
         else if(commands[sail].Enabled)selected=sail;
     }
@@ -135,17 +151,18 @@ internal sealed partial class Voyage
             Button(new(MapX+pin.X-51,MapY+pin.Y-39,102,78),Sea.Areas[area],()=>PickRegion(area));
         }
         bool unlocked=Rank>=Sea.Gates[DestinationArea];
-        for(int i=0;i<3;i++)
+        for(int i=0;i<5;i++)
         {
-            int n=DestinationArea*3+i;
-            Button(new(730,90+154*i,360,136),((char)('A'+i)).ToString(),()=>{
-                destinationSite=n;notice="";Actions();
-            },unlocked);
+            int row=i;
+            var fish=FishingPools.Areas[DestinationArea][row];
+            Button(new(730,146+78*i,360,73),fish.Name,()=>{
+                aim=row;notice="";
+            },unlocked&&fish.Active&&fish.Depth<=Sea.Limit(Rank,Has(5)));
         }
         bool here=destinationSite==index;
-        Button(new(730,552,360,62),!unlocked?"Locked":
-            here?(Departing?"Set sail":"Go to deck"):!ModEntry.AtHelm?"Captain sets course":$"Sail to site {(char)('A'+destinationSite%3)}",
-            ()=>{if(here)FishFromDeck();else Sail(destinationSite);},unlocked&&(here||ModEntry.AtHelm));
+        Button(new(730,552,360,62),here?"Go to deck":!unlocked?"Locked":
+            !ModEntry.AtHelm?"Captain sets course":"Set sail",
+            ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.AtHelm));
         Button(new(496,552,204,62),"Ship menu",Back);
         Button(new(28,552,222,62),"Return to port",Ashore,ModEntry.AtHelm);
         Button(new(730,24,56,52),"<",()=>StepRegion(-1));
@@ -162,10 +179,16 @@ internal sealed partial class Voyage
         else if(coast!=null)tex=Game1.content.Load<Texture2D>("LooseSprites/map");
         b.Draw(tex,R(MapX,MapY,src.Width*3,src.Height*3),src,Color.White);
     }
+    private void ApplyAim()
+    {
+        if(aim<0||index!=DestinationArea)return;
+        var fish=Pool[aim];
+        if(fish.Active&&fish.Depth<=MaxDepth)depth=fish.Depth;
+    }
     private Texture2D? chartSymbols;
     private Texture2D[]? landmarkArt;
     private Texture2D? waterMap;
-    private void DrawChart(SpriteBatch b)
+    private void DrawChart(SpriteBatch b,Action<int,int,int,int> Water)
     {
         var map=chart!;
         var mouse=Local(Game1.getMouseX(),Game1.getMouseY());
@@ -192,7 +215,7 @@ internal sealed partial class Voyage
         var edge=new Color(190,122,61);
         var pale=new Color(255,231,177);
         var ivory=new Color(255,246,204);
-        int hover=ChartHit(mouse);
+        int hover=view==View.Chart?ChartHit(mouse):commands.FindIndex(c=>c.Rect.Contains(mouse));
         bool Hot(int n)=>commands[n].Enabled&&(n==selected||hover==n);
         void Inset(Rectangle r,Color border,Color face)
         {
@@ -205,6 +228,80 @@ internal sealed partial class Voyage
         Fill(713,25,3,590,edge);
         Fill(716,25,2,590,ivory);
         Fill(MapX-3,MapY-3,678,450,new Color(152,72,33));
+        var at=Departing?"Stardew Valley":Sea.Areas[Here.Area];
+        ModEntry.DrawVessel(b,boat,pennant,R(30,26,94,50),Color.White);
+        Label(at,140,35,310,brown,1.22f);
+        Icon(0,540,32,32);
+        Label($"{(int)Player.Stamina} energy",580,35,120,green,1);
+        if(view==View.Deck)
+        {
+            Label("Tidefin",730,34,360,brown,1.3f,true);
+            Water(28,90,672,444);
+                int bob=ModEntry.Heave/2;
+                var vesselBox=R(80,120+bob,568,306);
+                ModEntry.DrawVessel(b,boat,pennant,vesselBox,ModEntry.BoatTint);
+                void Fixture(int id,int x,int y,int size)
+                {
+                    if(Has(id)) b.Draw(equipment,R(x-116,y+56+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);
+                }
+                Fixture(0,161,256,54);
+                Fixture(1,452,305,42);
+                Fixture(2,552,174,56);
+                Fixture(3,377,164,62);
+                Fixture(4,660,252,55);
+                Fixture(5,610,173,56);
+                Fixture(6,580,108,46);
+                bool was=FarmerRenderer.isDrawingForUI;
+                try
+                {
+                    FarmerRenderer.isDrawingForUI=true;
+                    int poseFrame=pose==2?0:6+(int)(clock*8)%4;
+                    Player.FarmerRenderer.draw(b,new FarmerSprite.AnimationFrame(poseFrame,0,false,pose==3),poseFrame,
+                        new Rectangle(poseFrame%6*16,poseFrame/6*32,16,32),new Vector2(left+(deckX-142)*scale,top+(225+bob)*scale),
+                        Vector2.Zero,.8f,pose,Color.White,0,scale*.82f,Player);
+                }
+                finally {FarmerRenderer.isDrawingForUI=was;}
+            Fill(28,90,672,48,Ink*.72f);
+            Icon(2,45,96,34);
+            Label(Departing?"Docked":$"{(int)depth} m line",88,101,200,ivory);
+            Label($"{ModEntry.Trip.Crew.Count} aboard",477,101,200,ivory,1,true);
+            Fill(28,438,672,96,Ink*.72f);
+            for(int j=0;j<Pool.Length&&!Departing;j++)
+            {
+                var entry=Pool[j];
+                var item=ItemRegistry.GetDataOrErrorItem("(O)"+entry.ItemId);
+                int x=66+j*134;
+                b.Draw(item.GetTexture(),R(x,442,56,56),item.GetSourceRect(),entry.Active?Color.White:Color.White*.4f);
+                Label($"{entry.Depth} m",x-26,498,108,entry.Active?ivory:Color.LightGray,1,true);
+            }
+            if(Departing)Label("Choose a region on the chart to begin.",44,471,640,ivory,1,true);
+            Label($"Fishing {Rank}",255,570,190,brown,1,true);
+            if(commands.Count==9)
+            {
+                Label(ModEntry.AtHelm?"Captain":"Crew",730,442,360,green,1.1f,true);
+                Label(Departing?"Ready to sail":$"Line limit   {MaxDepth} m",730,480,360,brown,1,true);
+            }
+            for(int k=0;k<commands.Count;k++)
+            {
+                var cmd=commands[k];var r=cmd.Rect;
+                Inset(r,Hot(k)?brown:edge,k==8?green:Hot(k)?ivory:cmd.Enabled?pale:new Color(220,177,123));
+                if(k<2)Icon(k==0?4:2,r.Center.X-26,r.Y+9,52);
+                else if(k<6){
+                    var item=ItemRegistry.GetDataOrErrorItem("(O)"+(k switch{2=>709,3=>102,4=>128,_=>74}));
+                    b.Draw(item.GetTexture(),R(r.Center.X-24,r.Y+10,48,48),item.GetSourceRect(),cmd.Enabled?Color.White:Color.White*.53f);
+                }
+                if(k==6)Icon(3,r.X+13,r.Y+12,38);
+                Label(cmd.Label,r.X+(k==6?55:8),r.Y+(k<6?65:r.Height/2-13),r.Width-(k==6?58:16),k==8?ivory:cmd.Enabled?brown:rust,1,true);
+            }
+            string info=hover switch {1 when Departing=>"Set depth once at sea.",4 when !Has(2)=>"Install the livewell at the shipyard.",5 when Rank<20=>"Requires Fishing 20.",6=>"Free return. Sell packed fish.",_=>notice};
+            if(!Departing&&new Rectangle(28,438,672,96).Contains(mouse))
+            {
+                var entry=Pool[(mouse.X-28)*5/672];
+                info=entry.Name+"   "+(entry.Depth>MaxDepth?"Beyond your line":entry.Active?"Set depth":entry.Rule);
+            }
+            if(info!="")drawHoverText(b,info,font);
+            return;
+        }
         var bounds=R(MapX,MapY,672,444);
         waterMap??=helper.GameContent.Load<Texture2D>(ChartLayout.WaterAsset);
         b.Draw(waterMap,bounds,Color.White);
@@ -228,7 +325,7 @@ internal sealed partial class Voyage
             if(t<.1f)continue;
             var pos=Vector2.Lerp(from,to,t);
             int x=MapX+(int)pos.X,y=MapY+(int)pos.Y-(int)(Math.Sin(t*Math.PI)*(departing?-12:22));
-            Fill(x-3,y-3,6,6,new Color(39,68,121));Fill(x-3,y-3,5,4,Paper);
+            Fill(x-3,y-3,6,6,new Color(39,68,121));Fill(x-3,y-3,5,4,pale);
         }
         int count=map.Regions.Length;
         for(int i=0;i<count;i++)
@@ -259,45 +356,36 @@ internal sealed partial class Voyage
         string? tip=null;
         for(int dir=0;dir<2;dir++)
         {
-            int k=count+6+dir;
+            int k=count+8+dir;
             var r=commands[k].Rect;
             Inset(r,Hot(k)?brown:edge,Hot(k)?ivory:pale);
             for(int j=0;j<6;j++)Fill(r.Center.X+(dir==0?1:-1)*(j-3)*3,r.Center.Y-2-j*2,4,4+j*4,brown);
         }
-        for(int j=0;j<3&&open;j++)
+        if(open)
         {
-            int n=area*3+j,k=count+j;
-            var r=commands[k].Rect;var site=sites[n];
-            bool chosen=n==destinationSite;
+            Icon(1,733,96,33);
+            Label(currents[CurrentAt(sites[area])]+" current",772,99,162,brown,.93f);
+            Icon(2,944,95,35);
+            Label($"{(area==2&&Has(5)?160:Sea.Floors[area])} m",984,98,106,brown);
+        }
+        for(int j=0;j<5&&open;j++)
+        {
+            int k=count+j;
+            var fish=FishingPools.Areas[area][j];
+            var r=commands[k].Rect;
+            bool chosen=aim==j&&commands[k].Enabled;
             int x=r.X,y=r.Y;
+            bool reachable=fish.Depth<=lineLimit;
             Inset(r,chosen?green:Hot(k)?brown:edge,Hot(k)?ivory:pale);
             if(chosen)Fill(x+3,y+3,5,r.Height-6,green);
-            Inset(new(x+18,y+16,46,42),chosen?green:edge,chosen?green:new Color(254,202,118));
-            Label(commands[k].Label,x+18,y+24,46,chosen?ivory:brown,1.05f,true);
-            int fish=area*3+site.School;
-            if(Has(3))b.Draw(icons,R(x+76,y+12,50,50),new Rectangle(16*fish,0,16,16),Color.White);
-            else Icon(5,x+76,y+12,50);
-            int meters=Sea.Depth(area,site.School);
-            string band=site.School switch {0=>"Shallow school",1=>"Midwater school",_=>"Deep school"};
-            Label(Has(3)?Sea.Species[fish].Name:band,x+133,y+23,169,brown,1.03f);
-            if(chosen)Icon(8,x+313,y+20,32);
-            Fill(x+18,y+68,324,2,edge*.65f);
-            Icon(1,x+16,y+86,30);
-            Label(currents[CurrentAt(site)],x+51,y+88,83,brown,.93f);
-            Icon(2,x+136,y+86,28);
-            Label($"{meters} m",x+166,y+88,80,meters>lineLimit?new Color(180,44,23):brown,.93f);
-            if(n==index)Label(departing?"Free":"Here",x+251,y+87,90,green,1,true);
-            else
-            {
-                Icon(0,x+263,y+84,32);
-                Label(Energy(site).ToString(),x+302,y+87,44,green,1.03f);
-            }
-            if(Wake(n))Icon(9,x+320,y+54,32);
-            if(site.Wreck)b.Draw(icons,R(x+288,y+54,32,32),new Rectangle(16*17,0,16,16),Color.White);
-            if(hover==k)tip=(Wake(n)?"Follow the wake.  ":"")+(site.Wreck?"Wreck nearby.  ":"")+
-                $"{currents[CurrentAt(site)]} current, school at {Sea.Depth(area,site.School)} m."+
-                (meters>lineLimit?$"\nBeyond your {lineLimit} m line.":"")+
-                (n==index?"":$"\nPassage costs {Energy(site)} energy.");
+            var data=ItemRegistry.GetDataOrErrorItem("(O)"+fish.ItemId);
+            b.Draw(data.GetTexture(),R(x+14,y+9,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
+            Label(fish.Name,x+78,y+9,175,brown,1);
+            Label(fish.Rule,x+78,y+37,181,fish.Active?green:rust,.86f);
+            if(chosen)Icon(8,x+253,y+21,32);
+            Label($"{fish.Depth} m",x+285,y+24,68,reachable?brown:Color.Firebrick,.93f);
+            if(hover==k)tip=!fish.Active?$"Available: {fish.Rule}":!reachable?$"Beyond your {lineLimit} m line.":
+                $"Set your line to {fish.Depth} m on arrival.";
         }
         if(!open)
         {
@@ -307,39 +395,34 @@ internal sealed partial class Voyage
             Label($"Your level    {Rank}",752,327,316,rust,1,true);
             for(int j=0;j<3;j++)b.Draw(icons,R(798+j*80,395,64,64),new Rectangle((area*3+j)*16,0,16,16),brown*.5f);
         }
-        var at=Departing?"Stardew Valley":Sea.Areas[Here.Area]+" "+(char)('A'+index%3);
-        ModEntry.DrawVessel(b,boat,pennant,R(30,26,94,50),Color.White);
-        Label(at,140,35,310,brown,1.22f);
-        Icon(0,540,32,32);
-        Label($"{(int)Player.Stamina} energy",580,35,120,green,1);
-        for(int k=count+3;k<count+6;k++)
+        for(int k=count+5;k<count+8;k++)
         {
             var cmd=commands[k];var r=cmd.Rect;
-            bool sail=k==count+3,primary=sail&&cmd.Enabled;
+            bool sail=k==count+5,primary=sail&&cmd.Enabled;
             Inset(r,Hot(k)?brown:primary?new Color(21,68,52):edge,
                 primary?(Hot(k)?new Color(49,133,95):green):Hot(k)?ivory:cmd.Enabled?pale:new Color(220,177,123));
-            if(!sail)Icon(k==count+4?4:3,r.X+13,r.Y+12,38);
+            if(!sail)Icon(k==count+6?4:3,r.X+13,r.Y+12,38);
             bool paid=primary&&destinationSite!=index;
             if(primary&&!paid)Icon(8,r.X+22,r.Y+10,42);
             if(paid)
             {
                 Icon(0,r.Right-96,r.Y+13,36);
-                Label(Energy(sites[destinationSite]).ToString(),r.Right-52,r.Y+18,44,ivory,1);
+                Label(Energy(destinationSite).ToString(),r.Right-52,r.Y+18,44,ivory,1);
             }
-            Label(cmd.Label,r.X+(sail?36:55),r.Y+17,r.Width-(paid?148:sail?72:66),primary?ivory:cmd.Enabled?brown:rust,sail?1.13f:1,true);
+            Label(cmd.Label,r.X+(sail?36:58),r.Y+17,r.Width-(paid?148:sail?72:66),primary?ivory:cmd.Enabled?brown:rust,sail?1.13f:1,true);
         }
-        string hint=Rank>=20&&Read("giant")!=day.ToString()?(track==3?$"Abyss {(char)('A'+Trail)}   285 m":$"Wake   {Sea.Areas[track+1]} {(char)('A'+Trail)}"):
-            Game1.isRaining?"Rainy seas":$"Fishing level {Rank}";
+        string hint=Rank>=20&&Read("giant")!=day.ToString()?(track==3?"Abyss   285 m":$"Wake   {Sea.Areas[track+1]}"):
+            area==4&&Read("salvage")!=day.ToString()?"Wreck nearby":$"Fishing level {Rank}";
         Label(hint,260,569,226,brown,.95f,true);
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];
             tip=Sea.Areas[pin.Area]+(Rank<Sea.Gates[pin.Area]?$" (Fishing {Sea.Gates[pin.Area]})":"");
         }
-        if(hover==count+6||hover==count+7)tip=hover==count+6?"Previous region":"Next region";
-        if(hover==count+4)tip="Set line depth, upgrade the ship or open your log.";
-        if(hover==count+5)tip=ModEntry.AtHelm?"Return the crew and sell packed fish.":"Only the captain can return the crew.";
-        if(hover==count+3&&open&&destinationSite!=index&&ModEntry.AtHelm)tip=$"Passage costs {Energy(sites[destinationSite])} energy.";
+        if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
+        if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";
+        if(hover==count+7)tip=ModEntry.AtHelm?"Free return. Sell packed fish.":"Only the captain can return the crew.";
+        if(hover==count+5&&open&&destinationSite!=index&&ModEntry.AtHelm)tip=$"Passage costs {Energy(destinationSite)} energy.";
         if(Rank>=20&&Read("giant")!=day.ToString()&&new Rectangle(260,552,226,62).Contains(mouse))
             tip=track==3?$"Fish at 285 m. Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}":$"Choose Track wake in the ship menu.  {track}/3";
         if(notice!="")tip=notice;

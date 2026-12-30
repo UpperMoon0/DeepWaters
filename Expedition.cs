@@ -12,12 +12,16 @@ internal sealed class Expedition
 {
     public string Id {get;set;}="";
     public int Started {get;set;}
-    public int Site {get;set;}
+    public int Site {get;set;} // Legacy three-site save index.
+    public int? Region {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Area=>Region??Site/3;
     public int Leg {get;set;}
     public long Navigator {get;set;}
     public int Energy {get;set;}
     public List<long> Crew {get;set;}=new();
     public List<Lot> Cargo {get;set;}=new();
+    public Dictionary<long,Lot> LastPacked {get;set;}=new();
     public int Days {get;set;}
     public bool Separate {get;set;}
     public bool Includes(long id)=>Crew.Contains(id);
@@ -67,11 +71,13 @@ public sealed partial class ModEntry
     {
         var order=new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays);
         if(Context.IsMainPlayer) ocean!.Execute(Game1.player,order);
-        else if(action is "deposit" or "donate")SubmitTransfer(order);
+        else if(action is "deposit" or "donate" or "undo")SubmitTransfer(order);
         else ocean!.Helper.Multiplayer.SendMessage(order,"crew",new[]{ocean.ModManifest.UniqueID},new[]{Game1.MasterPlayer.UniqueMultiplayerID});
     }
+    private ChartLayout routes=null!;
     private void InstallCrew()
     {
+        routes=Helper.Data.ReadJsonFile<ChartLayout>("assets/chart.json")!;
         Helper.Events.Multiplayer.ModMessageReceived+=(_,e)=>{
             if(e.FromModID!=ModManifest.UniqueID||!Context.IsWorldReady)return;
             if(e.Type=="crew"&&Context.IsMainPlayer&&Game1.getOnlineFarmers().FirstOrDefault(f=>f.UniqueMultiplayerID==e.FromPlayerID) is {} who)
@@ -100,19 +106,19 @@ public sealed partial class ModEntry
                     Active.Value=new Voyage(api,Helper);
                     if(!aboard)
                     {
-                        if(resume.Value)Game1.warpFarmer(Cabin,4,8,1);
+                        if(resume.Value&&trip.Area>=0)Game1.warpFarmer(Cabin,4,8,1);
                         else Active.Value.OpenChart();
                     }
                 }
                 PayPassage();
-                Active.Value.SyncSite(trip.Site);
+                Active.Value.SyncSite(trip.Area);
                 resume.Value=false;
                 return;
             }
             resume.Value=false;
             if(aboard||Active.Value!=null)
             {
-                if(Game1.activeClickableMenu is Voyage or Ledger)Game1.exitActiveMenu();
+                if(Game1.activeClickableMenu is Voyage or Ledger or ShipBinMenu)Game1.exitActiveMenu();
                 if(!Context.IsPlayerFree||player.UsingTool)return;
                 Active.Value=null;
                 if(aboard){Game1.warpFarmer("Beach",43,35,2);return;}
@@ -173,7 +179,7 @@ public sealed partial class ModEntry
         {
             if(!pier||Level(f)<11||!f.Items.Any(i=>i is FishingRod)||trip.Includes(id))return;
             if(data.ContainsKey(Receipt+id)){Notice(f,"Close your last trip report first.");return;}
-            if(trip.Crew.Count==0)trip=new(){Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
+            if(trip.Crew.Count==0)trip=new(){Region=-1,Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
             trip.Crew.Add(id);
             Publish(trip);
             if(f==Game1.player)
@@ -186,11 +192,19 @@ public sealed partial class ModEntry
         if(trip.Id!=cmd.Trip||!trip.Includes(id)||(!pier&&!Aboard(map.Name)))return;
         switch(cmd.Action)
         {
+            case "undo":
+                if(f==Game1.player&&Unpack(f,cmd))ReturnShipment(f,cmd);
+                break;
             case "deposit":
                 if(f!=Game1.player||!AtBin(f)||cmd.Arg<0||cmd.Arg>=f.Items.Count
                     ||f.Items[cmd.Arg] is not StardewValley.Object fish||!Ledger.Sellable(fish)
-                    ||fish.QualifiedItemId!=cmd.Item||fish.Quality!=cmd.Quality||fish.Stack!=cmd.Count||fish.Stack<=0)return;
-                if(Pack(f,fish))f.Items[cmd.Arg]=null;
+                    ||fish.QualifiedItemId!=cmd.Item||fish.Quality!=cmd.Quality||cmd.Count<1||cmd.Count>fish.Stack)return;
+                if(Pack(f,fish,cmd.Count))
+                {
+                    if(cmd.Count==fish.Stack)f.Items[cmd.Arg]=null;
+                    else fish.Stack-=cmd.Count;
+                    Game1.playSound("Ship");
+                }
                 break;
             case "buy":
                 if(cmd.Arg<0||cmd.Arg>=Sea.Parts.Length||Shared("part"+cmd.Arg)=="1")return;
@@ -202,15 +216,13 @@ public sealed partial class ModEntry
                 break;
             case "sail":
                 if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool)){Notice(f,"Wait for everyone to reel in.");return;}
-                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=15||cmd.Arg==trip.Site||Level(f)<Sea.Gates[cmd.Arg/3])return;
-                var site=Sea.Chart((long)Game1.uniqueIDForThisGame,(int)Game1.stats.DaysPlayed)[cmd.Arg];
-                int current=Math.Max(0,site.Current+(Game1.isRaining?1:0)-(Shared("part1")=="1"?1:0));
-                int cost=(4+2*current)/(Shared("part0")=="1"?2:1);
+                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||Level(f)<Sea.Gates[cmd.Arg])return;
+                int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
                 if(f.Stamina<=cost)return;
                 trip.Leg++;
                 trip.Navigator=id;
                 trip.Energy=cost;
-                trip.Site=cmd.Arg;
+                trip.Region=cmd.Arg;
                 Publish(trip);
                 if(f==Game1.player){PayPassage();Active.Value?.SyncSite(cmd.Arg);}
                 break;

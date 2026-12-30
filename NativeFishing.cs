@@ -65,6 +65,7 @@ internal sealed partial class Voyage
 
     private void FishFromDeck()
     {
+        if(Departing){OpenChart();return;}
         if (Player.CurrentTool is FishingRod training && training.UpgradeLevel==1 && Nearest(true)==3)
         {
             notice="Equip a stronger rod for a leviathan.";
@@ -95,7 +96,7 @@ internal sealed partial class Voyage
     {
         int best=0;
         float distance=float.MaxValue;
-        for(int lane=0;lane<7;lane++)
+        for(int lane=0;lane<9;lane++)
         {
             if(!Visible(lane) || LaneDepth(lane)>MaxDepth || (lane==3 && (!includeGiant || Math.Abs(depth-285)>6))) continue;
             float delta=Math.Abs(depth-LaneDepth(lane));
@@ -106,6 +107,11 @@ internal sealed partial class Voyage
 
     internal Item Bite(FishingRod rod)
     {
+        Item Seaweed()
+        {
+            pending=-1;
+            return ItemRegistry.Create("(O)152");
+        }
         int lane=Nearest(rod.UpgradeLevel!=1);
         if (lane==3 && BaitCost>0)
         {
@@ -116,21 +122,35 @@ internal sealed partial class Voyage
                 lane=Nearest(false);
             }
         }
-        int school=Here.School;
-        if(lane!=3 && LaneDepth(school)<=MaxDepth && school!=lane)
+        if(lane!=3)
         {
+            // The rigged depth favors a fish. Current can carry the lure to another active school.
+            var available=Enumerable.Range(0,Pool.Length).Select(FishingPools.Lane)
+                .Where(i=>Visible(i)&&LaneDepth(i)<=MaxDepth).ToArray();
+            if(available.Length==0)return Seaweed();
+            int favored=FishingPools.Lane(Here.School);
+            int school=available.Contains(favored)&&Game1.random.NextDouble()<.5?favored:available[Game1.random.Next(available.Length)];
             double drift=.20+.05*Current-(Has(6)&&Here.Area>=3?.15:0);
-            var bait=rod.GetBait();
-            if(bait?.QualifiedItemId=="(O)SpecificBait")
+            if(rod.GetBait() is {QualifiedItemId:"(O)SpecificBait"} bait)
             {
                 string target=bait.preservedParentSheetIndex.Value;
-                if(target==Sea.Id(Fish(lane))) drift=0;
-                else if(target==Sea.Id(Fish(school))) drift=.8;
+                string Key(int i)=>Fish(i)<18?Sea.Id(Fish(i)):Fish(i).ToString();
+                if(target==Key(lane))drift=0;
+                else if(available.FirstOrDefault(i=>Key(i)==target,-1) is int match&&match>=0){school=match;drift=.8;}
             }
-            if(Game1.random.NextDouble()<drift) lane=school;
+            if(Game1.random.NextDouble()<drift)lane=school;
         }
         int id=Fish(lane);
-        if (rod.UpgradeLevel==1 && Difficulty[id]>=50) id=0;
+        if(rod.UpgradeLevel==1)
+        {
+            int difficulty=id<18?Difficulty[id]:int.Parse(Game1.content.Load<Dictionary<string,string>>("Data/Fish")[id.ToString()].Split('/')[0]);
+            if(difficulty>=50)return Seaweed();
+        }
+        if(id>=18)
+        {
+            pending=-1;
+            return ItemRegistry.Create("(O)"+id);
+        }
         pending=id;
         var fish=ItemRegistry.Create("(O)"+Sea.Id(id));
         if(id>=15) fish.SetTempData("IsBossFish",true);
@@ -160,7 +180,8 @@ internal sealed partial class Voyage
 
     internal void Record(string qualified)
     {
-        if(pending<0 || qualified!="(O)"+Sea.Id(pending)) return;
+        if(pending<0){last=-1;return;}
+        if(qualified!="(O)"+Sea.Id(pending)) return;
         last=pending;
         pending=-1;
         tuned=null;
