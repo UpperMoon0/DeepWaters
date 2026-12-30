@@ -23,6 +23,9 @@ public sealed partial class ModEntry
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(Game1),nameof(Game1.DrawWorld)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(BeginSwell)),
             finalizer:new HarmonyMethod(typeof(ModEntry),nameof(EndSwell)));
+        new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(Farmer),nameof(Farmer.draw),new[]{typeof(SpriteBatch)}),
+            prefix:new HarmonyMethod(typeof(ModEntry),nameof(BeginCrewDraw)),
+            finalizer:new HarmonyMethod(typeof(ModEntry),nameof(EndCrewDraw)));
         GameRunner.instance.Deactivated+=(_,_)=>{ if(loop!=null) loop.Volume=0; if(hit!=null)hit.Volume=0; };
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.drawWater)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(AfterWater)));
@@ -50,8 +53,8 @@ public sealed partial class ModEntry
     }
     private void UpdateSeaSound()
     {
-        if(muted || !Context.IsMainPlayer && Context.IsSplitScreen) return;
-        if(!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat)
+        if(muted || Context.ScreenId!=0)return;
+        if(!Context.IsWorldReady || (Game1.currentLocation?.Name!=Boat && !(Context.IsSplitScreen && Game1.getOnlineFarmers().Any(f=>f.IsLocalPlayer && f.currentLocation?.Name==Boat))))
         {
             if(loop!=null) StopSeaSound();
             return;

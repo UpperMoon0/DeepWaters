@@ -44,6 +44,18 @@ public sealed partial class ModEntry
         }
     }
     private static int DeckLift=>Rise+(int)Math.Round((Game1.player.GetBoundingBox().Center.X-1536)*Math.Tan(Pitch));
+    // Other farmers may be at the opposite end of the pitching deck.
+    private static void BeginCrewDraw(Farmer __instance,out int? __state)
+    {
+        __state=null;
+        if(Game1.currentLocation?.Name!=Boat||__instance==Game1.player||__instance.currentLocation?.Name!=Boat)return;
+        __state=Game1.viewport.Y;
+        Game1.viewport.Y-=(int)Math.Round((__instance.GetBoundingBox().Center.X-Game1.player.GetBoundingBox().Center.X)*Math.Tan(Pitch));
+    }
+    private static void EndCrewDraw(int? __state)
+    {
+        if(__state.HasValue)Game1.viewport.Y=__state.Value;
+    }
     private readonly record struct SeaView(int Y,Color Ambient,Color Outdoor);
     // Offset only the render camera. The ocean cancels this offset, so the deck,
     // farmer, shadows, tool and line move as one without altering gameplay coordinates.

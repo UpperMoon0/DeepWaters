@@ -86,7 +86,7 @@ internal sealed partial class Voyage
                 Text($"Current  {new[]{"Calm","Steady","Rough","Storm"}[Current]}   /   {MaxDepth} m line",45,92,Paper,200);
                 if (Giant) Box(392,80,530,35,Ink*.85f);
                 if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",406,86,Gold,500);
-                if (notice=="") Text("A / D to walk    Tab to select    Enter to use    Esc to disembark",38,519,Dim);
+                if (notice=="") Text($"{(ModEntry.AtHelm?"Captain":"Crew")}   /   {ModEntry.Trip.Crew.Count} aboard      Tab to select    Enter to use    Esc to close",38,519,Dim);
                 break;
             case View.Chart:
                 Text(Sea.Areas[region],326,80,Gold);

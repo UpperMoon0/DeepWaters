@@ -1,0 +1,98 @@
+using Microsoft.Xna.Framework;
+using StardewValley;
+using StardewValley.Menus;
+using StardewModdingAPI;
+using StardewValley.Tools;
+namespace DeepWaters;
+public sealed partial class ModEntry
+{
+    private void CheckCrew()
+    {
+        var root=Helper.DirectoryPath;
+        var file=Path.Combine(root,"result.txt");
+        void Log(string s)=>File.AppendAllText(file,$"\n{Context.ScreenId} {s}");
+        int tick=0;
+        bool boot=false,started=false,selected=false;
+        int[] stage=new int[2],cash=new int[2];
+        Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
+        try{
+            int i=Context.ScreenId;
+            if(i==0&&++tick>2900){Log("FAIL Timeout");Game1.game1.Exit();return;}
+            if(i==0&&!boot&&tick>125&&Game1.activeClickableMenu is TitleMenu)
+            {
+                boot=true;
+                Game1.startingCabins=1;
+                Game1.game1.loadForNewGame(false);
+                Game1.saveOnNewDay=false;
+                Game1.player.currentLocation=Utility.getHomeOfFarmer(Game1.player);
+                Game1.player.Position=new Vector2(9,9)*64;
+                Game1.player.isInBed.Value=true;
+                Game1.player.Name="Skipper";Game1.player.farmName.Value="Pilot";
+                Game1.player.eventsSeen.Add("60367");
+                Game1.NewDay(0);Game1.exitActiveMenu();Game1.setGameMode(3);
+            }
+            if(!boot)return;
+            if(e.IsMultipleOf(120))Log($"stage={stage[i]} mode={Game1.gameMode} menu={Game1.activeClickableMenu} free={Context.IsPlayerFree} map={Game1.currentLocation?.Name} cargo={(Context.IsWorldReady?Trip.Cargo.Count:-1)} item={Game1.player?.Items.ElementAtOrDefault(1)?.DisplayName}");
+            if(i>0&&Game1.activeClickableMenu is FarmhandMenu fm&&!selected)
+            {
+                var slots=Helper.Reflection.GetField<List<LoadGameMenu.MenuSlot>>(fm,"menuSlots").GetValue();
+                if(slots.Count>0&&slots[0] is FarmhandMenu.FarmhandSlot slot){
+                    slot.Farmer.Name="Mate";slot.Farmer.isCustomized.Value=true;
+                    Log("select");selected=true;slot.Activate();
+                }
+            }
+            if(stage[i]==7&&e.IsMultipleOf(60)&&Game1.activeClickableMenu is LevelUpMenu or DialogueBox)
+                Game1.activeClickableMenu.exitThisMenu();
+            if(!Context.IsWorldReady||Game1.currentLocation==null||Game1.player==null||Game1.fadeToBlack||Game1.locationRequest!=null||tick<280)return;
+            Game1.saveOnNewDay=false;
+            if(i==0&&!started)
+            {
+                var farm=Game1.getFarm();
+                if(!Game1.game1.IsLocalCoopJoinable()){
+                    farm.buildStructure("Cabin",new Vector2(40,20),Game1.player,out var building,true,true);
+                    if(building!=null)building.daysOfConstructionLeft.Value=0;
+                }
+                Log("joinable "+Game1.game1.IsLocalCoopJoinable());
+                Game1.player.modData[BuiltKey]="1";Game1.player.useSeparateWallets=true;started=true;
+                GameRunner.instance.AddGameInstance(PlayerIndex.Two);return;
+            }
+            var p=Game1.player;
+            if(i==1&&Game1.activeClickableMenu is CharacterCustomization){p.Name="Mate";p.isCustomized.Value=true;Game1.exitActiveMenu();}
+            if(stage[i]==0&&Context.IsPlayerFree)
+            {
+                p.fishingLevel.Value=10;p.experiencePoints[1]=40000;p.Items[0]=new FishingRod(3);
+                p.Items[1]=ItemRegistry.Create("(O)"+Sea.Id(i),i+1,2);
+                Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
+            }
+            if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
+            {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]++;return;}
+            if(stage[i]==2&&Active.Value!=null)
+            {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,13,7,2);stage[i]++;return;}
+            if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
+            {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
+            if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null)
+            {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",3);stage[i]++;return;}
+            if(stage[i]==5&&Trip.Site==3&&Active.Value?.Region==1)
+            {Log("route OK");stage[i]++;return;}
+            if(stage[i]==6&&stage.All(x=>x>=6)&&e.IsMultipleOf(30)){
+                Log("ready to sleep "+p.Stamina);
+                p.setTileLocation(new Vector2(4,6));
+                Interact(Bunk);
+                Game1.exitActiveMenu();Game1.dialogueUp=false;p.CanMove=true;
+                p.newLevels.Clear();Game1.endOfNightMenus.Clear();
+                stage[i]=7;
+                Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
+                return;
+            }
+            if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Site==3&&Trip.Cargo.Count==2){
+                Log("awake in cabin");
+                stage[i]=9;
+            }
+            if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}
+            if(stage[i]==10&&Game1.activeClickableMenu is Ledger)
+            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?112:314))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
+            if(i==0&&stage.All(s=>s==8)){Log("PASS");Game1.game1.Exit();}
+        }catch(Exception ex){Log(ex.ToString());Game1.game1.Exit();}
+        };
+    }
+}

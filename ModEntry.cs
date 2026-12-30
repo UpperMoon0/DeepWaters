@@ -39,6 +39,8 @@ public sealed partial class ModEntry : Mod
             api.RegisterSkill(File.ReadAllText(Path.Combine(helper.DirectoryPath,"skills.json")), ModManifest.Name);
         };
         InstallDock(helper);
+        InstallCrew();
+        InstallCabin();
     }
     private void Assets(object? sender, AssetRequestedEventArgs e)
     {
@@ -46,6 +48,11 @@ public sealed partial class ModEntry : Mod
             e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Boat]=new()
             {
                 DisplayName="Tidefin", CreateOnLoad=new() { MapPath=Helper.ModContent.GetInternalAssetName("assets/Tidefin.tmx").BaseName }
+            });
+        if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))
+            e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Cabin]=new()
+            {
+                DisplayName="Tidefin Cabin",CreateOnLoad=new() {MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
             });
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Fish"))
             e.Edit(a=>{

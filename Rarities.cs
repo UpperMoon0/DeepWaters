@@ -51,7 +51,7 @@ public sealed partial class ModEntry
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsPlayerFree || Game1.player.CurrentTool is not FishingRod || Game1.player.fishingLevel.Value<10) return;
-            var fish=Rarity.All.FirstOrDefault(f=>f.Map==Game1.currentLocation.Name);
+            var fish=Rarity.All.FirstOrDefault(f=>f.Map==Game1.currentLocation?.Name);
             if(fish==null) return;
             string status=fish.Landed?"Landed today":fish.Available?"Active now":fish.Map=="WitchSwamp" &&
                 !Game1.MasterPlayer.mailReceived.Contains("henchmanGone")?"Help the henchman first":fish.Hours;

@@ -33,14 +33,22 @@ At permanent Fishing 11 or higher, bring any fishing rod and use the completed g
 
 Offshore, the water changes color by region. The Tidefin pitches over breaking waves with bow spray and a brief jolt on impact. The roll increases farther offshore. Cabin windows glow at dusk as the deck cools to moonlight. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
 
-Construction is saved per farmer. Existing farmers with recorded offshore catches, equipment or other boat progress keep their boat. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
+There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
 1. Choose **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
-3. Stay on deck and cast again, or walk to the door under the cabin lantern on the left and use the action button for navigation, equipment and depth controls. Select **Go ashore** to return to your original Beach tile. Tab cycles menu controls, Enter activates and Esc backs out.
+3. Use the door under the cabin lantern to enter the wheelhouse. Use the chart table for navigation, equipment and depth controls. Walk out across the mat to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
 Each farm gets 15 sites with new currents, schools and a wreck each day. Rain strengthens currents. Travel costs energy. The game clock runs on the fishing deck as it does outdoors. You can always return to shore for free. Training rods are limited to easier fish. Equip another rod for deep species and leviathans.
+## Overnight expeditions and co-op
+
+Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
+
+* Sleep in the bed on the left to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same site and cargo. Schools and currents refresh daily.
+* Use the blue fish hold to commit a whole stack of shippable fish. The hold records the depositor, quality and game sale price at packing time. Packed stacks stay aboard until the trip ends. View cargo shows the combined manifest.
+* At the chart table the captain can choose **Return crew** and confirm to sell the cargo once. Finish casting and leave the sleep prompt first. The shared wallet receives one combined payment. With separate wallets each fisher receives their own sales. Only crew members see the report. A disconnected crew member can read their report after reconnecting.
+
 ## Progression
 
 Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley Skills reads your permanent Fishing XP. Level 11 costs 5,000 more XP after level 10. Each subsequent rank adds 500 to that cost, reaching 87,500 total.
@@ -58,7 +66,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
-Equipment is purchased once per farmer in the shipyard. The livewell holds one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each site each day.
+Equipment is purchased once per farm in the shipyard. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each site each day.
 
 ### Level 20
 
@@ -72,6 +80,6 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
     dotnet build -c Release "-p:GamePath=PATH_TO_GAME"
 
-The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. Never distribute the test build.
+The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.7.0 is a single-player preview. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Multiplayer, gamepad-only play and compatibility with other Fishing progression providers are unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.0 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

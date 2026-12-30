@@ -1,0 +1,246 @@
+using System.Text.Json;
+using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
+using StardewValley;
+using StardewValley.Tools;
+using Microsoft.Xna.Framework;
+
+namespace DeepWaters;
+
+internal sealed record Lot(long Owner,string Id,int Quality,int Count,int Price);
+internal sealed class Expedition
+{
+    public string Id {get;set;}="";
+    public int Started {get;set;}
+    public int Site {get;set;}
+    public int Leg {get;set;}
+    public long Navigator {get;set;}
+    public int Energy {get;set;}
+    public List<long> Crew {get;set;}=new();
+    public List<Lot> Cargo {get;set;}=new();
+    public int Days {get;set;}
+    public bool Separate {get;set;}
+    public bool Includes(long id)=>Crew.Contains(id);
+}
+internal sealed record Order(string Action,string Trip,int Arg=0,string Item="",int Quality=0,int Count=0,int Day=0);
+
+public sealed partial class ModEntry
+{
+    internal const string Cabin=Boat+"_Cabin";
+    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/";
+    private static readonly PerScreen<string> rawTrip=new(()=>"");
+    private static readonly PerScreen<Expedition> snapshot=new(()=>new());
+    private static readonly PerScreen<bool> resume=new(()=>false);
+    private static readonly PerScreen<string> lastReceipt=new(()=>"");
+    internal static bool Aboard(string name)=>name==Boat||name==Cabin;
+    internal static string Shared(string k)=>Game1.MasterPlayer.modData.TryGetValue(Sea.Key+k,out var v)?v:"";
+    internal static Expedition Trip
+    {
+        get
+        {
+            string raw=Shared("expedition");
+            if(raw!=rawTrip.Value)
+            {
+                snapshot.Value=raw==""?new():JsonSerializer.Deserialize<Expedition>(raw)!;
+                rawTrip.Value=raw;
+            }
+            return snapshot.Value;
+        }
+    }
+    private static void Publish(Expedition trip)
+    {
+        Game1.MasterPlayer.modData[TripKey]=JsonSerializer.Serialize(trip);
+    }
+    internal static void PayPassage()
+    {
+        var trip=Trip;
+        if(trip.Navigator!=Game1.player.UniqueMultiplayerID||trip.Leg==0)return;
+        const string key=Sea.Key+"paidPassage";
+        string token=trip.Id+"/"+trip.Leg;
+        if(Game1.player.modData.TryGetValue(key,out var previous)&&previous==token)return;
+        Game1.player.Stamina=Math.Max(0,Game1.player.Stamina-trip.Energy);
+        Game1.player.modData[key]=token;
+    }
+    private static long Captain(Expedition trip)=>trip.Crew.FirstOrDefault(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id));
+    internal static bool AtHelm=>Captain(Trip)==Game1.player.UniqueMultiplayerID;
+    internal static void Send(string action,int arg=0,string item="",int quality=0,int count=0)
+    {
+        var order=new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays);
+        if(Context.IsMainPlayer) ocean!.Execute(Game1.player,order);
+        else if(action is "deposit" or "donate")SubmitTransfer(order);
+        else ocean!.Helper.Multiplayer.SendMessage(order,"crew",new[]{ocean.ModManifest.UniqueID},new[]{Game1.MasterPlayer.UniqueMultiplayerID});
+    }
+    private void InstallCrew()
+    {
+        Helper.Events.Multiplayer.ModMessageReceived+=(_,e)=>{
+            if(e.FromModID!=ModManifest.UniqueID||!Context.IsWorldReady)return;
+            if(e.Type=="crew"&&Context.IsMainPlayer&&Game1.getOnlineFarmers().FirstOrDefault(f=>f.UniqueMultiplayerID==e.FromPlayerID) is {} who)
+                Execute(who,e.ReadAs<Order>());
+            if(e.Type=="notice"&&e.FromPlayerID==Game1.MasterPlayer.UniqueMultiplayerID)
+                Game1.addHUDMessage(new HUDMessage(e.ReadAs<string>(),2));
+        };
+        Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
+            resume.Value=false;lastReceipt.Value="";
+            rawTrip.Value="";snapshot.Value=new();
+        };
+        Helper.Events.GameLoop.SaveLoaded+=(_,_)=>resume.Value=true;
+        Helper.Events.GameLoop.DayStarted+=(_,_)=>{Active.Value=null;resume.Value=true;};
+        Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
+            if(!Context.IsWorldReady||Game1.currentLocation==null||Game1.MasterPlayer==null||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp)return;
+            SyncTransfers();
+            var player=Game1.player;
+            long id=player.UniqueMultiplayerID;
+            var trip=Trip;
+            bool aboard=Aboard(Game1.currentLocation.Name);
+            if(trip.Includes(id))
+            {
+                if(Active.Value==null)
+                {
+                    if(!Context.IsPlayerFree)return;
+                    Active.Value=new Voyage(api,Helper);
+                    if(!aboard)
+                    {
+                        if(resume.Value)Game1.warpFarmer(Cabin,4,8,1);
+                        else Active.Value.OpenDeck();
+                    }
+                }
+                PayPassage();
+                Active.Value.SyncSite(trip.Site);
+                resume.Value=false;
+                return;
+            }
+            resume.Value=false;
+            if(aboard||Active.Value!=null)
+            {
+                if(Game1.activeClickableMenu is Voyage or Ledger)Game1.exitActiveMenu();
+                if(!Context.IsPlayerFree||player.UsingTool)return;
+                Active.Value=null;
+                if(aboard){Game1.warpFarmer("Beach",43,35,2);return;}
+            }
+            if(!Context.IsPlayerFree||!e.IsMultipleOf(10))return;
+            var key=Receipt+id;
+            if(Game1.MasterPlayer.modData.TryGetValue(key,out var raw)&&raw!=""&&raw!=lastReceipt.Value)
+            {
+                var report=JsonSerializer.Deserialize<Expedition>(raw)!;
+                lastReceipt.Value=raw;
+                Game1.activeClickableMenu=new Ledger(report);
+            }
+        };
+    }
+
+    private void Notice(Farmer f,string text)
+    {
+        if(f==Game1.player)Game1.addHUDMessage(new HUDMessage(text,2));
+        else Helper.Multiplayer.SendMessage(text,"notice",new[]{ModManifest.UniqueID},new[]{f.UniqueMultiplayerID});
+    }
+    private static int Level(Farmer f)
+    {
+        int xp=f.experiencePoints[1],threshold=15000,rank=10;
+        if(xp<threshold)return f.fishingLevel.Value;
+        while(rank<20 && xp>=(threshold+=5000+500*(rank-10)))rank++;
+        return rank;
+    }
+    private static bool Close(Farmer f,Rectangle area)
+    {
+        area.Inflate(1,1);
+        return area.Contains(f.TilePoint);
+    }
+    // Only the host mutates ship state. Revalidate the sender, trip and actual
+    // stack on receipt, including the local captain's requests.
+    private void Execute(Farmer f,Order cmd)
+    {
+        if(!Context.IsMainPlayer||cmd.Day!=Game1.Date.TotalDays)return;
+        long id=f.UniqueMultiplayerID;
+        var trip=Trip;
+        var data=Game1.MasterPlayer.modData;
+        var map=f.currentLocation;
+        if(map==null)return;
+        bool pier=map.Name=="Beach"&&Close(f,Gangway)&&ClearBerth(map)&&!Game1.isFestival()
+            &&!(Game1.currentSeason=="winter"&&Game1.dayOfMonth is >=15 and <=17);
+        if(cmd.Action=="ack")
+        {
+            if(data.TryGetValue(Receipt+id,out var raw)&&JsonSerializer.Deserialize<Expedition>(raw)?.Id==cmd.Item)
+                data.Remove(Receipt+id);
+            return;
+        }
+        if(cmd.Action=="donate")
+        {
+            if(f==Game1.player&&pier&&!Built&&!Pending&&Stage==cmd.Arg&&Level(f)>=10)DeliverParts(f,cmd.Item);
+            return;
+        }
+        if(!Built)return;
+        if(cmd.Action=="join")
+        {
+            if(!pier||Level(f)<11||!f.Items.Any(i=>i is FishingRod)||trip.Includes(id))return;
+            if(data.ContainsKey(Receipt+id)){Notice(f,"Close your last trip report first.");return;}
+            if(trip.Crew.Count==0)trip=new(){Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
+            trip.Crew.Add(id);
+            Publish(trip);
+            if(f==Game1.player)
+            {
+                resume.Value=false;
+                (Active.Value=new Voyage(api,Helper)).OpenDeck();
+            }
+            return;
+        }
+        if(trip.Id!=cmd.Trip||!trip.Includes(id)||(!pier&&!Aboard(map.Name)))return;
+        switch(cmd.Action)
+        {
+            case "deposit":
+                if(f!=Game1.player||map.Name!=Cabin||!Close(f,Crate)||cmd.Arg<0||cmd.Arg>=f.Items.Count
+                    ||f.Items[cmd.Arg] is not StardewValley.Object fish||!Ledger.Sellable(fish)
+                    ||fish.QualifiedItemId!=cmd.Item||fish.Quality!=cmd.Quality||fish.Stack!=cmd.Count||fish.Stack<=0)return;
+                if(Pack(f,fish))f.Items[cmd.Arg]=null;
+                break;
+            case "buy":
+                if(cmd.Arg<0||cmd.Arg>=Sea.Parts.Length||Shared("part"+cmd.Arg)=="1")return;
+                var part=Sea.Parts[cmd.Arg];
+                if(Level(f)<part.Rank||f.Money<part.Cost)return;
+                f._money-=part.Cost;
+                data[Sea.Key+"part"+cmd.Arg]="1";
+                Notice(f,part.Name+" installed.");
+                break;
+            case "sail":
+                if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool)){Notice(f,"Wait for everyone to reel in.");return;}
+                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=15||cmd.Arg==trip.Site||Level(f)<Sea.Gates[cmd.Arg/3])return;
+                var site=Sea.Chart((long)Game1.uniqueIDForThisGame,(int)Game1.stats.DaysPlayed)[cmd.Arg];
+                int current=Math.Max(0,site.Current+(Game1.isRaining?1:0)-(Shared("part1")=="1"?1:0));
+                int cost=(4+2*current)/(Shared("part0")=="1"?2:1);
+                if(f.Stamina<=cost)return;
+                trip.Leg++;
+                trip.Navigator=id;
+                trip.Energy=cost;
+                trip.Site=cmd.Arg;
+                Publish(trip);
+                if(f==Game1.player){PayPassage();Active.Value?.SyncSite(cmd.Arg);}
+                break;
+            case "return":
+                if(Captain(trip)!=id){Notice(f,"Only the captain can bring the Tidefin home.");return;}
+                if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&(p.UsingTool||p.timeWentToBed.Value>0||p.modData.ContainsKey(Outbox))))
+                {Notice(f,"Wait for the crew to finish fishing or leave bed.");return;}
+                Settle(trip);
+                break;
+        }
+    }
+    private static void Settle(Expedition trip)
+    {
+        var host=Game1.MasterPlayer;
+        if(!Context.IsMainPlayer||trip.Id==""||Trip.Id!=trip.Id)return;
+        trip.Days=Math.Max(1,Game1.Date.TotalDays-trip.Started+1);
+        trip.Separate=host.useSeparateWallets;
+        var farmers=Game1.getAllFarmers().Where(p=>trip.Includes(p.UniqueMultiplayerID)).ToArray();
+        var report=JsonSerializer.Serialize(trip);
+        if(!trip.Separate)host.Money+=trip.Cargo.Sum(l=>l.Price*l.Count);
+        foreach(var p in farmers)
+        {
+            if(trip.Separate)
+            {
+                int gold=trip.Cargo.Where(l=>l.Owner==p.UniqueMultiplayerID).Sum(l=>l.Price*l.Count);
+                if(p==host)p.Money+=gold;
+                else host.team.AddIndividualMoney(p,gold);
+            }
+            host.modData[Receipt+p.UniqueMultiplayerID]=report;
+        }
+        Publish(new());
+    }
+}

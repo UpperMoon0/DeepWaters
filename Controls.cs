@@ -22,7 +22,7 @@ internal sealed partial class Voyage
                 Add(216,389,165,"Chart",()=>{ region=Here.Area; Go(View.Chart); });
                 Add(396,389,165,"Shipyard",()=>Go(View.Yard));
                 Add(576,389,165,"Field log",()=>Go(View.Log));
-                Add(756,389,165,"Go ashore",Ashore);
+                Add(756,389,165,"Return crew",Ashore);
                 if(last>=0 && Count(last)>0) Add(756,445,165,"Release one",()=>Go(View.Release));
                 if (Has(2)) Add(36,445,165,"Livewell",()=>Go(View.Tank));
                 if (Here.Wreck && Read("salvage")!=day.ToString()) Add(216,445,165,"Salvage",Rescue);
@@ -106,7 +106,7 @@ internal sealed partial class Voyage
 
     private void Back()
     {
-        if (view==View.Deck) Ashore();
+        if (view==View.Deck) {exitThisMenu();if(Game1.currentLocation.Name=="Beach")Game1.warpFarmer(ModEntry.Boat,24,18,2);}
         else Go(View.Deck);
     }
     private void Move(int dir)

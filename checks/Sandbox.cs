@@ -85,11 +85,12 @@ public sealed partial class ModEntry
     {
         string file=Path.Combine(Helper.DirectoryPath,"result.txt");
         if (!File.Exists(Path.Combine(Helper.DirectoryPath,"run-in-sandbox"))) return;
+        if(File.Exists(Path.Combine(Helper.DirectoryPath,"crew-test"))){CheckCrew();return;}
         bool boot=false;
         int step=0,wait=0,baseCount=0;
         FishingRod rod=null!;
         string caught="";
-        int timeout=0,rareIndex=0;
+        int expected=0,timeout=0,rareIndex=0;
         Vector2 cast=Vector2.Zero;
         Voyage? trip=null;
         string? capture=null;
@@ -112,6 +113,10 @@ public sealed partial class ModEntry
                     Game1.NewDay(0);
                     Game1.exitActiveMenu();
                     Game1.setGameMode(3);
+                }
+                if(step==50&&e.IsMultipleOf(60)){
+                    File.WriteAllText(file,$"Checking {Game1.activeClickableMenu} {Game1.dayOfMonth} {Game1.fadeToBlack} {Game1.newDay} {Game1.endOfNightMenus.Count}");
+                    if(Game1.activeClickableMenu is LevelUpMenu or DialogueBox)Game1.activeClickableMenu.exitThisMenu();
                 }
                 if (!boot || !Context.IsWorldReady || e.Ticks<260 || Game1.fadeToBlack || Game1.locationRequest!=null || capture!=null) return;
                 Game1.saveOnNewDay=false;
@@ -251,8 +256,58 @@ public sealed partial class ModEntry
                         if(!location.isTilePassable(player.Tile) || !Wheelhouse.Contains(player.GetGrabTile().ToPoint()))
                             throw new Exception("Cabin inaccessible");
                         UseCabin();
-                        if(Game1.activeClickableMenu!=trip) throw new Exception("Cabin action failed");
-                        trip!.Return();step++;wait=30;break;
+                        step=40;wait=35;break;
+                    case 40:
+                        if(location.Name!=Cabin||!location.isTilePassable(player.Tile))throw new Exception("Cabin warp "+location.Name);
+                        capture="Room";step++;wait=8;break;
+                    case 41:
+                        player.setTileLocation(new Vector2(13,7));
+                        Interact(Crate);
+                        if(Game1.activeClickableMenu is not Ledger)throw new Exception("Hold");
+                        capture="Hold";step++;wait=8;break;
+                    case 42:
+                        Game1.exitActiveMenu();
+                        int slot=player.Items.ToList().FindIndex(i=>i?.ItemId==caught);
+                        var item=(StardewValley.Object)player.Items[slot];
+                        expected=player.Money+item.Stack*item.sellToStorePrice(player.UniqueMultiplayerID);
+                        Send("deposit",slot,item.QualifiedItemId,item.Quality,item.Stack);
+                        Send("deposit",slot,item.QualifiedItemId,item.Quality,item.Stack);
+                        if(Trip.Cargo.Count!=1||player.Items[slot]!=null)throw new Exception("Hold deposit");
+                        player.setTileLocation(new Vector2(4,6));
+                        Interact(Bunk);
+                        if(!location.furniture.OfType<StardewValley.Objects.BedFurniture>().Any()||location.lastQuestionKey!="Sleep")throw new Exception("Sleep");
+                        Game1.exitActiveMenu();
+                        Game1.dialogueUp=false;
+                        player.CanMove=true;
+                        Game1.saveOnNewDay=false;
+                        Game1.player.newLevels.Clear();Game1.endOfNightMenus.Clear();File.WriteAllText(file,"Sleeping");
+                        location.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
+                        step=50;wait=80;break;
+                    case 50:
+                        if(Game1.Date.TotalDays==Trip.Started||Active.Value==null||Game1.locationRequest!=null||!Context.IsPlayerFree)
+                        {
+                            if(e.IsMultipleOf(60))File.WriteAllText(file,$"Wake {location.Name} {Game1.Date.TotalDays} {Game1.activeClickableMenu} {Context.IsPlayerFree} {Game1.timeOfDay}");
+                            return;
+                        }
+                        if(location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
+                            throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
+                        trip=Active.Value;
+                        expected=player.Money+Trip.Cargo.Sum(l=>l.Count*l.Price);
+                        player.setTileLocation(new Vector2(9,7));
+                        Interact(Helm);
+                        if(Game1.activeClickableMenu!=trip)throw new Exception("Helm");
+                        Game1.exitActiveMenu();
+                        var settled=Trip;
+                        Send("return");
+                        Settle(settled);
+                        step=43;wait=95;break;
+                    case 43:
+                        if(player.Money!=expected||Trip.Crew.Count!=0||Game1.activeClickableMenu is not Ledger)
+                            throw new Exception($"Return {player.Money}/{expected} {location.Name} {Game1.activeClickableMenu} free={Context.IsPlayerFree} tool={player.UsingTool} move={player.CanMove} dialogue={Game1.dialogueUp} crew={Trip.Crew.Count}");
+                        capture="Report";step++;wait=8;break;
+                    case 44:
+                        Game1.activeClickableMenu.exitThisMenu();
+                        step=15;wait=30;break;
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         player.experiencePoints[1]=15000;
@@ -324,21 +379,21 @@ public sealed partial class ModEntry
                         var landed=Rarity.All[rareIndex];
                         if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
                         if(++rareIndex<3) {step=16; break;}
-                        File.WriteAllText(file,"PASS "+caught+" and three rare catches");
+                        File.WriteAllText(file,"PASS cabin, overnight, hold, settlement, "+caught+" and three rare catches");
                         Game1.game1.Exit();break;
                 }
             }
             catch(Exception ex) {File.WriteAllText(file,ex.ToString());Game1.game1.Exit();}
         };
         Helper.Events.Display.Rendered+=(_,e)=>{
-            if(capture==null || (capture!="Native" && !capture.StartsWith("Rare")) || --wait>2) return;
+            if(capture==null || (capture!="Room" && capture!="Native" && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture=="Native" || capture.StartsWith("Rare") || --wait>2) return;
+            if(capture==null || capture=="Room" || capture=="Native" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();

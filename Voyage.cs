@@ -26,7 +26,7 @@ internal sealed partial class Voyage : IClickableMenu
     private Site Here => sites[index];
     private int Rank => api.GetLevel("Fishing");
     private string? Career => api.GetChoice("Fishing",15);
-    private string Read(string key) => Player.modData.TryGetValue(Sea.Key+key,out var s) ? s : "";
+    private string Read(string key) => key.StartsWith("part")?ModEntry.Shared(key):Player.modData.TryGetValue(Sea.Key+key,out var s) ? s : "";
     private void Write(string key, object value) => Player.modData[Sea.Key+key]=value.ToString()!;
     private bool Has(int part) => Read("part"+part)=="1";
     private string Spec => Read("specialty");
@@ -59,6 +59,8 @@ internal sealed partial class Voyage : IClickableMenu
         boat=helper.ModContent.Load<Texture2D>("assets/boat.png");
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);
+        index=ModEntry.Trip.Site;
+        if(index!=0)depth=Sea.Depth(Here.Area,0);
         Layout();
         Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
@@ -77,11 +79,17 @@ internal sealed partial class Voyage : IClickableMenu
         if (Rank<Sea.Gates[site.Area] || destination==index) return;
         int cost=Energy(site);
         if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
-        Player.Stamina-=cost;
+        if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
+        ModEntry.Send("sail",destination);
+    }
+    internal void SyncSite(int destination)
+    {
+        if(index==destination)return;
+        var site=sites[destination];
         index=destination;
         depth=Sea.Depth(site.Area,0);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
-        if (Has(4) && Read("net"+index)!=day.ToString())
+        if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())
         {
             int n=0;
             while (n<(Spec=="Captain"?2:1) && Give(0)) n++;
@@ -96,9 +104,8 @@ internal sealed partial class Voyage : IClickableMenu
         var gear=Sea.Parts[part];
         if (Has(part) || Rank<gear.Rank) return;
         if (Player.Money<gear.Cost) { notice="Not enough gold."; return; }
-        Player.Money-=gear.Cost;
-        Write("part"+part,1);
-        Go(View.Yard,gear.Name+" installed.");
+        ModEntry.Send("buy",part);
+        Go(View.Yard);
     }
 
     private int[] Pairs => Enumerable.Range(0,15).Where(i=>Count(i)>=2).ToArray();
@@ -144,7 +151,8 @@ internal sealed partial class Voyage : IClickableMenu
     public override void update(GameTime time)
     {
         base.update(time);
-        if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && Game1.currentLocation.Name!=ModEntry.Boat)) { exitThisMenu(); return; }
+        if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
+        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>Has(i)&&c.Label!="Installed").Any())Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));

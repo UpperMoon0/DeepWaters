@@ -21,12 +21,8 @@ public sealed partial class ModEntry
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.playerCaughtFishEndFunction)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(RecordCatch)));
         Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Active.ResetAllScreens();
-        Helper.Events.GameLoop.DayStarted+=(_,_)=>Active.Value=null;
-        Helper.Events.Player.Warped+=(_,e)=>{
-            if (e.IsLocalPlayer && e.OldLocation.Name==Boat && e.NewLocation.Name!=Boat) Active.Value=null;
-        };
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
-            if (!Context.IsWorldReady || Game1.currentLocation.Name!=Boat) return;
+            if (!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat) return;
             if (Game1.activeClickableMenu is BobberBar bar) Active.Value?.Tune(bar);
         };
     }
@@ -51,7 +47,7 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    private readonly Point beach = Game1.player.TilePoint;
+
     private BobberBar? tuned;
     private int pending=-1, last=-1, releaseXp;
     private int phase;
@@ -82,15 +78,17 @@ internal sealed partial class Voyage
         }
         Go(View.Deck);
         exitThisMenu();
-        if (Game1.currentLocation.Name!=ModEntry.Boat)
+        if (Game1.currentLocation?.Name!=ModEntry.Boat)
             Game1.warpFarmer(ModEntry.Boat,24,18,2);
     }
 
     private void Ashore()
     {
+        if(!ModEntry.AtHelm){notice="Only the captain can return the crew.";return;}
         exitThisMenu();
-        if(Game1.currentLocation.Name==ModEntry.Boat)
-            Game1.warpFarmer("Beach",beach.X,beach.Y,2);
+        var map=Game1.currentLocation;
+        map.createQuestionDialogue("Return everyone to port and sell all packed fish?",map.createYesNoResponses(),
+            (_,answer)=>{if(answer=="Yes")ModEntry.Send("return");else OpenDeck();});
     }
 
     private int Nearest(bool includeGiant)

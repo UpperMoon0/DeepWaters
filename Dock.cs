@@ -17,7 +17,7 @@ public sealed partial class ModEntry
     private Texture2D? hull,mooring,construction;
     private Texture2D Flag => flag??=Helper.ModContent.Load<Texture2D>("assets/pennant.png");
     private Texture2D? flag;
-    private static bool Built => Game1.player.modData.ContainsKey(BuiltKey);
+    private static bool Built => Game1.MasterPlayer.modData.ContainsKey(BuiltKey);
 
     private void InstallDock(IModHelper helper)
     {
@@ -40,7 +40,7 @@ public sealed partial class ModEntry
             mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
             var b=e.SpriteBatch;
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
-            if(!ClearBerth(Game1.currentLocation))
+            if(!ClearBerth(Game1.currentLocation)||Trip.Crew.Count>0)
             {
                 b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
                 return;
@@ -59,20 +59,20 @@ public sealed partial class ModEntry
             b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
         }
         helper.Events.Display.RenderedHud+=(_,e)=>{
-            if(!Context.IsPlayerFree) return;
+            if(!Context.IsPlayerFree||Game1.currentLocation==null) return;
             string? text=null;
             if(Game1.currentLocation.Name==Boat)
-                text=Near(Wheelhouse)?"Use the cabin door for navigation or to go ashore":
-                    "Use the cabin door to sail or return   |   "+Active.Value?.Status;
+                text=Near(Wheelhouse)?"Enter the cabin":
+                    "Cabin door for bed, fish hold and chart   |   "+Active.Value?.Status;
             else if(IsPier() && Near(Gangway) && api.GetLevel("Fishing")>=10)
                 text=!ClearBerth(Game1.currentLocation)?"Berth blocked. Clear the water east of the pier.":
                     !Built ? (Pending ? $"{Steps[Stage].Name} ready tomorrow" : $"Anchor sign: {Steps[Stage].Name} ({Stage+1}/4)") :
-                    api.GetLevel("Fishing")<11?"Sail at Fishing level 11":"Use the gangplank to board the Tidefin";
+                    api.GetLevel("Fishing")<11?"Sail at Fishing level 11":Trip.Crew.Count>0?"Join the Tidefin crew":"Use the gangplank to board the Tidefin";
             if(text!=null) IClickableMenu.drawHoverText(e.SpriteBatch,text,Game1.smallFont,overrideX:12,overrideY:90);
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;
-            bool offshore=Game1.currentLocation.Name==Boat;
+            bool offshore=Game1.currentLocation?.Name==Boat;
             if(!offshore && (!IsPier() || api.GetLevel("Fishing")<10)) return;
             var target=offshore?Wheelhouse:Gangway;
             if(!Near(target)) return;
@@ -86,7 +86,13 @@ public sealed partial class ModEntry
 
     private static void MigrateBoat()
     {
-        var data=Game1.player.modData;
+        if(!Context.IsMainPlayer)return;
+        var data=Game1.MasterPlayer.modData;
+        foreach(var farmer in Game1.getAllFarmers())
+        {
+            foreach(var key in farmer.modData.Keys.Where(k=>k==BuiltKey||k.StartsWith(Sea.Key+"part")).ToArray())
+                data[key]=farmer.modData[key];
+        }
         // Old saves retain boats with evidence of use. An invitation alone is not a voyage.
         if(!Built && data.Keys.Any(k=>k.StartsWith(Sea.Key+"part") || k.StartsWith(Sea.Key+"seen")
             || k.StartsWith(Sea.Key+"net") || k==Sea.Key+"specialty" || k==Sea.Key+"pair"))
@@ -95,12 +101,12 @@ public sealed partial class ModEntry
 
     private static void UseCabin()
     {
-        if(Game1.currentLocation.Name!=Boat || !Near(Wheelhouse)) return;
-        if(Active.Value is { } trip) trip.OpenDeck();
+        if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)) return;
+        if(Active.Value!=null) Game1.warpFarmer(Cabin,9,9,0);
         else Game1.warpFarmer("Beach",43,35,1);
     }
 
-    private static bool IsPier()=>Game1.currentLocation.Name=="Beach" && !Game1.eventUp && !Game1.isFestival()
+    private static bool IsPier()=>Game1.currentLocation?.Name=="Beach" && !Game1.eventUp && !Game1.isFestival()
         && !(Game1.currentSeason=="winter" && Game1.dayOfMonth is >=15 and <=17);
     private static bool Near(Rectangle area)
     {
@@ -126,7 +132,8 @@ public sealed partial class ModEntry
         if(!Built) { OfferDelivery(); return; }
         if(api.GetLevel("Fishing")<11) { Game1.showRedMessage("Reach Fishing level 11 to sail.");return; }
         if(!Game1.player.Items.Any(i=>i is FishingRod)) { Game1.showRedMessage("Bring a fishing rod to board.");return; }
-        (Active.Value=new Voyage(api,Helper)).OpenDeck();
+        if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenDeck();
+        else Send("join");
     }
 
 }
