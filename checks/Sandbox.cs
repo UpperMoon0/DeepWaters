@@ -291,6 +291,7 @@ public sealed partial class ModEntry
                     Game1.player.fishingLevel.Value=10;
                     Game1.player.experiencePoints[1]=15000;
                     Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)388",42));
+                    RefreshConstructionUnlock();
                     OfferDelivery();
                     capture="Build";step=101;wait=5;return;
                 }

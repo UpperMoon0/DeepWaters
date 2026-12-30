@@ -27,9 +27,11 @@ public sealed partial class ModEntry
         }
         else if(order.Action=="donate")
         {
-            var parts=Steps[Stage].Parts.Where(p=>Remaining(p)>0).ToArray();
-            var counts=order.Item.Split(',').Select(int.Parse).ToArray();
-            if(parts.Length!=counts.Length)return;
+            if(!CanDeliver(f,order))return;
+            var parts=Steps[Stage].Parts;
+            if(!TryDonationCounts(order.Item,parts.Length,out var counts)||!counts.Any(n=>n>0))return;
+            for(int i=0;i<parts.Length;i++)
+                if(counts[i]>Remaining(parts[i])||counts[i]>Held(parts[i]))return;
             for(int i=0;i<parts.Length;i++)
                 if(counts[i]>0&&parts[i].Id!="g")items.Add(parts[i].Id,counts[i]);
             foreach(var pair in items)f.Items.ReduceId(pair.Key,pair.Value);
@@ -56,7 +58,8 @@ public sealed partial class ModEntry
                 accepted=Pack(f,fish,cmd.Count);
             if((cmd.Action is "undo" or "withdraw")&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID))
                 accepted=Unpack(f,cmd);
-            if(cmd.Action=="donate"&&!Built&&!Pending&&Stage==cmd.Arg&&Level(f)>=10)
+            if(cmd.Action=="donate")RefreshConstructionUnlock();
+            if(cmd.Action=="donate"&&CanDeliver(f,cmd))
                 accepted=DeliverParts(f,cmd.Item,ticket.Items);
             data[key]=ticket.Token+(accepted?"+":"-");
         }

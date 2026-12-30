@@ -16,6 +16,8 @@ public sealed partial class ModEntry
         int[] stage=new int[2],cash=new int[2];
         int[] filled=Array.Empty<int>();
         bool seenDeck=false,seenCargo=false;
+        int[] buildPhase=new int[2];
+        int houseCash=0;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
             var batch=e.SpriteBatch;
@@ -29,7 +31,7 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
         try{
             int i=Context.ScreenId;
-            if(i==0&&++tick>2900){Log("FAIL Timeout");Game1.game1.Exit();return;}
+            if(i==0&&++tick>4200){Log("FAIL Timeout");Game1.game1.Exit();return;}
             if(i==0&&!boot&&tick>125&&Game1.activeClickableMenu is TitleMenu)
             {
                 boot=true;
@@ -65,16 +67,115 @@ public sealed partial class ModEntry
                     if(building!=null)building.daysOfConstructionLeft.Value=0;
                 }
                 Log("joinable "+Game1.game1.IsLocalCoopJoinable());
-                Game1.player.modData[BuiltKey]="1";Game1.player.useSeparateWallets=true;started=true;
+                if(ConstructionUnlocked)throw new Exception("Premature farm unlock");
+                Game1.player.useSeparateWallets=true;started=true;
                 GameRunner.instance.AddGameInstance(PlayerIndex.Two);return;
             }
             var p=Game1.player;
             if(i==1&&Game1.activeClickableMenu is CharacterCustomization){p.Name="Mate";p.isCustomized.Value=true;Game1.exitActiveMenu();}
             if(stage[i]==0&&Context.IsPlayerFree)
             {
-                p.fishingLevel.Value=10;p.experiencePoints[1]=40000;p.Items[0]=new FishingRod(3);
+                p.fishingLevel.Value=i==1?10:0;p.experiencePoints[1]=i==1?15000:0;p.Items[0]=new FishingRod(3);
                 p.Items[1]=ItemRegistry.Create("(O)"+Sea.Id(0),i+1,2);
                 Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
+            }
+            // Real host/farmhand menu and owner-side transfer on the disposable
+            // split-screen farm. Farmhand unlocks the shipyard; host and
+            // farmhand both supply materials even at Fishing 0.
+            if(stage[i]==1&&buildPhase[i]!=4&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree)
+            {
+                void Donate()
+                {
+                    UsePier();
+                    if(Game1.activeClickableMenu is not BuildMenu menu)throw new Exception("Missing shared shipyard");
+                    menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadRight);
+                    menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.A);
+                }
+                if(!ConstructionUnlocked)return;
+                if(i==0&&buildPhase[i]==0)
+                {
+                    if(Level(p)!=0)throw new Exception("Host unexpectedly qualified");
+                    p.Items[2]=ItemRegistry.Create("(O)388",42);
+                    Donate();
+                    if(ReadBuild("(O)388")!=42||p.Items.CountId("(O)388")!=0)throw new Exception("Unqualified host delivery");
+                    if(DeliverParts(p,"v2:200,0,0")||ReadBuild("(O)388")!=42||Pending)
+                        throw new Exception("Stale overlapping offer changed construction");
+                    if(DeliverParts(p,"0,0,0")||DeliverParts(p,"v2:0,0,0"))
+                        throw new Exception("Legacy/empty donation accepted");
+                    buildPhase[0]=1;return;
+                }
+                if(i==1&&buildPhase[i]==0&&ReadBuild("(O)388")==42)
+                {
+                    p.fishingLevel.Value=0;p.experiencePoints[1]=0;
+                    p.Items[2]=ItemRegistry.Create("(O)388",158);
+                    p.Items[3]=ItemRegistry.Create("(O)709",50);
+                    p.Items[4]=ItemRegistry.Create("(O)335",10);
+                    Donate();buildPhase[1]=1;return;
+                }
+                if(i==1&&buildPhase[i]==1&&Pending&&!TransferPending)
+                {
+                    if(p.Items.CountId("(O)388")+p.Items.CountId("(O)709")+p.Items.CountId("(O)335")!=0)
+                        throw new Exception("Remote partial delivery debit");
+                    buildPhase[1]=2;return;
+                }
+                if(i==0&&buildPhase[i]==1&&buildPhase[1]==2)
+                {
+                    if(!Pending||!ConstructionUnlocked||!Game1.MasterPlayer.modData.ContainsKey(BuildUnlockKey))
+                        throw new Exception("Shared unlock was not persisted");
+                    AdvanceBuild(Game1.Date.TotalDays+1);
+                    for(int n=1;n<=2;n++)
+                    {
+                        if(Stage!=n)throw new Exception("Incorrect shared stage");
+                        foreach(var part in Steps[n].Parts)p.addItemToInventoryBool(ItemRegistry.Create(part.Id,part.Count));
+                        Donate();if(!Pending)throw new Exception("Shared stage delivery");
+                        AdvanceBuild(Game1.Date.TotalDays+1);
+                    }
+                    // First use the separate wallet for a partial gold payment.
+                    buildPhase[0]=2;return;
+                }
+                if(i==1&&buildPhase[i]==2&&Stage==3)
+                {
+                    p.Money=10000;Donate();buildPhase[1]=3;return;
+                }
+                if(i==1&&buildPhase[i]==3&&ReadBuild("g")==10000&&!TransferPending)
+                {
+                    if(p.Money!=0)throw new Exception("Separate wallet was not charged once");
+                    buildPhase[i]=5;return;
+                }
+                if(i==0&&buildPhase[i]==2&&buildPhase[1]==5)
+                {
+                    p.useSeparateWallets=false;p.Money=20000;
+                    houseCash=p.Money;buildPhase[0]=3;return;
+                }
+                if(i==1&&buildPhase[i]==5&&!p.useSeparateWallets&&p.Money==20000)
+                {
+                    Donate();buildPhase[1]=6;return;
+                }
+                if(i==1&&buildPhase[i]==6&&Pending&&!TransferPending)
+                {
+                    if(p.Money!=5000)throw new Exception("Remote shared wallet was not charged once");
+                    buildPhase[1]=4;return;
+                }
+                if(i==0&&buildPhase[i]==3&&buildPhase[1]==4)
+                {
+                    if(!Pending||p.Money!=houseCash-15000)throw new Exception("Shared wallet payment");
+                    AdvanceBuild(Game1.Date.TotalDays+1);
+                    if(!Built||!ConstructionUnlocked)throw new Exception("Completed farm boat lost visibility");
+                    UsePier();
+                    if(Active.Value!=null)throw new Exception("Unqualified host boarded");
+                    p.useSeparateWallets=true;
+                    buildPhase[0]=4;Log("mixed-level construction and both wallets OK");
+                }
+                return;
+            }
+            if(stage[i]==1&&Built&&buildPhase[i]==4)
+            {
+                // Individual boarding still requires Fishing 11.
+                if(Level(p)<11){
+                    UsePier();
+                    if(Active.Value!=null||Trip.Includes(p.UniqueMultiplayerID))throw new Exception("Unqualified boarding");
+                    p.fishingLevel.Value=10;p.experiencePoints[1]=40000;
+                }
             }
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {

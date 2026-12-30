@@ -30,13 +30,14 @@ public sealed partial class ModEntry
     }
     private void InstallDock(IModHelper helper)
     {
-        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); AdvanceBuild(Game1.Date.TotalDays);};
-        helper.Events.GameLoop.DayStarted+=(_,_)=>AdvanceBuild(Game1.Date.TotalDays);
+        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
+        helper.Events.GameLoop.DayStarted+=(_,_)=>{RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
+        helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
         helper.Events.Display.RenderedWorld+=DrawMooring;
         void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
         {
             if(!Context.IsWorldReady) return;
-            if(!IsPier() || api.GetLevel("Fishing")<10) return;
+            if(!IsPier() || !ConstructionUnlocked) return;
             mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
             var b=e.SpriteBatch;
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
@@ -70,7 +71,7 @@ public sealed partial class ModEntry
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;
             bool offshore=Game1.currentLocation?.Name==Boat;
-            if(!offshore && (!IsPier() || api.GetLevel("Fishing")<10)) return;
+            if(!offshore && (!IsPier() || !ConstructionUnlocked)) return;
             var target=offshore?Wheelhouse:Gangway;
             if(!Near(target)) return;
             if(!target.Contains(e.Cursor.GrabTile.ToPoint()) && !target.Contains(e.Cursor.Tile.ToPoint())
@@ -124,7 +125,7 @@ public sealed partial class ModEntry
 
     private void UsePier()
     {
-        if(!IsPier() || !Near(Gangway) || api.GetLevel("Fishing")<10) return;
+        if(!IsPier() || !Near(Gangway) || !ConstructionUnlocked) return;
         if(!ClearBerth(Game1.currentLocation)) { Game1.showRedMessage("Clear the water east of the pier first.");return; }
         Learn("pier");
         if(!Built) { OfferDelivery(); return; }

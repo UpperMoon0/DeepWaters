@@ -173,6 +173,9 @@ public sealed partial class ModEntry
         area.Inflate(1,1);
         return area.Contains(f.TilePoint);
     }
+    private static bool AtPier(Farmer f)
+        =>f.currentLocation is {} map&&map.Name=="Beach"&&Close(f,Gangway)&&ClearBerth(map)&&!Game1.isFestival()
+            &&!(Game1.currentSeason=="winter"&&Game1.dayOfMonth is >=15 and <=17);
     // Only the host mutates ship state. Revalidate the sender, trip and actual
     // stack on receipt, including the local captain's requests.
     private void Execute(Farmer f,Order cmd)
@@ -183,8 +186,7 @@ public sealed partial class ModEntry
         var data=Game1.MasterPlayer.modData;
         var map=f.currentLocation;
         if(map==null)return;
-        bool pier=map.Name=="Beach"&&Close(f,Gangway)&&ClearBerth(map)&&!Game1.isFestival()
-            &&!(Game1.currentSeason=="winter"&&Game1.dayOfMonth is >=15 and <=17);
+        bool pier=AtPier(f);
         if(cmd.Action=="ack")
         {
             if(data.TryGetValue(Receipt+id,out var raw)&&JsonSerializer.Deserialize<Expedition>(raw)?.Id==cmd.Item)
@@ -193,7 +195,8 @@ public sealed partial class ModEntry
         }
         if(cmd.Action=="donate")
         {
-            if(f==Game1.player&&pier&&!Built&&!Pending&&Stage==cmd.Arg&&Level(f)>=10)DeliverParts(f,cmd.Item);
+            RefreshConstructionUnlock();
+            if(f==Game1.player&&CanDeliver(f,cmd))DeliverParts(f,cmd.Item);
             return;
         }
         if(!Built)return;

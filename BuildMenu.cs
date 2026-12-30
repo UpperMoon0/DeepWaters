@@ -12,14 +12,21 @@ public sealed partial class ModEntry
     {
         private readonly ModEntry mod;
         private readonly int stage=Stage;
-        private readonly int[] remaining,offer;
-        private readonly bool pending=Pending;
+        private int[] remaining,offer;
+        private bool pending=Pending;
+        private bool Current=>!Built&&Stage==stage&&ConstructionUnlocked;
+        private void Refresh()
+        {
+            pending=Pending||!Current;
+            remaining=Plan.Parts.Select(Remaining).ToArray();
+            offer=Plan.Parts.Select((part,i)=>Math.Min(remaining[i],Held(part))).ToArray();
+        }
         private bool donate;
         private Texture2D? sea;
         private float scale;
         private int left,top;
         private Step Plan=>Steps[stage];
-        private bool CanGive=>!pending&&offer.Any(n=>n>0);
+        private bool CanGive=>Current&&!pending&&!TransferPending&&offer.Any(n=>n>0);
         private Rectangle R(int x,int y,int w,int h)=>new(left+(int)(x*scale),top+(int)(y*scale),(int)(w*scale),(int)(h*scale));
         private Rectangle GiveButton=>R(516,374,224,62);
         private Rectangle Cancel=>R(34,374,158,62);
@@ -38,15 +45,21 @@ public sealed partial class ModEntry
         }
         private void Deliver()
         {
-            if(!CanGive)return;
-            exitThisMenu();
-            if(Built||Stage!=stage||Pending||!IsPier()||!Near(Gangway)||mod.api.GetLevel("Fishing")<10||!ClearBerth(Game1.currentLocation))return;
-            if(Plan.Parts.Where((p,i)=>remaining[i]!=Remaining(p)||offer[i]>Held(p)).Any())
+            if(!Current||Pending||!IsPier()||!Near(Gangway)||!ClearBerth(Game1.currentLocation))
             {
-                Game1.showRedMessage("Supplies changed. Check the sign again.");
+                exitThisMenu();
+                Game1.showRedMessage("The shipyard changed. Check the sign again.");
                 return;
             }
-            Send("donate",stage,string.Join(",",offer.Where((_,i)=>remaining[i]>0)));
+            if(!CanGive)return;
+            if(Plan.Parts.Where((p,i)=>remaining[i]!=Remaining(p)||offer[i]>Held(p)).Any())
+            {
+                Refresh();
+                Game1.showRedMessage("Supplies changed. Review the updated offer.");
+                return;
+            }
+            exitThisMenu();
+            Send("donate",stage,"v2:"+string.Join(",",offer));
         }
         public override void receiveLeftClick(int x,int y,bool playSound=true)
         {
@@ -71,6 +84,10 @@ public sealed partial class ModEntry
         public override void draw(SpriteBatch b)
         {
             Layout();
+            // Keep open menus in sync with other farmers while preserving the
+            // click-time check if state changes between frames.
+            if(Current)Refresh();
+            else pending=true;
             void Panel(Rectangle r,Color tint)=>drawTextureBox(b,r.X,r.Y,r.Width,r.Height,tint);
             void Text(string text,int x,int y,int w,float size=1,Color? color=null)
             {
@@ -118,7 +135,7 @@ public sealed partial class ModEntry
                 Panel(GiveButton,donate||GiveButton.Contains(mouse)?Color.White:Color.Wheat);
                 Text(Plan.Parts[0].Id=="g"?$"Pay {offer[0]:N0}g":"Donate supplies",545,391,175);
             }
-            Text(pending?"Ready tomorrow":CanGive?"Due next morning when full":"Bring supplies to the pier",209,393,291,.87f);
+            Text(!Current?"Stage changed. Reopen the sign.":pending?"Ready tomorrow":CanGive?"Due next morning when full":"Bring supplies to the pier",209,393,291,.87f);
             drawMouse(b);
         }
     }

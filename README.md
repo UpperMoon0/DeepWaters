@@ -24,7 +24,7 @@ All three appear in every season at permanent Fishing 10 or above. The base spaw
 
 ## First trip
 
-Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At permanent Fishing 10, walk east on the pier outside Willy's Fish Shop. Use the anchor sign beside the lamp to see the current stage and confirm a delivery. Each payment takes up to the amount still needed from your backpack or wallet. Partial payments carry over. The work float holds plans and lumber until the first stage is ready.
+Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. Once any farmer reaches permanent Fishing 10, the shipyard unlocks permanently for the entire farm. Any farmer can walk east on the pier outside Willy's Fish Shop and contribute, regardless of individual Fishing level. Use the anchor sign beside the lamp to see the current stage and confirm a delivery. Each payment takes up to the amount still needed from your backpack or wallet. Partial payments carry over. The work float holds plans and lumber until the first stage is ready.
 
 | Stage | Delivery | Visible the next morning after full payment |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ At permanent Fishing 11 or higher, bring any fishing rod and use the completed g
 
 Offshore, the water changes color by region. The Tidefin rocks gently as waves pass the bow. Select **Boat motion** along the bottom of the ship menu to switch between Low and Off. Off holds the deck, docked boat and menu preview steady while the water and spray continue moving. Each farmer has their own setting. Cabin windows glow at dusk as the deck cools to moonlight. Sunny Harbor loops on deck and in the cabin using the game's music volume. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
 
-There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
+There is one Tidefin per farm. Everyone sees the same construction stages and completed boat, and contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
 1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch. Watch the top three chances change as you adjust the line. Sonar reveals the species behind the silhouettes.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
