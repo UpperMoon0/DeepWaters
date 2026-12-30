@@ -21,7 +21,8 @@ public sealed partial class ModEntry
         long[] crewIds=new long[2];
         bool rejoined=false,postTickRegistered=false,hostEventFixture=false,hostEventPrevious=false,busyReturnObserved=false;
         int settledTick=0,captainHandoffTick=0;
-        string completedTrip="";
+        string completedTrip="",remoteCourseToken="",staleCourseToken="";
+        int remoteCourseLeg=0;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
             var batch=e.SpriteBatch;
@@ -356,6 +357,30 @@ public sealed partial class ModEntry
                 if(!AtHelm||!Aboard(Game1.currentLocation.Name))
                     throw new Exception($"Replicated remaining crew did not become captain: captain={Captain(Trip)} map={Game1.currentLocation.Name}");
                 Log("Replicated roster transferred captain to remaining farmhand");
+                // Send two chart selections before the first reply can reach
+                // this remote screen. The second UI click must not replace
+                // request A. A directly injected stale order B separately
+                // exercises the host's exact leg rejection.
+                remoteCourseLeg=Trip.Leg+1;
+                Active.Value!.OpenChart();
+                Active.Value.RequestChartTrip(0,3);
+                remoteCourseToken=Active.Value.TestPendingSailToken??throw new Exception("Missing pending remote course");
+                Active.Value.OpenChart();
+                Active.Value.RequestChartTrip(0,0);
+                if(Active.Value.TestPendingSailToken!=remoteCourseToken)
+                    throw new Exception("Second chart click replaced pending aim");
+                staleCourseToken=Guid.NewGuid().ToString("N");
+                Dispatch(new Order("sail",Trip.Id,0,staleCourseToken,Count:remoteCourseLeg-1,Day:Game1.Date.TotalDays));
+                stage[1]=33;return;
+            }
+            if(i==1&&stage[1]==33&&Trip.Leg>=remoteCourseLeg&&Active.Value?.TestArea==0&&Context.IsPlayerFree)
+            {
+                if(Trip.Leg!=remoteCourseLeg||Trip.NavigationRequest!=remoteCourseToken||Active.Value.TestDepth!=12)
+                    throw new Exception("Rapid remote requests changed accepted leg/aim");
+                var reply=ReadSailReply(p.UniqueMultiplayerID);
+                if(reply?.Token!=staleCourseToken||reply.Accepted)
+                    return;
+                Log("Rapid remote course A retained; stale B rejected");
                 // Stardew's real local multiplayer disconnect path. The
                 // last sailor disappears while still on the boat.
                 stage[1]=29;Log("Last sailor disconnecting");

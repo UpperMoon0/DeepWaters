@@ -103,9 +103,51 @@ internal sealed partial class Voyage : IClickableMenu
     }
 
     private sealed record SailingAim(string TripId,int Leg,int Destination,int Row,bool FromChart);
-    private SailingAim? pendingSailingAim;
+    private readonly Dictionary<string,SailingAim> sailingAims=new();
+    private Order? pendingSail;
+    private long sailSent,sailRetried;
+    private const long SailRetryMs=1000,SailTimeoutMs=5000;
+
+    internal void UpdateSailingRequest()
+    {
+        if(pendingSail is not {} order)return;
+        var trip=ModEntry.Trip;
+        var reply=ModEntry.ReadSailReply(Player.UniqueMultiplayerID);
+        if(trip.Id==order.Trip&&trip.NavigationRequest==order.Item&&trip.Navigator==Player.UniqueMultiplayerID)
+        {pendingSail=null;return;} // accepted even if a reply field was overwritten
+        if(reply?.Token==order.Item)
+        {
+            pendingSail=null;
+            if(!reply.Accepted)
+            {
+                sailingAims.Remove(order.Item);
+                notice=reply.Reason;
+                Game1.addHUDMessage(new HUDMessage(reply.Reason,2));
+            }
+            return;
+        }
+        long now=Environment.TickCount64;
+        if(trip.Id!=order.Trip||trip.Leg!=order.Count)
+        {pendingSail=null;return;}
+        if(now-sailSent>=SailTimeoutMs)
+        {
+            pendingSail=null;
+            notice="No route confirmation. Try again.";
+            // Keep this leg's original aim until a matching authoritative
+            // acceptance arrives or a different leg supersedes it.
+            return;
+        }
+        if(now-sailRetried>=SailRetryMs)
+        {
+            sailRetried=now;
+            ModEntry.Dispatch(order);
+        }
+    }
+
     private void Sail(int destination)
     {
+        UpdateSailingRequest();
+        if(pendingSail!=null){notice="Waiting for route confirmation.";return;}
         var site=sites[destination];
         if (!ModEntry.RouteUnlocked(site.Area) || destination==index) return;
         int cost=Energy(destination);
@@ -113,10 +155,12 @@ internal sealed partial class Voyage : IClickableMenu
         if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
         var trip=ModEntry.Trip;
         bool fromChart=view==View.Chart&&Game1.activeClickableMenu==this&&destinationSite==destination;
-        // Capture the requested selection before sending the order. The port
-        // chart closes while the farmer physically warps onto the ship.
-        pendingSailingAim=new(trip.Id,trip.Leg+1,destination,fromChart?aim:-1,fromChart);
-        ModEntry.Send("sail",destination);
+        string token=Guid.NewGuid().ToString("N");
+        sailingAims[token]=new(trip.Id,trip.Leg+1,destination,fromChart?aim:-1,fromChart);
+        pendingSail=new("sail",trip.Id,destination,token,Count:trip.Leg,Day:Game1.Date.TotalDays);
+        sailSent=sailRetried=Environment.TickCount64;
+        ModEntry.Dispatch(pendingSail);
+        UpdateSailingRequest();
     }
     internal void SyncSite(int destination)
     {
@@ -137,10 +181,11 @@ internal sealed partial class Voyage : IClickableMenu
             result+=n==0 ? " Backpack full. Net empty." : $" Netted {n} minnow(s).";
         }
         var trip=ModEntry.Trip;
-        var request=pendingSailingAim;
+        sailingAims.TryGetValue(trip.NavigationRequest,out var request);
         bool accepted=request!=null&&request.TripId==trip.Id&&request.Leg==trip.Leg
             &&request.Destination==destination&&trip.Navigator==Player.UniqueMultiplayerID;
-        if(request!=null&&(request.TripId!=trip.Id||trip.Leg>=request.Leg))pendingSailingAim=null;
+        foreach(string key in sailingAims.Where(pair=>pair.Value.TripId!=trip.Id||pair.Value.Leg<=trip.Leg).Select(pair=>pair.Key).ToArray())
+            sailingAims.Remove(key);
         // A selection is for exactly one accepted leg and one fisher. It is
         // never inferred from a stale open chart or a different captain's sail.
         if(accepted&&request is {Row:>=0}&&request.Row<Pool.Length)

@@ -184,6 +184,9 @@ public sealed partial class ModEntry
         Game1.timeOfDay=1100;
     }
 
+    internal static void SetFarmRankFixture(int rank)=>Game1.MasterPlayer.modData[FarmRankKey]=rank.ToString();
+    internal static void RefreshFarmRankFixture()=>RefreshConstructionUnlock();
+
     private readonly List<(string Id,int Frames)> lessons=new();
     partial void CheckCatalog(string json)
     {
@@ -418,6 +421,12 @@ public sealed partial class ModEntry
                     if(!SteadyDeck||Pitch!=0||Rise!=0||DeckLift!=0||Heave!=0)throw new Exception("Motion off");
                     trip.ToggleMotion();
                     if(SteadyDeck||Math.Abs(Pitch)>.02||Math.Abs(Rise)>10)throw new Exception("Motion low");
+                    step=103;wait=5;return;
+                }
+                if(step==103)
+                {
+                    if(Game1.currentLocation?.Name!=Boat||!Context.IsPlayerFree)return;
+                    trip!.OpenDeck();step=1;
                 }
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
@@ -903,6 +912,7 @@ internal sealed partial class Voyage
     internal void TestSelectDepth(float value)=>SelectDepth(value);
     internal float TestDepth=>depth;
     internal int TestArea=>index;
+    internal string? TestPendingSailToken=>pendingSail?.Item;
     internal void RequestChartTrip(int area,int row)
     {
         if(view!=View.Chart)throw new Exception("Chart did not open");
@@ -941,7 +951,11 @@ internal sealed partial class Voyage
         Check(!FishingPools.Areas[0][2].Matches("spring",1200,false)&&FishingPools.Areas[0][2].Matches("spring",1900,false),"time gate");
         Check(!FishingPools.Areas[2][1].Matches("spring",1200,true)&&!FishingPools.Areas[3][3].Matches("summer",1200,true),"weather and season");
         Player.experiencePoints[1]=20000;
-        Check(MaxDepth==15 && Rank==11,"first trip");
+        // Earlier XP-threshold checks deliberately visited every rank. Reset
+        // this isolated *farm* fixture as well; lowering personal XP must not
+        // pretend durable farm navigation/gear unlocks have been revoked.
+        ModEntry.SetFarmRankFixture(11);
+        Check(MaxDepth==15 && Rank==11&&ModEntry.FarmRank==11,"first trip");
         Check(view==View.Chart&&Departing,"boarding chart");
         receiveScrollWheelAction(-1);
         Check(firstFish==1,"mouse scroll");
@@ -965,6 +979,8 @@ internal sealed partial class Voyage
         Sail(3); Buy(1);
         Check(index==-1 && !Has(1),"rank gates");
         Player.experiencePoints[1]=87500;
+        ModEntry.RefreshFarmRankFixture();
+        Check(ModEntry.FarmRank==20,"shared rank promoted from real farmer XP");
         Player.Money=50000;
         int baseFare=Energy(4);
         var rough=new Site(0,2,0,false,0);
@@ -985,8 +1001,15 @@ internal sealed partial class Voyage
         Check(Energy(4)==(baseFare+1)/2&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
         float startingEnergy=Player.Stamina;
         int fare=Energy(4);
+        var originalLocation=Player.currentLocation;
+        try
+        {
         Sail(4);
-        Check(Player.Stamina==startingEnergy-fare,"departure fare");
+        Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
+        // The actual port-to-deck handoff is asynchronous and exercised by the
+        // native crew test. This synchronous chart/gear/catch calculator test
+        // deliberately advances its local voyage model to the accepted state.
+        SyncSite(ModEntry.Trip.Area);
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
         // Passive observation from the pier does not reveal an anchored
         // region; the accepted captain crossing does.
@@ -999,6 +1022,9 @@ internal sealed partial class Voyage
             ObserveRegion(true);
             Check(Player.modData.ContainsKey(note),"captain crossing discovers region");
         }
+        // Subsequent synthetic crossings exercise the real host admission from
+        // an already-aboard farmer fixture, not an illegal offshore shore join.
+        Player.currentLocation=Game1.getLocationFromName(ModEntry.Boat);
         SelectDepth(285);
         Check(new Voyage(api,helper).depth==285,"same-region depth on reconnect");
         Check(Bite(new FishingRod(1)).ItemId=="152","training rod respects the Abyss pool");
@@ -1108,7 +1134,8 @@ internal sealed partial class Voyage
         Write("specialty","");
         clock=0;
         depth=8;
-
+        }
+        finally{Player.currentLocation=originalLocation;}
     }
     private Site? savedSite;
     private float savedDepth;

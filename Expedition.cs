@@ -18,6 +18,7 @@ internal sealed class Expedition
     public int Area=>Id==""?-1:Region??Site/3;
     public int Leg {get;set;}
     public long Navigator {get;set;}
+    public string NavigationRequest {get;set;}="";
     public int Energy {get;set;}
     public List<long> Crew {get;set;}=new();
     // Crew is the current connected roster. Participants survive departure
@@ -31,12 +32,13 @@ internal sealed class Expedition
     public bool Includes(long id)=>Crew.Contains(id);
 }
 internal sealed record Fare(string Token,int Energy);
+internal sealed record SailReply(string Token,bool Accepted,string Reason);
 internal sealed record Order(string Action,string Trip,int Arg=0,string Item="",int Quality=0,int Count=0,int Day=0);
 
 public sealed partial class ModEntry
 {
     internal const string Cabin=Boat+"_Cabin";
-    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/",FareKey=Sea.Key+"fare/",PaidFare=Sea.Key+"paidPassage",ReadyKey=Sea.Key+"crew-ready";
+    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/",FareKey=Sea.Key+"fare/",PaidFare=Sea.Key+"paidPassage",ReadyKey=Sea.Key+"crew-ready",SailReplyKey=Sea.Key+"sail-reply/";
     private static readonly PerScreen<string> rawTrip=new(()=>"");
     private static readonly PerScreen<Expedition> snapshot=new(()=>new());
     private static readonly PerScreen<bool> resume=new(()=>false);
@@ -217,11 +219,17 @@ public sealed partial class ModEntry
     internal static bool AtHelm=>Captain(Trip)==Game1.player.UniqueMultiplayerID;
     internal static void Send(string action,int arg=0,string item="",int quality=0,int count=0)
     {
-        var order=new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays);
-        if(Context.IsMainPlayer) ocean!.Execute(Game1.player,order);
-        else if(action is "deposit" or "donate" or "undo" or "withdraw")SubmitTransfer(order);
+        if(action=="sail"&&item==""){item=Guid.NewGuid().ToString("N");count=Trip.Leg;}
+        Dispatch(new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays));
+    }
+    internal static void Dispatch(Order order)
+    {
+        if(Context.IsMainPlayer)ocean!.Execute(Game1.player,order);
+        else if(order.Action is "deposit" or "donate" or "undo" or "withdraw")SubmitTransfer(order);
         else ocean!.Helper.Multiplayer.SendMessage(order,"crew",new[]{ocean.ModManifest.UniqueID},new[]{Game1.MasterPlayer.UniqueMultiplayerID});
     }
+    internal static SailReply? ReadSailReply(long id)
+        =>Game1.MasterPlayer.modData.TryGetValue(SailReplyKey+id,out var raw)?JsonSerializer.Deserialize<SailReply>(raw):null;
     private ChartLayout routes=null!;
     private void InstallCrew()
     {
@@ -251,6 +259,7 @@ public sealed partial class ModEntry
             if(Context.IsMainPlayer){PreserveLegacyFare(Trip);ReconcileCrew();}
             if(localTransition||Game1.currentLocation==null)return;
             PayPassage();
+            Active.Value?.UpdateSailingRequest();
             var player=Game1.player;
             long id=player.UniqueMultiplayerID;
             var trip=Trip;
@@ -374,6 +383,7 @@ public sealed partial class ModEntry
                 data.Remove(Receipt+id);
             return;
         }
+        if(cmd.Action=="sail"){ExecuteSail(f,cmd);return;}
         if(cmd.Day!=Game1.Date.TotalDays)return;
         var trip=Trip;
         var map=f.currentLocation;
@@ -446,29 +456,6 @@ public sealed partial class ModEntry
                 data[Sea.Key+"part"+cmd.Arg]="1";
                 Notice(f,part.Name+" installed.");
                 break;
-            case "sail":
-                if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool)){Notice(f,"Wait for everyone to reel in.");return;}
-                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||!RouteUnlocked(cmd.Arg))return;
-                if(trip.Area<0&&DepartureBlocker(trip) is {} blocker)
-                {Notice(f,"Wait for "+blocker+" to finish their menu or action at the pier.");return;}
-                int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
-                PreserveLegacyFare(trip);
-                var prior=PendingFare(id);
-                if(prior!=null&&!FarePaid(f,prior)){Notice(f,"Wait for your previous voyage fare to settle.");return;}
-                if(f.Stamina<=cost)return;
-                if(trip.Area<0)
-                {
-                    MarkParticipants(trip);
-                    ArmArrival(trip,trip.Crew);
-                }
-                trip.Leg++;
-                trip.Navigator=id;
-                trip.Energy=cost;
-                trip.Region=cmd.Arg;
-                data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost));
-                Publish(trip);
-                if(f==Game1.player){PayPassage();if(Aboard(map.Name))Active.Value?.SyncSite(cmd.Arg);}
-                break;
             case "return":
                 if(Captain(trip)!=id){Notice(f,"Only the captain can bring the Tidefin home.");return;}
                 if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&(p.UsingTool||p.timeWentToBed.Value>0||p.modData.ContainsKey(Outbox))))
@@ -477,6 +464,50 @@ public sealed partial class ModEntry
                 break;
         }
     }
+    private void ExecuteSail(Farmer f,Order cmd)
+    {
+        long id=f.UniqueMultiplayerID;
+        var data=Game1.MasterPlayer.modData;
+        var trip=Trip;
+        void Reply(bool accepted,string reason="")
+            =>data[SailReplyKey+id]=JsonSerializer.Serialize(new SailReply(cmd.Item,accepted,reason));
+        if(!Guid.TryParseExact(cmd.Item,"N",out _))return;
+        // Replaying the same request may never repeat travel, fare, or cargo.
+        if(ReadSailReply(id)?.Token==cmd.Item)return;
+        if(trip.Id==cmd.Trip&&trip.Navigator==id&&trip.NavigationRequest==cmd.Item)
+        {Reply(true);return;}
+        if(cmd.Day!=Game1.Date.TotalDays||trip.Id!=cmd.Trip||!trip.Includes(id)||cmd.Count!=trip.Leg)
+        {Reply(false,"The route changed. Check the chart again.");return;}
+        if(!Built||f.currentLocation is not {} map||(!Aboard(map.Name)&&(trip.Area>=0||!AtPier(f))))
+        {Reply(false,"You must be at the boat to set course.");return;}
+        RefreshConstructionUnlock();
+        if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||!RouteUnlocked(cmd.Arg))
+        {Reply(false,"That course is unavailable.");return;}
+        if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool))
+        {Reply(false,"Wait for everyone to reel in.");return;}
+        if(trip.Area<0&&DepartureBlocker(trip) is {} blocker)
+        {Reply(false,"Wait for "+blocker+" to finish their menu or action at the pier.");return;}
+        int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
+        PreserveLegacyFare(trip);
+        var prior=PendingFare(id);
+        if(prior!=null&&!FarePaid(f,prior)){Reply(false,"Wait for your previous voyage fare to settle.");return;}
+        if(f.Stamina<=cost){Reply(false,"Too tired to sail.");return;}
+        if(trip.Area<0)
+        {
+            MarkParticipants(trip);
+            ArmArrival(trip,trip.Crew);
+        }
+        trip.Leg++;
+        trip.Navigator=id;
+        trip.NavigationRequest=cmd.Item;
+        trip.Energy=cost;
+        trip.Region=cmd.Arg;
+        data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost));
+        Publish(trip);
+        Reply(true);
+        if(f==Game1.player){PayPassage();if(Aboard(map.Name))Active.Value?.SyncSite(cmd.Arg);}
+    }
+
     private static void Settle(Expedition trip)
     {
         var host=Game1.MasterPlayer;
