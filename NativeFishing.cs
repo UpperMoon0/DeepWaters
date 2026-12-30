@@ -36,6 +36,7 @@ public sealed partial class ModEntry
     {
         if (__instance.Name!=Boat || who!=Game1.player || millisecondsAfterNibble<0 ||
             who.CurrentTool is not FishingRod rod || !rod.isNibbling || Active.Value is not { } trip) return true;
+        if(Trip.Area<0){__result=ItemRegistry.Create("(O)152");return false;}
         __result=trip.Bite(rod);
         return false;
     }

@@ -270,10 +270,29 @@ public sealed partial class ModEntry
                 if(Trip.Area>=0)throw new Exception("Locked route accepted");
                 Active.Value!.OpenChart();
                 Active.Value.RequestChartTrip(0,3); // 12m coastal fish vs default 8m, reachable at Fishing 0.
-                if(Trip.Area!=0)throw new Exception("Ready crew could not depart");
-                stage[0]=26;return;
+                if(Trip.Area>=0||Trip.Departure==null)throw new Exception("Departure did not reserve physical boarding");
+                stage[0]=34;return;
             }
-            if(i==1&&stage[i]==32&&Trip.Area==0){stage[1]=26;return;}
+            if(i==1&&stage[i]==32&&Trip.Departure!=null&&Trip.Area<0)
+            {
+                // Readiness was advertised, then an ordinary menu opened
+                // before the authoritative reservation reached this screen.
+                Game1.activeClickableMenu=new Ledger(null);stage[1]=35;return;
+            }
+            if(i==0&&stage[i]==34&&stage[1]==35&&Aboard(Game1.currentLocation.Name))
+            {
+                if(Trip.Area>=0||Trip.Departure==null||Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1])
+                    .currentLocation?.Name!="Beach")
+                    throw new Exception("Stale readiness allowed departure without the passenger");
+                Log("Post-readiness menu race held physical departure at port");
+                stage[0]=35;return;
+            }
+            if(i==1&&stage[i]==35&&stage[0]==35)
+            {
+                Game1.activeClickableMenu?.exitThisMenu();stage[1]=36;return;
+            }
+            if(i==0&&stage[i]==35&&Trip.Area==0){stage[0]=26;return;}
+            if(i==1&&stage[i]==36&&Trip.Area==0){stage[1]=26;return;}
             if(stage[i]==26&&Trip.Area==0&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
             {
                 // Wait for the local Voyage to consume the matching arrival
@@ -452,15 +471,75 @@ public sealed partial class ModEntry
                     throw new Exception("Offline payout/receipt lost or duplicated on reconnect");
                 Game1.activeClickableMenu.exitThisMenu();stage[1]=8;Log("Reconnect receipt OK");return;
             }
+            if(i==1&&stage[i]==8&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree)
+                p.setTileLocation(new Vector2(43,35));
             if(i==0&&stage.All(s=>s==8)&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[0])
                 &&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
             {
-                if(Trip.Id!=""||Trip.Area!=-1)throw new Exception("Returned boat not at port");
-                // A returned ship may accept fresh boarding without any rank/rod.
+                if(Trip.Id!=""||Trip.Area!=-1||Trip.PortEpoch=="")throw new Exception("Returned boat not at port");
+                var guest=Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
+                if(!AtPier(guest))return;
+                // A returned ship permits fresh boarding. Concurrent orders
+                // created against the SAME empty port epoch must both join.
+                var emptyOrder=new Order("join","",Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
                 p.setTileLocation(new Vector2(43,35));UsePier();
                 if(Trip.Area!=-1||!Trip.Includes(crewIds[0]))throw new Exception("Returned ship blocked boarding");
+                var tripA=Trip.Id;
+                var delayedA=new Order("join",tripA,Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
+                Execute(guest,emptyOrder);
+                if(Trip.Id!=tripA||Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))
+                    throw new Exception("Concurrent empty-port orders did not share one expedition");
+                Execute(guest,new Order("cancelBoarding",tripA,Day:Game1.Date.TotalDays));
+                Send("cancelBoarding");
+                if(Trip.Id!=""||Trip.PortEpoch==emptyOrder.Item)throw new Exception("Port epoch did not rotate on cancellation");
+                Execute(p,emptyOrder);
+                Execute(p,delayedA);
+                if(Trip.Id!="")throw new Exception("Delayed old port order resurrected voyage");
+                UsePier();
+                if(Trip.Id==""||Trip.Id==tripA||Trip.Crew.Count!=1)throw new Exception("New port voyage unavailable");
+                Execute(guest,emptyOrder);
+                Execute(guest,delayedA);
+                if(Trip.Crew.Count!=1||Trip.Includes(crewIds[1]))throw new Exception("Old port order joined a new voyage");
                 Send("cancelBoarding");
                 if(Trip.Id!="")throw new Exception("Could not cancel new port seat");
+                Log("Concurrent current port orders accepted; previous epoch rejected after cancellation and new arrival");
+                var concurrent=new Order("join","",Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
+                UsePier();Execute(guest,concurrent);
+                if(Trip.Crew.Count!=2)throw new Exception("Cancellation fixture crew");
+                stage[0]=45;stage[1]=45;return;
+            }
+            if(i==0&&stage[i]==45&&stage[1]==45&&DepartureBlocker(Trip)==null)
+            {
+                Send("sail",0);
+                if(Trip.Departure==null||Trip.Area>=0)throw new Exception("Cancellation fixture reservation");
+                stage[0]=46;return;
+            }
+            if(i==1&&stage[i]==45&&Trip.Departure!=null&&Trip.Area<0)
+            {
+                Game1.activeClickableMenu=new Ledger(null);stage[1]=46;return;
+            }
+            if(i==0&&stage[i]==46&&stage[1]==46&&Aboard(Game1.currentLocation.Name))
+            {
+                var reserved=Trip.Departure??throw new Exception("Cancellation fixture lost reservation");
+                portDepartureDeadline.Value=Environment.TickCount64-1;
+                ProgressPortDeparture();
+                var reject=ReadSailReply(p.UniqueMultiplayerID);
+                if(Trip.Area>=0||Trip.Departure!=null||Trip.Crew.Count!=2||reject?.Token!=reserved.Order.Item||reject.Accepted)
+                    throw new Exception("Timed out reservation did not safely cancel");
+                stage[0]=47;return;
+            }
+            if(i==1&&stage[i]==46&&stage[0]==47)
+            {
+                if(Game1.activeClickableMenu is not Ledger)throw new Exception("Reservation forcibly closed unrelated passenger menu");
+                Game1.activeClickableMenu.exitThisMenu();stage[1]=47;return;
+            }
+            if(i==0&&stage[i]==47&&stage[1]==47&&Game1.currentLocation.Name=="Beach"&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
+            {
+                var guest=Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
+                Execute(guest,new Order("cancelBoarding",Trip.Id,Day:Game1.Date.TotalDays));
+                Send("cancelBoarding");
+                if(Trip.Id!="")throw new Exception("Port disembarkation after timeout");
+                Log("Expired reservation returned staged host to pier without closing guest menu");
                 stage[0]=40;stage[1]=40;return;
             }
             if(i==1&&stage[i]==40)

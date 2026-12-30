@@ -129,7 +129,8 @@ internal sealed partial class Voyage : IClickableMenu
         long now=Environment.TickCount64;
         if(trip.Id!=order.Trip||trip.Leg!=order.Count)
         {pendingSail=null;return;}
-        if(now-sailSent>=SailTimeoutMs)
+        bool reservation=trip.Departure?.Order.Item==order.Item&&trip.Departure.Captain==Player.UniqueMultiplayerID;
+        if(now-sailSent>=(reservation?20000:SailTimeoutMs))
         {
             pendingSail=null;
             notice="No route confirmation. Try again.";

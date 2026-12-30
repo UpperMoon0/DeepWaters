@@ -1004,6 +1004,10 @@ internal sealed partial class Voyage
         var originalLocation=Player.currentLocation;
         try
         {
+        // These tightly synchronous calculator assertions use an explicitly
+        // already-aboard farmer fixture. The real two-player port staging and
+        // async warp are exercised by the native crew acceptance.
+        Player.currentLocation=Game1.getLocationFromName(ModEntry.Boat);
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
         // The actual port-to-deck handoff is asynchronous and exercised by the
@@ -1013,6 +1017,7 @@ internal sealed partial class Voyage
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
         // Passive observation from the pier does not reveal an anchored
         // region; the accepted captain crossing does.
+        Player.currentLocation=originalLocation;
         if(!ModEntry.Aboard(Player.currentLocation.Name))
         {
             const string note="NsTut.ValleySkills/Notes/Fishing/tidefin.area4";
