@@ -20,6 +20,10 @@ public sealed partial class ModEntry
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(OffshoreBite)));
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.playerCaughtFishEndFunction)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(RecordCatch)));
+        Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
+            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.activeClickableMenu is BobberBar bar)
+                Active.Value?.DrawFight(e.SpriteBatch,bar);
+        };
         Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Active.ResetAllScreens();
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if (!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat) return;
@@ -52,7 +56,7 @@ internal sealed partial class Voyage
     private BobberBar? tuned;
     private int pending=-1, last=-1, releaseXp;
     private int phase;
-    internal static readonly int[] Difficulty={32,42,48,52,54,60,63,72,75,70,78,84,80,85,90,105,110};
+    internal static readonly int[] Difficulty={55,63,71,67,76,79,79,81,82,81,83,84,83,85,87,98,100};
     private static readonly string[] Motion={"smooth","mixed","sinker","dart","floater","smooth","dart","dart","mixed","floater","mixed","sinker","smooth","mixed","sinker","mixed","mixed"};
     internal static string FishData(int id) =>
         $"{Sea.Species[id].Name}/{Difficulty[id]}/{Motion[id]}/{5+id*2}/{14+id*4}/600 2600/spring summer fall winter/both/1 .1 2 .1/0/.1/.1/0";
@@ -193,6 +197,7 @@ internal sealed partial class Voyage
         if(tuned!=bar)
         {
             tuned=bar;
+            fight=new OffshoreFight(bar,pending);
             phase=0;
             if (Career=="angler") bar.distanceFromCatchPenaltyModifier*=.75f;
             if (Has(5))
@@ -201,6 +206,7 @@ internal sealed partial class Voyage
                 bar.bobberBarPos=Math.Min(bar.bobberBarPos,568-bar.bobberBarHeight);
             }
         }
+        fight?.Advance();
         if(pending<15) return;
         int next=bar.distanceFromCatching>=.78f?3:bar.distanceFromCatching>=.5f?2:1;
         if(next<=phase) return;

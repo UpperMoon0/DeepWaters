@@ -35,17 +35,24 @@ public sealed partial class ModEntry : Mod
         InstallCrew();
         InstallCabin();
     }
+    private const string OffshoreTheme="NsTut.DeepWaters_SunnyHarbor";
     private void Assets(object? sender, AssetRequestedEventArgs e)
     {
+        if(e.NameWithoutLocale.IsEquivalentTo("Data/AudioChanges"))
+            e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.AudioCueData>().Data[OffshoreTheme]=new()
+            {
+                Id=OffshoreTheme, Category="Music", Looped=true, StreamedVorbis=true,
+                FilePaths=new(){Path.Combine(Helper.DirectoryPath,"assets","offshore-sunny-harbor.ogg")}
+            });
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))
             e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Boat]=new()
             {
-                DisplayName="Tidefin", CreateOnLoad=new() { MapPath=Helper.ModContent.GetInternalAssetName("assets/Tidefin.tmx").BaseName }
+                DisplayName="Tidefin", MusicDefault=OffshoreTheme, MusicIgnoredInRain=false, MusicContext=StardewValley.GameData.MusicContext.SubLocation, CreateOnLoad=new() { MapPath=Helper.ModContent.GetInternalAssetName("assets/Tidefin.tmx").BaseName }
             });
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))
             e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Cabin]=new()
             {
-                DisplayName="Tidefin Cabin",CreateOnLoad=new() {Type=typeof(StardewValley.Locations.DecoratableLocation).FullName,MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
+                DisplayName="Tidefin Cabin", MusicDefault=OffshoreTheme, MusicIgnoredInRain=false, MusicContext=StardewValley.GameData.MusicContext.SubLocation,CreateOnLoad=new() {Type=typeof(StardewValley.Locations.DecoratableLocation).FullName,MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
             });
         if(e.NameWithoutLocale.IsEquivalentTo(ChartLayout.WaterAsset))
             e.LoadFrom(()=>Helper.Data.ReadJsonFile<ChartLayout>("assets/chart.json")!.RenderWater(),AssetLoadPriority.Exclusive);

@@ -49,7 +49,8 @@ draw(31,['..bbbbbbbbbb..','.bhyyhyhyhyob.','byocccocccoccb','boccccooccoccb','bb
 art(32,'map-symbols',4);draw(33,['..aiia...aia..','.aitsaa.aita..','.aa..aaita....',...wave]);art(34,'catch',15);
 [1,4,7,10,13].forEach((id,i)=>art(35+i,'catch',id));
 // Leave the old fish slots out of the packed sheet.
-const sheet=new PNG({width:37*16,height:16});
+const sheet=new PNG({width:38*16,height:16});
 PNG.bitblt(out,sheet,0,0,16,16,0,0);
 PNG.bitblt(out,sheet,64,0,36*16,16,16,0);
+PNG.bitblt(PNG.sync.read(fs.readFileSync('assets/hazards.png')),sheet,0,0,16,16,37*16,0);
 fs.writeFileSync('assets/journal.png',PNG.sync.write(sheet));

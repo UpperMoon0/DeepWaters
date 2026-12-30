@@ -47,7 +47,7 @@ public sealed partial class ModEntry
         var entries=new List<(int Level,object Note)>();
         string[] iconKeys=("shore pier build board chart crew deck motion depth current habitat log release "+
             "cabin sleep bin sale gear keel pair lure guide young sonar branch trawl winch lights wreck career wake giant "+
-            "area0 area1 area2 area3 area4").Split(' ');
+            "area0 area1 area2 area3 area4 hazards").Split(' ');
         var icons=Helper.ModContent.GetInternalAssetName("assets/journal.png").BaseName;
         void Add(int level,string key,string title,string hint,string text,params (string scene,string caption)[] slides)
         {
@@ -74,6 +74,10 @@ public sealed partial class ModEntry
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
             ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
+        Add(11,"hazards","Reeling hazards","Encounter a hazard while reeling offshore.","Move the green bar off the marked row. Harder fish can bring several hazards in a row.",
+            ("mine","Leave the mine to cool it. A full fuse ends the catch."),
+            ("jelly","The jelly slows your catch while covered."),
+            ("vortex","The whirlpool pulls your bar toward the middle."));
         Add(11,"motion","Boat motion","Open the ship menu at sea.","The boat rolls with the waves. You can steady it for yourself without changing anyone else's view.",
             ("deck","The waves move the deck and the hull."),("motion","Set Boat motion to Off at the bottom of the menu."));
         Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold shows the best bet. Other fish can still bite.",

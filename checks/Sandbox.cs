@@ -110,7 +110,7 @@ public sealed partial class ModEntry
         foreach(var entry in doc.RootElement.EnumerateArray())
         {
             int cell=entry.GetProperty("IconCell").GetInt32();
-            if(cell<0||cell>=37||!icons.Add(cell)||entry.GetProperty("IconTexture").GetString()==null)
+            if(cell<0||cell>=38||!icons.Add(cell)||entry.GetProperty("IconTexture").GetString()==null)
                 throw new Exception("Bad journal icon "+cell);
             var frames=entry.GetProperty("Frames");
             foreach(var frame in frames.EnumerateArray())
@@ -123,11 +123,16 @@ public sealed partial class ModEntry
         string file=Path.Combine(Helper.DirectoryPath,"result.txt");
         if (!File.Exists(Path.Combine(Helper.DirectoryPath,"run-in-sandbox"))) return;
         if(File.Exists(Path.Combine(Helper.DirectoryPath,"crew-test"))){CheckCrew();return;}
+        // The hidden farm drives its rod directly. Don't cast when someone clicks
+        // in another window or uses a controller during a transition.
+        Helper.Events.Input.ButtonPressed+=(_,input)=>{
+            if(input.Button.IsUseToolButton())Helper.Input.Suppress(input.Button);
+        };
         bool boot=false;
         int step=0,wait=0,baseCount=0,lesson=0,slide=0;
         FishingRod rod=null!;
         string caught="";
-        int expected=0,timeout=0,rareIndex=0;
+        int transitionTicks=0,expected=0,timeout=0,rareIndex=0;
         Vector2 cast=Vector2.Zero;
         Voyage? trip=null;
         string? capture=null;
@@ -161,7 +166,7 @@ public sealed partial class ModEntry
                 if (wait-->0) return;
                 if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
                 {
-                    if(lessons.Count!=37)throw new Exception("Catalog size "+lessons.Count);
+                    if(lessons.Count!=38)throw new Exception("Catalog size "+lessons.Count);
                     Game1.player.fishingLevel.Value=10;
                     Game1.player.experiencePoints[1]=87500;
                     foreach(var entry in lessons)this.journal!.DiscoverFieldNote("Fishing",entry.Id);
@@ -197,6 +202,11 @@ public sealed partial class ModEntry
                 }
                 if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"check-mail")))
                 {
+                    File.WriteAllLines(Path.Combine(Helper.DirectoryPath,"vanilla.tsv"),
+                        Game1.content.Load<Dictionary<string,string>>("Data/Fish")
+                        .Where(x=>int.TryParse(x.Key,out int vanillaId)&&Game1.objectData.ContainsKey(x.Key))
+                        .Select(x=>$"{Game1.objectData[x.Key].Price} {x.Value.Split('/')[1]} {Game1.objectData[x.Key].Name}"));
+                    if(!Game1.soundBank.Exists(OffshoreTheme))throw new Exception("No offshore cue");
                     Game1.player.fishingLevel.Value=9;
                     DeliverFishingMail();
                     if(Game1.mailbox.Any(FishingLetters.ContainsKey))throw new Exception("Early letter");
@@ -315,11 +325,15 @@ public sealed partial class ModEntry
                 if(step==110)step=8;
                 var player=Game1.player;
                 var location=Game1.currentLocation;
+                // A warp, fade or dialogue can finish between ticks. Allow up to
+                // two seconds for the native movement lock, then assert as before.
+                if(step is 111 or 114 or 117 && (!Context.IsPlayerFree||!player.CanMove)&&transitionTicks++<120)return;
+                transitionTicks=0;
                 switch(step)
                 {
                     case 8: trip!.Launch();step=111;wait=30;break;
                     case 111:
-                        if(!Context.IsPlayerFree||!player.CanMove)throw new Exception("Deck arrival locked");
+                        if(!Context.IsPlayerFree||!player.CanMove)throw new Exception($"Deck arrival locked {location.Name} free={Context.IsPlayerFree} canMove={player.CanMove} menu={Game1.activeClickableMenu} tool={player.UsingTool} freeze={player.freezePause} event={Game1.eventUp} cast={rod.isTimingCast} fish={rod.isFishing} hit={rod.hit} tool={player.CurrentTool}");
                         trip!.PromptReturn();
                         step=112;wait=45;break;
                     case 112:
@@ -392,7 +406,27 @@ public sealed partial class ModEntry
                     case 11:
                         var native=(BobberBar)Game1.activeClickableMenu;
                         if(native.bobberBarHeight!=96+80+24+12+12) throw new Exception("Bar "+native.bobberBarHeight);
-                        capture="Native";step++;wait=5;break;
+                        File.WriteAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"{location.GetLocationSpecificMusic()} {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
+                        if(location.GetLocationSpecificMusic()!=OffshoreTheme||!Game1.soundBank.Exists(OffshoreTheme))throw new Exception("Deck theme");
+                        OffshoreFight.Verify();
+                        capture="Native";step=160;wait=5;break;
+                    case 160: case 161: case 162:
+                        trip!.StageHazard(step-160);
+                        capture=new[]{"Mine","Jelly","Vortex"}[step-160];step++;wait=6;break;
+                    case 163:
+                        if(!File.Exists(Path.Combine(Helper.DirectoryPath,"test-mine"))){step=12;break;}
+                        trip!.StageHazard(0);step=164;timeout=0;break;
+                    case 164:
+                        if(++timeout>200)throw new Exception("Mine did not end fight");
+                        if(Game1.activeClickableMenu is BobberBar mined)
+                        {
+                            mined.bobberBarPos=204;mined.bobberBarSpeed=0;
+                            if(mined.fadeOut&&mined.distanceFromCatching>=0)throw new Exception("Not a mine loss");
+                            return;
+                        }
+                        if(rod.fishCaught||player.Items.CountId("(O)"+caught)!=baseCount||rod.GetBait()?.Stack!=9)
+                            throw new Exception("Mine loot or bait");
+                        File.WriteAllText(file,"PASS mine escape, no fish, one bait");Game1.game1.Exit();break;
                     case 12:
                         var end=(BobberBar)Game1.activeClickableMenu;
                         end.distanceFromCatching=1.01f;
@@ -412,6 +446,7 @@ public sealed partial class ModEntry
                         step=40;wait=35;break;
                     case 40:
                         if(location.Name!=Cabin||!location.isTilePassable(player.Tile))throw new Exception("Cabin warp "+location.Name);
+                        File.AppendAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"\nCabin {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
                         capture="Room";step++;wait=8;break;
                     case 41:
                         if(location is not StardewValley.Locations.DecoratableLocation||Bins(location).Single()!=new Rectangle(11,7,2,1))
@@ -587,6 +622,7 @@ public sealed partial class ModEntry
                         step=15;wait=6;break;
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
+                        File.AppendAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"\nBeach {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
                         player.experiencePoints[1]=15000;
                         player.fishingLevel.Value=10;
                         player.mailReceived.Add("ccVault");
@@ -643,7 +679,7 @@ public sealed partial class ModEntry
                         rod.isTimingCast=false;
                         rod.bobber.Set(cast*64);
                         rod.DoFunction(location,0,0,0,player);
-                        if(!rod.isFishing) throw new Exception($"Unable to cast {location.Name} at {cast}, tool {player.CurrentTool}, stamina {player.Stamina}, water {location.isTileFishable((int)cast.X,(int)cast.Y)}");
+                        if(!rod.isFishing) throw new Exception($"Unable to cast {location.Name} at {cast}, tool {player.CurrentTool}, fishing allowed {location.canFishHere()}, bobber {rod.bobber.Value}, caught {rod.fishCaught}, pulling {rod.pullingOutOfWater}, nibble {rod.isNibbling}, stamina {player.Stamina}, water {location.isTileFishable((int)cast.X,(int)cast.Y)}");
                         // Make this one scripted hook deterministic after testing normal rates above.
                         var entry=Game1.locationData[specimen.Map].Fish.Single(x=>x.Id==specimen.ItemId);
                         float chance=entry.Chance;
@@ -703,14 +739,14 @@ public sealed partial class ModEntry
             capture=null;
         };
         Helper.Events.Display.Rendered+=(_,e)=>{
-            if(capture==null || (capture!="Room" && capture!="Native" && !capture.StartsWith("Rare")) || --wait>2) return;
+            if(capture==null || (capture is not ("Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture is "West" or "East" or "Centered" or "Room" or "Native" || capture.StartsWith("Rare") || --wait>2) return;
+            if(capture==null || capture is "West" or "East" or "Centered" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();
