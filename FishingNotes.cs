@@ -112,8 +112,8 @@ public sealed partial class ModEntry
             ("+grow","Nights on land do not count."),("+ready","Take the young fish before removing the pair."),("+stock","Leave both parents to raise another."));
         Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The three bars show the most likely bites at this depth.",
             ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
-        Add(15,"branch","Fishing careers","Reach Fishing 15.","Pick a profession under Skills. It sets your permanent choices at Fishing 20.",
-            ("biology","Biologists gain 25% more research XP."),("angler","Anglers lose 25% less catch progress."));
+        Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
+            ("careers","Select Fishing 15 in Skills. Click twice to choose."));
         Add(16,"trawl","Trawl net",yard,"A trawl nets a Spray Minnow on the captain's first arrival in each region per day. Keep backpack space free.",
             ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
         Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the green bar by 12 pixels. It also reveals a deep school.",

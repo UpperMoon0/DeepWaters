@@ -5,7 +5,9 @@ namespace DeepWaters;
 internal sealed partial class Voyage
 {
     private int Pair=>int.TryParse(Read("pair"),out int id)&&id is >=0 and <15?id:-1;
-    private int Cycle=>Spec=="Naturalist"?1:3;
+    private static int BreedingCycle(string? specialty)=>specialty=="Naturalist"?1:3;
+    private int Cycle=>BreedingCycle(Spec);
+    private static int AfterNight(int remaining,string? specialty)=>Math.Max(0,Math.Min(remaining,BreedingCycle(specialty))-1);
     private int NightsLeft=>int.TryParse(Read("nights"),out int n)?Math.Clamp(n,0,Cycle):
         int.TryParse(Read("spawn"),out int old)?Math.Clamp(old-day,0,Cycle):Cycle;
     private bool Attracting=>Has(2)&&Pair>=0&&Read("chum")!="off";
@@ -18,12 +20,13 @@ internal sealed partial class Voyage
         int today=(int)Game1.stats.DaysPlayed;
         if(data.TryGetValue(Sea.Key+"wellMorning",out var last)&&last==today.ToString())return;
         bool offshore=ModEntry.Trip.Area>=0&&ModEntry.Trip.Includes(Game1.player.UniqueMultiplayerID);
+        data.TryGetValue(Sea.Key+"specialty",out var specialty);
         if(data.TryGetValue(Sea.Key+"nights",out var raw)&&int.TryParse(raw,out int remaining))
         {
-            if(offshore)data[Sea.Key+"nights"]=Math.Max(0,remaining-1).ToString();
+            if(offshore)data[Sea.Key+"nights"]=AfterNight(remaining,specialty).ToString();
         }
         else if(data.TryGetValue(Sea.Key+"spawn",out var old)&&int.TryParse(old,out int due))
-            data[Sea.Key+"nights"]=Math.Clamp(due-today,0,3).ToString();
+            data[Sea.Key+"nights"]=offshore?AfterNight(due-today+1,specialty).ToString():Math.Clamp(due-today,0,BreedingCycle(specialty)).ToString();
         data[Sea.Key+"wellMorning"]=today.ToString();
     }
 

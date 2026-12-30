@@ -6,7 +6,7 @@ Take the Tidefin offshore, follow moving schools through five regions, and raise
 
 ## Fishing Field Notes
 
-With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 38 lessons independently through Fishing ranks and first encounters. The 99 replayable frames show the actual game, from fishing letters and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
+With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 38 lessons independently through Fishing ranks and first encounters. The 98 replayable frames show the actual game, from fishing letters and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
 
 Cast in moving water for the current lesson. Visit each region to record its fishing grounds. Reaching Fishing 20 alone does not reveal the final encounter. On existing saves, revisit the relevant place or repeat an action to discover newly added notes.
 

@@ -173,6 +173,13 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
                     step=305;wait=6;return;
                 }
+                if(step==307){Game1.game1.Exit();return;}
+                if(step==305&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-careers")))
+                {
+                    var menu=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
+                    Helper.Reflection.GetMethod(menu,"Select").Invoke(3,(int?)15);
+                    capture="Careers";step=307;wait=6;return;
+                }
                 if(step==305||step==306)
                 {
                     var book=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
@@ -765,7 +772,17 @@ public sealed partial class ModEntry
                 var d=e.SpriteBatch.GraphicsDevice;
                 var rt=(RenderTarget2D)d.GetRenderTargets()[0].RenderTarget;
                 using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
-                rt.SaveAsPng(output,rt.Width,rt.Height);
+                // Capture only the lesson panel from the 1920x1080 test viewport.
+                if(capture is "Careers" or "Giant")
+                {
+                    var region=capture=="Careers"?new Rectangle(705,444,614,198):new Rectangle(350,455,879,363);
+                    var pixels=new Color[region.Width*region.Height];
+                    rt.GetData(0,region,pixels,0,pixels.Length);
+                    using var panel=new Texture2D(d,region.Width,region.Height);
+                    panel.SetData(pixels);
+                    panel.SaveAsPng(output,panel.Width,panel.Height);
+                }
+                else rt.SaveAsPng(output,rt.Width,rt.Height);
                 capture=null;
             }
             catch(Exception ex) { File.WriteAllText(file,ex.ToString()); Game1.game1.Exit(); }
@@ -901,6 +918,7 @@ internal sealed partial class Voyage
         Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(0),1,2));
         Tank();
         Check(Read("pair")!="","stock");
+        Check(AfterNight(3,"Naturalist")==0&&AfterNight(0,"Naturalist")==0&&AfterNight(3,"Hunter")==2,"specialization while stocked");
         var predator=Predator()!;
         double Weight()=>Mix(rod).Single(p=>Fish(p.Lane)==predator.Id).Weight;
         double attracted=Weight();
