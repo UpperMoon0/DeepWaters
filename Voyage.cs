@@ -217,7 +217,7 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Rescue()
     {
-        if (!Here.Wreck || Rank<19 || Read("salvage")==day.ToString()) return;
+        if (Departing||!ModEntry.AtSea(Player)||!Here.Wreck || Rank<19 || Read("salvage")==day.ToString()) return;
         if (!Give(17)) { notice="Backpack full."; return; }
         Write("salvage",day);
         Write("seen17",1);

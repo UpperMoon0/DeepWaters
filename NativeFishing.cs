@@ -18,25 +18,62 @@ public sealed partial class ModEntry
         var harmony=new Harmony(ModManifest.UniqueID);
         harmony.Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.getFish)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(OffshoreBite)));
+        harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.beginUsing)),
+            prefix:new HarmonyMethod(typeof(ModEntry),nameof(AllowCast)));
+        harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.DoFunction)),
+            prefix:new HarmonyMethod(typeof(ModEntry),nameof(AllowFishingAction)));
+        Helper.Events.Input.ButtonPressed+=(_,e)=>{
+            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.player.CurrentTool is FishingRod
+                &&e.Button.IsUseToolButton()&&!AtSea(Game1.player))
+            {
+                Helper.Input.Suppress(e.Button);
+                Game1.showRedMessage("Wait for the Tidefin to depart before fishing.");
+            }
+        };
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.playerCaughtFishEndFunction)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(RecordCatch)));
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.activeClickableMenu is BobberBar bar)
+            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&AtSea(Game1.player)&&Game1.activeClickableMenu is BobberBar bar)
                 Active.Value?.DrawFight(e.SpriteBatch,bar);
         };
         Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Active.ResetAllScreens();
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
-            if (!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat) return;
+            if (!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat||!AtSea(Game1.player)) return;
             Active.Value?.UpdateDrift();
             if (Game1.activeClickableMenu is BobberBar bar) Active.Value?.Tune(bar);
         };
     }
 
+    private static bool BlockDockedFishing(FishingRod rod,GameLocation location,Farmer? who)
+    {
+        if(location.Name!=Boat)return false;
+        if(who==null)return Trip.Area<0;
+        if(AtSea(who))return false;
+        // Match vanilla FishingRod.beginUsing's exhausted early-return
+        // cleanup. No animation, stamina, bait/tackle, or fishing catch.
+        if(who.IsLocalPlayer)
+        {
+            who.CanMove=!Game1.eventUp;
+            who.UsingTool=false;
+            who.canReleaseTool=false;
+            rod.doneFishing(null,false);
+        }
+        return true;
+    }
+    private static bool AllowCast(FishingRod __instance,GameLocation location,Farmer who,ref bool __result)
+    {
+        if(!BlockDockedFishing(__instance,location,who))return true;
+        __result=true;
+        return false;
+    }
+    private static bool AllowFishingAction(FishingRod __instance,GameLocation location,Farmer? who)
+        =>!BlockDockedFishing(__instance,location,who);
+
     private static bool OffshoreBite(GameLocation __instance, Farmer who, float millisecondsAfterNibble, ref Item __result)
     {
         if (__instance.Name!=Boat || who!=Game1.player || millisecondsAfterNibble<0 ||
             who.CurrentTool is not FishingRod rod || !rod.isNibbling || Active.Value is not { } trip) return true;
-        if(Trip.Area<0){__result=ItemRegistry.Create("(O)152");return false;}
+        if(!AtSea(who)){__result=ItemRegistry.Create("(O)152");return false;} // defensive: normal cast paths are blocked above
         __result=trip.Bite(rod);
         return false;
     }
@@ -44,9 +81,10 @@ public sealed partial class ModEntry
     private static void RecordCatch(FishingRod __instance)
     {
         if(Game1.player?.CurrentTool!=__instance || !__instance.fishCaught) return;
+        if(Game1.currentLocation?.Name==Boat&&!AtSea(Game1.player))return;
         int index=Array.FindIndex(Rarity.All,f=>"(O)"+f.ItemId==__instance.whichFish.QualifiedItemId);
         if(index>=0) Game1.player.modData[Rarity.All[index].TodayKey]=Game1.stats.DaysPlayed.ToString();
-        if (Game1.currentLocation?.Name==Boat)
+        if (Game1.currentLocation?.Name==Boat&&AtSea(Game1.player))
             Active.Value?.Record(__instance.whichFish.QualifiedItemId);
     }
 }
@@ -235,6 +273,7 @@ internal sealed partial class Voyage
 
     private void Release()
     {
+        if(Departing||!ModEntry.AtSea(Player))return;
         if(last<0 || Count(last)<1) return;
         Consume(last,1);
         Player.gainExperience(1,releaseXp);

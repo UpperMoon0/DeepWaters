@@ -30,7 +30,7 @@ internal sealed partial class Voyage
                 Tile("Depth",Cast,!Departing);
                 Tile("Shipyard",()=>Go(View.Yard));
                 Tile("Field log",()=>Go(View.Log));
-                Tile("Livewell",()=>Go(View.Tank),Has(2));
+                Tile("Livewell",()=>Go(View.Tank),Has(2)&&!Departing);
                 Tile("Specialize",()=>Go(View.Career),Rank>=20);
                 commands.Add(new(new(28,552,222,62),Departing?"Leave pier":"Return to port",Ashore,Departing||ModEntry.AtHelm));
                 commands.Add(new(new(450,552,250,62),ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
@@ -40,8 +40,8 @@ internal sealed partial class Voyage
                 commands.Add(new(new(730,552,360,62),Departing?"Set course":Player.Items.Any(i=>i is StardewValley.Tools.FishingRod)?"Fish on deck":"Go to deck",Departing?OpenChart:FishFromDeck,true));
                 void Extra(string title,Action run)=>Add(730,433+(commands.Count-9)*53,360,title,run);
                 if(last>=0 && Count(last)>0)Extra("Release one",()=>Go(View.Release));
-                if(Rank>=19 && Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
-                if(Rank>=20 && track<3 && index==track+1)
+                if(!Departing&&Rank>=19 && Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
+                if(!Departing&&Rank>=20 && track<3 && index==track+1)
                     Extra("Track wake",()=>{track++;Write("wakeTrip",ModEntry.Trip.Id);Write("wakeCount",track);ObserveRegion();Go(View.Deck,"Follow the next wake on the chart.");});
                 break;
             case View.Chart:

@@ -16,6 +16,7 @@ public sealed partial class ModEntry
     private static Rectangle BinArea(Furniture bin)=>new((int)bin.TileLocation.X,(int)bin.TileLocation.Y,2,1);
     private static IEnumerable<Rectangle> Bins(GameLocation room)=>room.furniture.Where(f=>f.ItemId==BinId).Select(BinArea);
     private static bool AtBin(Farmer farmer)=>farmer.currentLocation is {Name:Cabin} room&&Bins(room).Any(area=>Close(farmer,area));
+    internal static bool CanUseShipBin(Farmer farmer)=>AtSea(farmer)&&AtBin(farmer);
 
     // Both the placement preview and the final furniture placement call this check.
     private static bool CabinOnly(Furniture __instance,GameLocation location,ref int __result)
@@ -52,6 +53,7 @@ public sealed partial class ModEntry
     {
         var room=Game1.currentLocation;
         if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
+        if(!AtSea(Game1.player)){Game1.showRedMessage("The Tidefin must depart before using the cabin.");return;}
         if(area==Helm)Active.Value.OpenChart();
         else if(Bins(room).Contains(area))Game1.activeClickableMenu=new ShipBinMenu();
         else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
@@ -60,6 +62,14 @@ public sealed partial class ModEntry
             Game1.player.isInBed.Value=true;
             room.createQuestionDialogue("Sleep aboard the Tidefin until morning?",room.createYesNoResponses(),"Sleep");
         }
+    }
+
+    private static bool AllowCabinSleep(GameLocation __instance,string questionAndAnswer,ref bool __result)
+    {
+        if(__instance.Name!=Cabin||AtSea(Game1.player)||!questionAndAnswer.StartsWith("Sleep_",StringComparison.Ordinal))return true;
+        __result=false;
+        Game1.showRedMessage("The Tidefin must depart before sleeping aboard.");
+        return false;
     }
 
     private static void Furnish(GameLocation room)
@@ -136,6 +146,8 @@ public sealed partial class ModEntry
                     $"Tidefin Ship Bin/decor/2 2/2 1/1/0/0/Ship Bin/0/{BinTexture}");
         };
         var harmony=new HarmonyLib.Harmony(ModManifest.UniqueID);
+        harmony.Patch(HarmonyLib.AccessTools.Method(typeof(GameLocation),nameof(GameLocation.answerDialogueAction)),
+            prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),nameof(AllowCabinSleep)));
         void Guard(string method,string prefix)=>harmony.Patch(HarmonyLib.AccessTools.Method(typeof(Furniture),method),
             prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),prefix));
         harmony.Patch(HarmonyLib.AccessTools.Method(typeof(Furniture),nameof(Furniture.draw),
@@ -156,7 +168,7 @@ public sealed partial class ModEntry
                 {Helper.Input.Suppress(e.Button);Interact(area);return;}
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
-            if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin)return;
+            if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin||!AtSea(Game1.player))return;
             if(Near(Helm))ShipHint(e.SpriteBatch,4,"Navigation");
             else if(AtBin(Game1.player))ShipHint(e.SpriteBatch,5,"Ship Bin");
         };

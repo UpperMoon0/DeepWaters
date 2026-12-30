@@ -17,9 +17,10 @@ public sealed partial class ModEntry
         var f=Game1.player;
         if(f.modData.ContainsKey(Outbox)){Game1.showRedMessage("Waiting for the ship's ledger.");return;}
         var items=new Dictionary<string,int>();
+        if((order.Action is "deposit" or "withdraw" or "undo")&&!CanUseShipBin(f))return;
         if(order.Action=="deposit")
         {
-            if(f.Items[order.Arg] is not StardewValley.Object item||!Ledger.Sellable(item)
+            if(order.Arg<0||order.Arg>=f.Items.Count||f.Items[order.Arg] is not StardewValley.Object item||!Ledger.Sellable(item)
                ||item.QualifiedItemId!=order.Item||order.Count<1||order.Count>item.Stack||item.Quality!=order.Quality)return;
             items[order.Item]=order.Count;
             if(item.Stack==order.Count)f.Items[order.Arg]=null;
@@ -51,12 +52,12 @@ public sealed partial class ModEntry
             if(data.TryGetValue(key,out var reply)&&reply.StartsWith(ticket.Token,StringComparison.Ordinal))continue;
             var cmd=ticket.Order;
             bool accepted=false;
-            if(cmd.Action=="deposit"&&AtBin(f)&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID)
+            if(cmd.Action=="deposit"&&CanUseShipBin(f)&&Trip.Id==cmd.Trip
                 &&cmd.Count is >0 and <=999&&cmd.Quality is 0 or 1 or 2 or 4
                 &&ticket.Items.GetValueOrDefault(cmd.Item)==cmd.Count
                 &&ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality) is StardewValley.Object fish&&Ledger.Sellable(fish))
                 accepted=Pack(f,fish,cmd.Count);
-            if((cmd.Action is "undo" or "withdraw")&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID))
+            if((cmd.Action is "undo" or "withdraw")&&CanUseShipBin(f)&&Trip.Id==cmd.Trip)
                 accepted=Unpack(f,cmd);
             if(cmd.Action=="donate")RefreshConstructionUnlock();
             if(cmd.Action=="donate"&&CanDeliver(f,cmd))
@@ -126,7 +127,7 @@ public sealed partial class ModEntry
     {
         var trip=Trip;
         long id=f.UniqueMultiplayerID;
-        if(!AtBin(f)||cmd.Count is <1 or >999)return false;
+        if(!CanUseShipBin(f)||cmd.Trip!=trip.Id||cmd.Count is <1 or >999)return false;
         var last=trip.LastPacked.GetValueOrDefault(id);
         int price=cmd.Arg;
         if(cmd.Action=="undo")
@@ -156,7 +157,7 @@ public sealed partial class ModEntry
         var trip=Trip;
         long id=f.UniqueMultiplayerID;
         int price=PortPrice(fish,id);
-        if(price<=0||fish.Stack<=0)return false;
+        if(!CanUseShipBin(f)||!Ledger.Sellable(fish)||price<=0||count<=0||count>fish.Stack)return false;
         var lot=new Lot(id,fish.QualifiedItemId,fish.Quality,count,price);
         int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==price&&l.Quality==lot.Quality);
         if(n<0)trip.Cargo.Add(lot);

@@ -54,7 +54,7 @@ internal sealed class ShipBinMenu : IClickableMenu
     }
     private void Transfer(int slot,bool pack,bool one)
     {
-        if(ModEntry.TransferPending||slot<0)return;
+        if(!ModEntry.CanUseShipBin(Game1.player)||ModEntry.TransferPending||slot<0)return;
         var player=Game1.player;
         if(pack)
         {
@@ -83,7 +83,7 @@ internal sealed class ShipBinMenu : IClickableMenu
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         if(Done.Contains(x,y)){exitThisMenu();return;}
-        if(Cargo.Contains(x,y)){Game1.activeClickableMenu=new Ledger(null);return;}
+        if(Cargo.Contains(x,y)){if(ModEntry.CanUseShipBin(Game1.player))Game1.activeClickableMenu=new Ledger(null);return;}
         if(Thumb.Contains(x,y)){grab=y-Thumb.Y;return;}
         if(Track.Contains(x,y)){Scroll(y<Thumb.Y?-Visible:Visible);return;}
         Click(x,y,false);
@@ -114,7 +114,7 @@ internal sealed class ShipBinMenu : IClickableMenu
     }
     private void Undo()
     {
-        if(ModEntry.Trip.LastPacked.GetValueOrDefault(Game1.player.UniqueMultiplayerID) is not {} lot||ModEntry.TransferPending)return;
+        if(!ModEntry.CanUseShipBin(Game1.player)||ModEntry.Trip.LastPacked.GetValueOrDefault(Game1.player.UniqueMultiplayerID) is not {} lot||ModEntry.TransferPending)return;
         if(!Game1.player.couldInventoryAcceptThisItem(Preview(lot))){Game1.showRedMessage("Make room in your backpack first.");return;}
         ModEntry.Send("undo",item:lot.Id,quality:lot.Quality,count:lot.Count);
         Refresh();
@@ -140,7 +140,7 @@ internal sealed class ShipBinMenu : IClickableMenu
             case Buttons.Y:Undo();break;
             case Buttons.LeftShoulder:Scroll(-Visible);break;
             case Buttons.RightShoulder:Scroll(Visible);break;
-            case Buttons.Back:Game1.activeClickableMenu=new Ledger(null);break;
+            case Buttons.Back:if(ModEntry.CanUseShipBin(Game1.player))Game1.activeClickableMenu=new Ledger(null);break;
             case Buttons.B:exitThisMenu();break;
         }
     }

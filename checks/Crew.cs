@@ -23,6 +23,9 @@ public sealed partial class ModEntry
         int settledTick=0,captainHandoffTick=0;
         string completedTrip="",remoteCourseToken="",staleCourseToken="";
         int remoteCourseLeg=0;
+        float timeoutStamina=0;
+        int timeoutLeg=0,timeoutCargo=0,timeoutCrew=0;
+        string timeoutFare="",timeoutTrip="";
         Order? blockedCourseA=null;
         SailReply? blockedReplyA=null;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
@@ -285,8 +288,52 @@ public sealed partial class ModEntry
                     .currentLocation?.Name!="Beach")
                     throw new Exception("Stale readiness allowed departure without the passenger");
                 Log("Post-readiness menu race held physical departure at port");
-                stage[0]=35;return;
+                var rod=new FishingRod(3);
+                p.Items[0]=rod;p.CurrentToolIndex=0;
+                float energy=p.Stamina;
+                p.UsingTool=true;
+                rod.beginUsing(Game1.currentLocation,(int)p.Position.X,(int)p.Position.Y,p);
+                rod.DoFunction(Game1.currentLocation,(int)p.Position.X,(int)p.Position.Y,0,p);
+                if(p.UsingTool||rod.isTimingCast||rod.isFishing||p.Stamina!=energy)
+                    throw new Exception("Staged fishing cast was not blocked");
+                p.Items[0]=null;
+                p.setTileLocation(new Vector2(18,17));
+                UseCabin();
+                if(Game1.locationRequest!=null||Game1.currentLocation.Name!=Boat||Game1.activeClickableMenu!=Active.Value)
+                    throw new Exception("Cabin accessible before departure");
+                Game1.exitActiveMenu();
+                // Deliberately bypass the door only in the disposable fixture
+                // to exercise cabin interaction and authoritative transfer guards.
+                Game1.warpFarmer(Cabin,10,7,2);stage[0]=48;return;
             }
+            if(i==0&&stage[i]==48&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
+            {
+                var bin=Bins(Game1.currentLocation).Single();
+                p.setTileLocation(new Vector2(bin.X-1,bin.Y));
+                Interact(bin);
+                if(Game1.activeClickableMenu!=null||CanUseShipBin(p))throw new Exception("Docked ship bin accessible");
+                var fish=(StardewValley.Object)p.Items[1]!;
+                int count=fish.Stack;
+                var cargoOrder=new Order("deposit",Trip.Id,1,fish.QualifiedItemId,fish.Quality,count,Game1.Date.TotalDays);
+                Execute(p,cargoOrder);
+                SubmitTransfer(cargoOrder);
+                if(Pack(p,fish,count)||TransferPending||Trip.Cargo.Count!=0||fish.Stack!=count)
+                    throw new Exception("Docked cargo was admitted or debited");
+                var bunk=Bunk;
+                p.setTileLocation(new Vector2(bunk.X,bunk.Y+1));
+                bool inBed=p.isInBed.Value;
+                Interact(bunk);
+                Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
+                if(Game1.activeClickableMenu!=null||Game1.dialogueUp||Game1.newDay||p.isInBed.Value!=inBed)
+                    throw new Exception("Docked bed accessible");
+                Send("return");
+                if(Trip.Id==""||Trip.Area>=0||Trip.Departure==null||Trip.Cargo.Count!=0)
+                    throw new Exception("Docked return settled an unstarted voyage");
+                Log("Docked casts/cabin/bin/bed/cargo settlement blocked");
+                Game1.warpFarmer(Boat,24,18,2);stage[0]=49;return;
+            }
+            if(i==0&&stage[i]==49&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
+            {stage[0]=35;return;}
             if(i==1&&stage[i]==35&&stage[0]==35)
             {
                 Game1.activeClickableMenu?.exitThisMenu();stage[1]=36;return;
@@ -481,14 +528,19 @@ public sealed partial class ModEntry
                 if(!AtPier(guest))return;
                 // A returned ship permits fresh boarding. Concurrent orders
                 // created against the SAME empty port epoch must both join.
-                var emptyOrder=new Order("join","",Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
+                var emptyOrder=CreateJoinOrder();
                 p.setTileLocation(new Vector2(43,35));UsePier();
                 if(Trip.Area!=-1||!Trip.Includes(crewIds[0]))throw new Exception("Returned ship blocked boarding");
                 var tripA=Trip.Id;
-                var delayedA=new Order("join",tripA,Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
+                var delayedA=new Order("join",tripA,Item:Trip.PortEpoch,Quality:emptyOrder.Quality+1,Day:Game1.Date.TotalDays);
                 Execute(guest,emptyOrder);
                 if(Trip.Id!=tripA||Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))
                     throw new Exception("Concurrent empty-port orders did not share one expedition");
+                Execute(guest,new Order("cancelBoarding",tripA,Day:Game1.Date.TotalDays));
+                Execute(guest,emptyOrder);
+                if(Trip.Crew.Count!=1||Trip.Includes(crewIds[1]))throw new Exception("Duplicate join resurrected cancelled individual seat");
+                Execute(guest,delayedA);
+                if(Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))throw new Exception("Fresh join in same port epoch rejected");
                 Execute(guest,new Order("cancelBoarding",tripA,Day:Game1.Date.TotalDays));
                 Send("cancelBoarding");
                 if(Trip.Id!=""||Trip.PortEpoch==emptyOrder.Item)throw new Exception("Port epoch did not rotate on cancellation");
@@ -503,13 +555,15 @@ public sealed partial class ModEntry
                 Send("cancelBoarding");
                 if(Trip.Id!="")throw new Exception("Could not cancel new port seat");
                 Log("Concurrent current port orders accepted; previous epoch rejected after cancellation and new arrival");
-                var concurrent=new Order("join","",Item:Trip.PortEpoch,Day:Game1.Date.TotalDays);
+                var concurrent=CreateJoinOrder();
                 UsePier();Execute(guest,concurrent);
                 if(Trip.Crew.Count!=2)throw new Exception("Cancellation fixture crew");
                 stage[0]=45;stage[1]=45;return;
             }
             if(i==0&&stage[i]==45&&stage[1]==45&&DepartureBlocker(Trip)==null)
             {
+                timeoutStamina=p.Stamina;timeoutLeg=Trip.Leg;timeoutCargo=Trip.Cargo.Count;timeoutCrew=Trip.Crew.Count;timeoutTrip=Trip.Id;
+                timeoutFare=Shared("fare/"+p.UniqueMultiplayerID);
                 Send("sail",0);
                 if(Trip.Departure==null||Trip.Area>=0)throw new Exception("Cancellation fixture reservation");
                 stage[0]=46;return;
@@ -524,8 +578,10 @@ public sealed partial class ModEntry
                 portDepartureDeadline.Value=Environment.TickCount64-1;
                 ProgressPortDeparture();
                 var reject=ReadSailReply(p.UniqueMultiplayerID);
-                if(Trip.Area>=0||Trip.Departure!=null||Trip.Crew.Count!=2||reject?.Token!=reserved.Order.Item||reject.Accepted)
-                    throw new Exception("Timed out reservation did not safely cancel");
+                if(Trip.Area>=0||Trip.Departure!=null||Trip.Crew.Count!=timeoutCrew||Trip.Id!=timeoutTrip||
+                    Trip.Leg!=timeoutLeg||Trip.Cargo.Count!=timeoutCargo||p.Stamina!=timeoutStamina||
+                    Shared("fare/"+p.UniqueMultiplayerID)!=timeoutFare||reject?.Token!=reserved.Order.Item||reject.Accepted)
+                    throw new Exception("Timed out reservation charged fare, lost cargo, or did not safely cancel");
                 stage[0]=47;return;
             }
             if(i==1&&stage[i]==46&&stage[0]==47)
@@ -556,6 +612,10 @@ public sealed partial class ModEntry
                 stage[0]=41;stage[1]=42;selected=false;
                 GameRunner.instance.AddGameInstance(PlayerIndex.Two);return;
             }
+            // A guest may process world-ready/empty-trip ticks before the
+            // host's saved-crew grant replicates. The local flag must not
+            // determine the authoritative resume destination.
+            if(i==1&&stage[i]==42)resume.Value=false;
             if(i==1&&stage[i]==42&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {
                 if(p.UniqueMultiplayerID!=crewIds[1]||Trip.Id!="resume-late-fixture"||!Trip.Includes(crewIds[1]))

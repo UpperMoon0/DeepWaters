@@ -63,8 +63,8 @@ public sealed partial class ModEntry
             if(!Context.IsWorldReady||!Game1.displayHUD||Game1.game1.takingMapScreenshot||Game1.activeClickableMenu!=null)return;
             if(Game1.currentLocation?.Name==Boat)
             {
-                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,"Enter cabin");
-                else Active.Value?.DrawCurrent(e.SpriteBatch);
+                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,AtSea(Game1.player)?"Enter cabin":"Ship menu");
+                else if(AtSea(Game1.player))Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
         };
@@ -102,7 +102,8 @@ public sealed partial class ModEntry
     private static void UseCabin()
     {
         if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)) return;
-        if(Active.Value!=null) Game1.warpFarmer(Cabin,7,9,0);
+        if(Active.Value!=null&&AtSea(Game1.player))Game1.warpFarmer(Cabin,7,9,0);
+        else if(Active.Value!=null&&Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value.OpenChart();
         else Game1.warpFarmer("Beach",43,35,1);
     }
 
