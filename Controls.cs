@@ -195,7 +195,7 @@ internal sealed partial class Voyage
         {
             p.X+=116;
             if (p.X is >=196 and <=375) OpenChart();
-            else if (Has(2) && p.X is >=552 and <=608) Go(View.Tank);
+            else if (!Departing && Has(2) && p.X is >=552 and <=608) Go(View.Tank);
             else if (!Departing && Has(5) && p.X is >=610 and <=666) Cast();
             else deckX=Math.Clamp(p.X,385,637);
         }

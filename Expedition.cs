@@ -16,6 +16,7 @@ internal sealed class Expedition
     // port voyage is cancelled or the ship returns.
     public string PortEpoch {get;set;}="";
     public Dictionary<long,int> JoinSequence {get;set;}=new();
+    public Dictionary<long,int> SeatSequence {get;set;}=new();
     public int Started {get;set;}
     public int Site {get;set;} // Legacy three-site save index.
     public int? Region {get;set;}
@@ -167,6 +168,7 @@ public sealed partial class ModEntry
             if(trip.Embarking.Contains(id)&&online.TryGetValue(id,out var delayed))
                 ocean?.Notice(delayed,"Your boarding reservation expired. Wait for the Tidefin to return.");
             trip.Crew.Remove(id);
+            trip.SeatSequence.Remove(id);
             trip.Embarking.Remove(id);
             trip.Resuming.Remove(id);
             arrivalDeadlines.Value.Remove(id);
@@ -269,6 +271,7 @@ public sealed partial class ModEntry
             Dispatch(CreateJoinOrder());
             return;
         }
+        if(action=="cancelBoarding")quality=Trip.SeatSequence.GetValueOrDefault(Game1.player.UniqueMultiplayerID);
         Dispatch(new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays));
     }
     private static SailHistory ReadSailHistory(long id)
@@ -516,6 +519,7 @@ public sealed partial class ModEntry
             if(data.ContainsKey(Receipt+id)){Notice(f,"Close your last trip report first.");return;}
             if(trip.Crew.Count==0)trip=new(){PortEpoch=trip.PortEpoch,JoinSequence=trip.JoinSequence,Region=-1,Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
             trip.Crew.Add(id);
+            trip.SeatSequence[id]=cmd.Quality;
             Publish(trip);
             if(f==Game1.player)
             {
@@ -529,8 +533,10 @@ public sealed partial class ModEntry
         // obstructed. They can still relinquish their own unlaunched seat.
         if(cmd.Action=="cancelBoarding")
         {
-            if(trip.Area>=0||trip.Cargo.Count!=0)return;
+            // A delayed cancellation must not remove a later seat in the same port residency.
+            if(trip.Area>=0||trip.Cargo.Count!=0||cmd.Quality!=trip.SeatSequence.GetValueOrDefault(id))return;
             trip.Crew.Remove(id);
+            trip.SeatSequence.Remove(id);
             trip.Embarking.Remove(id);
             trip.Resuming.Remove(id);
             arrivalDeadlines.Value.Remove(id);

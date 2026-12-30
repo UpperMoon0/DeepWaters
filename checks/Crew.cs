@@ -536,12 +536,18 @@ public sealed partial class ModEntry
                 Execute(guest,emptyOrder);
                 if(Trip.Id!=tripA||Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))
                     throw new Exception("Concurrent empty-port orders did not share one expedition");
-                Execute(guest,new Order("cancelBoarding",tripA,Day:Game1.Date.TotalDays));
+                var oldCancel=new Order("cancelBoarding",tripA,Quality:emptyOrder.Quality,Day:Game1.Date.TotalDays);
+                Execute(guest,oldCancel);
                 Execute(guest,emptyOrder);
                 if(Trip.Crew.Count!=1||Trip.Includes(crewIds[1]))throw new Exception("Duplicate join resurrected cancelled individual seat");
                 Execute(guest,delayedA);
                 if(Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))throw new Exception("Fresh join in same port epoch rejected");
-                Execute(guest,new Order("cancelBoarding",tripA,Day:Game1.Date.TotalDays));
+                Execute(guest,oldCancel);
+                if(Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))throw new Exception("Old cancellation removed fresh seat in same port epoch");
+                // A repeated fresh join command while already seated must not change the actual seat token.
+                Execute(guest,delayedA with {Quality=delayedA.Quality+1});
+                Execute(guest,new Order("cancelBoarding",tripA,Quality:delayedA.Quality,Day:Game1.Date.TotalDays));
+                if(Trip.Crew.Count!=1||Trip.Includes(crewIds[1]))throw new Exception("Current cancellation did not remove active seat");
                 Send("cancelBoarding");
                 if(Trip.Id!=""||Trip.PortEpoch==emptyOrder.Item)throw new Exception("Port epoch did not rotate on cancellation");
                 Execute(p,emptyOrder);
@@ -592,7 +598,7 @@ public sealed partial class ModEntry
             if(i==0&&stage[i]==47&&stage[1]==47&&Game1.currentLocation.Name=="Beach"&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
             {
                 var guest=Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
-                Execute(guest,new Order("cancelBoarding",Trip.Id,Day:Game1.Date.TotalDays));
+                Execute(guest,new Order("cancelBoarding",Trip.Id,Quality:Trip.SeatSequence.GetValueOrDefault(crewIds[1]),Day:Game1.Date.TotalDays));
                 Send("cancelBoarding");
                 if(Trip.Id!="")throw new Exception("Port disembarkation after timeout");
                 Log("Expired reservation returned staged host to pier without closing guest menu");
