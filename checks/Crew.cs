@@ -92,6 +92,8 @@ public sealed partial class ModEntry
                     menu.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.A);
                 }
                 if(!ConstructionUnlocked)return;
+                if(Context.IsMainPlayer!=(i==0)||(p.UniqueMultiplayerID==Game1.MasterPlayer.UniqueMultiplayerID)!=(i==0))
+                    throw new Exception("Expected distinct host and farmhand identities");
                 if(i==0&&buildPhase[i]==0)
                 {
                     if(Level(p)!=0)throw new Exception("Host unexpectedly qualified");
@@ -154,13 +156,21 @@ public sealed partial class ModEntry
                 if(i==1&&buildPhase[i]==6&&Pending&&!TransferPending)
                 {
                     if(p.Money!=5000)throw new Exception("Remote shared wallet was not charged once");
+                    // Legacy boat-use evidence belongs only to the farmhand.
+                    p.modData[Sea.Key+"seen-migration-fixture"]="1";
                     buildPhase[1]=4;return;
                 }
                 if(i==0&&buildPhase[i]==3&&buildPhase[1]==4)
                 {
                     if(!Pending||p.Money!=houseCash-15000)throw new Exception("Shared wallet payment");
+                    if(!Game1.getAllFarmers().Any(f=>f!=p&&f.modData.ContainsKey(Sea.Key+"seen-migration-fixture")))return;
                     AdvanceBuild(Game1.Date.TotalDays+1);
                     if(!Built||!ConstructionUnlocked)throw new Exception("Completed farm boat lost visibility");
+                    // Reproduce loading a legacy save where only the remote
+                    // farmer has boat-use evidence. The host has no built key.
+                    Game1.MasterPlayer.modData.Remove(BuiltKey);
+                    MigrateBoat();
+                    if(!Built)throw new Exception("Legacy farmhand boat was not migrated");
                     UsePier();
                     if(Active.Value!=null)throw new Exception("Unqualified host boarded");
                     p.useSeparateWallets=true;
@@ -168,10 +178,11 @@ public sealed partial class ModEntry
                 }
                 return;
             }
-            if(stage[i]==1&&Built&&buildPhase[i]==4)
+            if(stage[i]==1&&Built&&buildPhase.All(phase=>phase==4))
             {
                 // Individual boarding still requires Fishing 11.
                 if(Level(p)<11){
+                    if(i==1)p.modData.Remove(Sea.Key+"seen-migration-fixture");
                     UsePier();
                     if(Active.Value!=null||Trip.Includes(p.UniqueMultiplayerID))throw new Exception("Unqualified boarding");
                     p.fishingLevel.Value=10;p.experiencePoints[1]=40000;

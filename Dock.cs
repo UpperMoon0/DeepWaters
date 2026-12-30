@@ -86,14 +86,16 @@ public sealed partial class ModEntry
     {
         if(!Context.IsMainPlayer)return;
         var data=Game1.MasterPlayer.modData;
-        foreach(var farmer in Game1.getAllFarmers())
+        var farmers=Game1.getAllFarmers().ToArray();
+        foreach(var farmer in farmers)
         {
-            foreach(var key in farmer.modData.Keys.Where(k=>k==BuiltKey||k.StartsWith(Sea.Key+"part")).ToArray())
-                data[key]=farmer.modData[key];
+            foreach(var key in farmer.modData.Keys.Where(k=>k.StartsWith(Sea.Key+"part")).ToArray())
+                if(farmer.modData[key]=="1")data[key]="1";
         }
-        // Old saves retain boats with evidence of use. An invitation alone is not a voyage.
-        if(!Built && data.Keys.Any(k=>k.StartsWith(Sea.Key+"part") || k.StartsWith(Sea.Key+"seen")
-            || k.StartsWith(Sea.Key+"net") || k==Sea.Key+"specialty" || k==Sea.Key+"pair"))
+        // Old saves retain boats with evidence of use from ANY farmer,
+        // including offline/non-host fishers. An invitation alone is not a voyage.
+        if(!Built && farmers.Any(f=>f.modData.Keys.Any(k=>k==BuiltKey||k.StartsWith(Sea.Key+"part")
+            ||k.StartsWith(Sea.Key+"seen")||k.StartsWith(Sea.Key+"net")||k==Sea.Key+"specialty"||k==Sea.Key+"pair")))
             data[BuiltKey]="1";
     }
 
