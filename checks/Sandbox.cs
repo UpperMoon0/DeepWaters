@@ -262,7 +262,7 @@ public sealed partial class ModEntry
                     case 10:
                         if(Game1.activeClickableMenu is not BobberBar bar) return;
                         caught=bar.whichFish;
-                        if(!caught.StartsWith("NsTut.DeepWaters_")) throw new Exception("Wrong fish "+caught);
+                        if(!FishingPools.Areas[2].Any(f=>f.Active&&f.ItemId==caught)&&caught!=Sea.Id(10))throw new Exception("Wrong fish "+caught);
                         baseCount=player.Items.CountId("(O)"+caught);
                         step++;wait=28;break;
                     case 11:
@@ -275,7 +275,7 @@ public sealed partial class ModEntry
                         step++;break;
                     case 13:
                         if(!rod.fishCaught) return;
-                        if(!player.modData.ContainsKey(Sea.Key+"seen"+caught.Split('_').Last())) throw new Exception("No field record");
+                        if(caught.StartsWith("NsTut.DeepWaters_")&&!player.modData.ContainsKey(Sea.Key+"seen"+caught.Split('_').Last())) throw new Exception("No field record");
                         rod.doneHoldingFish(player);step++;wait=30;break;
                     case 14:
                         if(player.Items.CountId("(O)"+caught)!=baseCount+1 || rod.GetBait()?.Stack!=9)
@@ -547,7 +547,17 @@ internal sealed partial class Voyage
         Player.experiencePoints[1]=20000;
         Check(MaxDepth==15 && Rank==11,"first trip");
         Check(view==View.Chart&&Departing,"boarding chart");
+        receiveScrollWheelAction(-1);
+        Check(firstFish==1,"mouse scroll");
+        var grip=R(Thumb.Center.X,Thumb.Center.Y,1,1);
+        receiveLeftClick(grip.X,grip.Y);
+        leftClickHeld(grip.X,grip.Y+700);
+        releaseLeftClick(grip.X,grip.Y+700);
+        Check(firstFish==MaxFirst&&commands[chart!.Regions.Length+4].Label==ChartPool.Last().Name,"scroll handle");
+        ClickMap(chart!.Regions.Length);
+        Check(aim==5,"scroll selection");
         ClickMap(1);
+        Check(firstFish==0,"new region resets list");
         Check(!commands[chart!.Regions.Length+5].Enabled,"locked route");
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadLeft);
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadDown);
@@ -585,13 +595,30 @@ internal sealed partial class Voyage
         var coastal=Pool.Where(x=>x.Active).Select(x=>x.ItemId).ToHashSet();
         depth=12;
         bool anchovy=false;
-        for(int n=0;n<40;n++)
+        var tally=new Dictionary<string,int>();
+        for(int n=0;n<1000;n++)
         {
             var id=Bite(rod).ItemId;
             Check(coastal.Contains(id),"active pool only");
+            tally[id]=tally.GetValueOrDefault(id)+1;
             anchovy|=id=="129";
         }
         Check(anchovy,"spring visitor at 12 m");
+        Check(tally.Count>=5&&tally.Values.Max()<600,"mixed coastal catch");
+        File.WriteAllText(Path.Combine(helper.DirectoryPath,"mix.txt"),"12 m mix "+string.Join(", ",tally.Select(p=>p.Key+"="+p.Value)));
+        foreach(int area in Enumerable.Range(0,5))
+        {
+            int prior=index;
+            index=area;
+            foreach(var entry in Pool.Where(p=>p.Active))
+            {
+                depth=entry.Depth;
+                var odds=Mix(rod).ToArray();
+                Check(odds.Length>=4&&odds.Max(p=>p.Weight)/odds.Sum(p=>p.Weight)<.65,"regional variety");
+                Check(Fish(odds.MaxBy(p=>p.Weight).Lane)==entry.Id,"depth preference");
+            }
+            index=prior;
+        }
         Give(0);
         Tank();
         Check(Read("pair")!="","stock");

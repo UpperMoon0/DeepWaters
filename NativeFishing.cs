@@ -96,7 +96,7 @@ internal sealed partial class Voyage
     {
         int best=0;
         float distance=float.MaxValue;
-        for(int lane=0;lane<9;lane++)
+        for(int lane=0;lane<Pool.Length+4;lane++)
         {
             if(!Visible(lane) || LaneDepth(lane)>MaxDepth || (lane==3 && (!includeGiant || Math.Abs(depth-285)>6))) continue;
             float delta=Math.Abs(depth-LaneDepth(lane));
@@ -105,6 +105,34 @@ internal sealed partial class Voyage
         return best;
     }
 
+    // Every eligible species gets a baseline chance plus a smooth peak around its
+    // preferred depth. Current widens that peak. The daily school adds a small bonus.
+    private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod)
+    {
+        int nearest=Nearest(false);
+        string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
+        double spread=Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0));
+        for(int i=0;i<Pool.Length+4;i++)
+        {
+            if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
+            int id=Fish(i);
+            string key=id<18?Sea.Id(id):id.ToString();
+            if(rod?.UpgradeLevel==1)
+            {
+                if(id<18){if(Difficulty[id]>=50)continue;}
+                else if(!Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(key,out var data)
+                    ||!int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)||difficulty>=50)continue;
+            }
+            double gap=(depth-LaneDepth(i))/Math.Max(1,spread);
+            double w=.10+1/(1+gap*gap);
+            if(i==FishingPools.Lane(Here.School))w*=1.22;
+            if(i==nearest)w*=1.28;
+            if(bait==key)w*=6;
+            yield return (i,w);
+        }
+    }
+
+    private string? vanillaHook;
     internal Item Bite(FishingRod rod)
     {
         Item Seaweed()
@@ -122,33 +150,24 @@ internal sealed partial class Voyage
                 lane=Nearest(false);
             }
         }
+        vanillaHook=null;
         if(lane!=3)
         {
-            // The rigged depth favors a fish. Current can carry the lure to another active school.
-            var available=Enumerable.Range(0,Pool.Length).Select(FishingPools.Lane)
-                .Where(i=>Visible(i)&&LaneDepth(i)<=MaxDepth).ToArray();
-            if(available.Length==0)return Seaweed();
-            int favored=FishingPools.Lane(Here.School);
-            int school=available.Contains(favored)&&Game1.random.NextDouble()<.5?favored:available[Game1.random.Next(available.Length)];
-            double drift=.20+.05*Current-(Has(6)&&Here.Area>=3?.15:0);
-            if(rod.GetBait() is {QualifiedItemId:"(O)SpecificBait"} bait)
+            var mix=Mix(rod).ToArray();
+            if(mix.Length==0)return Seaweed();
+            double roll=Game1.random.NextDouble()*mix.Sum(c=>c.Weight);
+            foreach(var choice in mix)
             {
-                string target=bait.preservedParentSheetIndex.Value;
-                string Key(int i)=>Fish(i)<18?Sea.Id(Fish(i)):Fish(i).ToString();
-                if(target==Key(lane))drift=0;
-                else if(available.FirstOrDefault(i=>Key(i)==target,-1) is int match&&match>=0){school=match;drift=.8;}
+                lane=choice.Lane;
+                roll-=choice.Weight;
+                if(roll<=0)break;
             }
-            if(Game1.random.NextDouble()<drift)lane=school;
         }
         int id=Fish(lane);
-        if(rod.UpgradeLevel==1)
-        {
-            int difficulty=id<18?Difficulty[id]:int.Parse(Game1.content.Load<Dictionary<string,string>>("Data/Fish")[id.ToString()].Split('/')[0]);
-            if(difficulty>=50)return Seaweed();
-        }
         if(id>=18)
         {
             pending=-1;
+            vanillaHook=id.ToString();
             return ItemRegistry.Create("(O)"+id);
         }
         pending=id;
@@ -159,7 +178,7 @@ internal sealed partial class Voyage
 
     internal void Tune(BobberBar bar)
     {
-        if(pending<0 || bar.whichFish!=Sea.Id(pending)) return;
+        if(bar.whichFish!=(pending<0?vanillaHook:Sea.Id(pending)))return;
         if(tuned!=bar)
         {
             tuned=bar;

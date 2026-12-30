@@ -37,7 +37,7 @@ internal sealed partial class Voyage : IClickableMenu
     private int Floor => DeepShelf ? 160 : Sea.Floors[Here.Area];
     private PoolFish[] Pool=>FishingPools.Areas[Here.Area];
     private bool Visible(int lane) => lane switch {
-        3=>Giant,4=>false,5=>Spec=="Oceanographer"&&Here.Area<4&&FishingPools.Areas[Here.Area+1][0].Active,
+        3=>Giant,4=>false,5=>Spec=="Oceanographer"&&Here.Area<4&&FishingPools.Areas[Here.Area+1][Here.Area==0?1:0].Active,
         6=>DeepShelf,_=>Pool[FishingPools.Row(lane)].Active
     };
     private int Boss => Game1.currentSeason is "spring" or "summer" ? 15 : 16;
@@ -68,7 +68,7 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Go(View target,string message="")
     {
-        if(target==View.Chart){destinationSite=Here.Area;aim=-1;}
+        if(target==View.Chart){destinationSite=Here.Area;aim=-1;firstFish=0;draggingList=false;}
         fitting=-1;
         view=target;
         Layout();
@@ -156,9 +156,8 @@ internal sealed partial class Voyage : IClickableMenu
         Go(View.Cast);
     }
 
-    private int Fish(int lane) => lane switch {3=>Boss,5=>(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
+    private int Fish(int lane) => lane switch {3=>Boss,5=>Here.Area==0?4:(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
     private float LaneDepth(int lane) => lane switch {3=>285,5=>Floor*.38f,6=>142,_=>Pool[FishingPools.Row(lane)].Depth};
-    private float Swim(int lane) => 354 + 214*MathF.Sin(clock*(.75f+.09f*lane+.11f*Current)+Here.Phase+lane*2);
     private (int,bool,bool,bool,bool) menuState;
     private (int,bool,bool,bool,bool) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.AtHelm,Has(2),Has(5));
     public override void update(GameTime time)

@@ -35,12 +35,24 @@ Offshore, the water changes color by region. The Tidefin rocks gently as waves p
 
 There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
-1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click the sounder or use W/S. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
+1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click the sounder or use W/S. Gold marks the most likely catch. Watch the top three chances change as you adjust the line. Sonar reveals the species behind the silhouettes.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed offshore species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
-Each of the five regions has one fishing spot. Its regular pool includes three native species, a visiting offshore species and a familiar ocean fish. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
+Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
+
+### How depth affects a bite
+
+Each eligible fish has a preferred depth. Its chance rises smoothly as the line approaches that depth, with a small bonus for the nearest species. Current broadens the range. Every active fish within your line limit retains a chance, even at a different setting. Time, weather, season and rod restrictions still apply. Targeted bait multiplies the matching species’ weight by six before the odds are calculated. A prepared leviathan encounter at 285 m still takes priority.
+
+| Region | Examples of returning ocean species |
+| --- | --- |
+| Coastal Waters | Herring, sardine, halibut, flounder |
+| Coral Reefs | Tilapia, sea cucumber, pufferfish |
+| Open Ocean | Albacore, tuna, squid |
+| Midnight Waters | Midnight squid, spook fish, super cucumber |
+| The Abyss | Blobfish, spook fish, midnight squid |
 
 ## Cabin layout
 
@@ -52,7 +64,7 @@ Board at the pier or use the model ship in the cabin to open the chart. Hover ov
 
 ### Reading the chart
 
-Use the region arrows or Left and Right on the keyboard or D-pad. Up and Down select a reachable fish. Enter or controller A focuses the sail button, then a second press confirms. Esc or B opens the ship menu. Y opens the return prompt.
+Use the region arrows or Left and Right on the keyboard or D-pad. Scroll with the wheel, drag the handle, or click the track to page through the fish. Up and Down select a reachable fish and keep it in view. Enter or controller A focuses the sail button, then a second press confirms. Esc or B opens the ship menu. Y opens the return prompt.
 
 The wave, sounding weight and lightning bolt show current strength, maximum depth and travel energy. Dim portraits indicate fish unavailable in this season, time or weather. Red depths exceed your line length. Sonar identifies targets on the depth sounder.
 
@@ -106,4 +118,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.8 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.9 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

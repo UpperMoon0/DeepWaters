@@ -86,6 +86,34 @@ internal sealed partial class Voyage
     private ChartLayout? chart;
     private int destinationSite,aim=-1;
     private int DestinationArea=>destinationSite;
+    private const int PageSize=5;
+    private int firstFish,dragOffset;
+    private bool draggingList;
+    private PoolFish[] ChartPool=>FishingPools.Areas[DestinationArea];
+    private int MaxFirst=>Math.Max(0,ChartPool.Length-PageSize);
+    private static readonly Rectangle ScrollTrack=new(1066,146,24,385);
+    private Rectangle Thumb
+    {
+        get
+        {
+            int height=Math.Max(40,ScrollTrack.Height*PageSize/ChartPool.Length);
+            return new(1066,146+(ScrollTrack.Height-height)*firstFish/Math.Max(1,MaxFirst),24,height);
+        }
+    }
+    private void ScrollList(int first)
+    {
+        if(view!=View.Chart||Rank<Sea.Gates[DestinationArea])return;
+        firstFish=Math.Clamp(first,0,MaxFirst);
+        Actions();
+    }
+    public override void receiveScrollWheelAction(int direction)=>ScrollList(firstFish-Math.Sign(direction));
+    public override void leftClickHeld(int x,int y)
+    {
+        if(!draggingList||view!=View.Chart)return;
+        int pos=Local(x,y).Y-ScrollTrack.Y-dragOffset;
+        ScrollList((int)Math.Round((double)pos*MaxFirst/Math.Max(1,ScrollTrack.Height-Thumb.Height)));
+    }
+    public override void releaseLeftClick(int x,int y)=>draggingList=false;
     private const int MapX=28,MapY=90;
     internal void OpenChart()
     {
@@ -108,7 +136,7 @@ internal sealed partial class Voyage
 
     private void PickRegion(int area)
     {
-        destinationSite=area;aim=-1;
+        destinationSite=area;aim=-1;firstFish=0;draggingList=false;
         selected=Array.FindIndex(chart!.Regions,p=>p.Area==area);
         notice="";
         Actions();
@@ -123,11 +151,15 @@ internal sealed partial class Voyage
     {
         if(Rank<Sea.Gates[DestinationArea])return;
         int n=chart!.Regions.Length;
-        for(int i=1;i<=5;i++)
+        int len=ChartPool.Length;
+        for(int i=1;i<=len;i++)
         {
-            int row=((aim<0?(delta>0?-1:5):aim)+i*delta+5)%5;
-            if(!commands[n+row].Enabled)continue;
-            selected=n+row;Accept();return;
+            int row=((aim<0?(delta>0?-1:len):aim)+i*delta+len)%len;
+            var fish=ChartPool[row];
+            if(!fish.Active||fish.Depth>Sea.Limit(Rank,Has(5)))continue;
+            ScrollList(Math.Clamp(firstFish,row-PageSize+1,row));
+            selected=n+row-firstFish;
+            Accept();return;
         }
     }
     private void ConfirmCourse()
@@ -151,11 +183,11 @@ internal sealed partial class Voyage
             Button(new(MapX+pin.X-51,MapY+pin.Y-39,102,78),Sea.Areas[area],()=>PickRegion(area));
         }
         bool unlocked=Rank>=Sea.Gates[DestinationArea];
-        for(int i=0;i<5;i++)
+        for(int i=0;i<PageSize;i++)
         {
-            int row=i;
+            int row=firstFish+i;
             var fish=FishingPools.Areas[DestinationArea][row];
-            Button(new(730,146+78*i,360,73),fish.Name,()=>{
+            Button(new(730,146+78*i,MaxFirst>0?329:360,73),fish.Name,()=>{
                 aim=row;notice="";
             },unlocked&&fish.Active&&fish.Depth<=Sea.Limit(Rank,Has(5)));
         }
@@ -277,9 +309,9 @@ internal sealed partial class Voyage
             {
                 var entry=Pool[j];
                 var item=ItemRegistry.GetDataOrErrorItem("(O)"+entry.ItemId);
-                int x=66+j*134;
-                b.Draw(item.GetTexture(),R(x,442,56,56),item.GetSourceRect(),entry.Active?Color.White:Color.White*.4f);
-                Label($"{entry.Depth} m",x-26,498,108,entry.Active?ivory:Color.LightGray,1,true);
+                int x=28+(2*j+1)*336/Pool.Length-24;
+                b.Draw(item.GetTexture(),R(x,446,48,48),item.GetSourceRect(),entry.Active?Color.White:Color.White*.4f);
+                Label($"{entry.Depth} m",x-6,498,60,entry.Active?ivory:Color.LightGray,.82f,true);
             }
             if(Departing)Label("Choose a region on the chart to begin.",44,471,640,ivory,1,true);
             Label($"Fishing {Rank}",255,570,190,brown,1,true);
@@ -305,7 +337,7 @@ internal sealed partial class Voyage
             string info=hover switch {1 when Departing=>"Set depth once at sea.",4 when !Has(2)=>"Install the livewell at the shipyard.",5 when Rank<20=>"Requires Fishing 20.",6=>"Free return. Sell packed fish.",_=>notice};
             if(!Departing&&new Rectangle(28,438,672,96).Contains(mouse))
             {
-                var entry=Pool[(mouse.X-28)*5/672];
+                var entry=Pool[(mouse.X-28)*Pool.Length/672];
                 info=entry.Name+"   "+(entry.Depth>MaxDepth?"Beyond your line":entry.Active?"Set depth":entry.Rule);
             }
             if(info!="")drawHoverText(b,info,font);
@@ -377,24 +409,30 @@ internal sealed partial class Voyage
             Icon(2,944,95,35);
             Label($"{(area==2&&Has(5)?160:Sea.Floors[area])} m",984,98,106,brown);
         }
-        for(int j=0;j<5&&open;j++)
+        if(open&&MaxFirst>0)
+        {
+            Inset(ScrollTrack,edge,new Color(187,118,60));
+            Inset(Thumb,brown,draggingList||Thumb.Contains(mouse)?ivory:pale);
+            for(int t=-1;t<=1;t++)Fill(1072,Thumb.Center.Y+7*t,12,3,edge);
+        }
+        for(int j=0;j<PageSize&&open;j++)
         {
             int k=count+j;
-            var fish=FishingPools.Areas[area][j];
+            var fish=ChartPool[firstFish+j];
             var r=commands[k].Rect;
-            bool chosen=aim==j&&commands[k].Enabled;
+            bool chosen=aim==firstFish+j&&commands[k].Enabled;
             int x=r.X,y=r.Y;
             bool reachable=fish.Depth<=lineLimit;
             Inset(r,chosen?green:Hot(k)?brown:edge,Hot(k)?ivory:pale);
             if(chosen)Fill(x+3,y+3,5,r.Height-6,green);
             var data=ItemRegistry.GetDataOrErrorItem("(O)"+fish.ItemId);
             b.Draw(data.GetTexture(),R(x+14,y+9,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
-            Label(fish.Name,x+78,y+9,175,brown,1);
-            Label(fish.Rule,x+78,y+37,181,fish.Active?green:rust,.86f);
-            if(chosen)Icon(8,x+253,y+21,32);
-            Label($"{fish.Depth} m",x+285,y+24,68,reachable?brown:Color.Firebrick,.93f);
+            Label(fish.Name,x+73,y+9,166,brown,1);
+            Label(fish.Rule,x+73,y+37,168,fish.Active?green:rust,.86f);
+            if(chosen)Icon(8,x+235,y+23,26);
+            Label($"{fish.Depth} m",x+264,y+24,61,reachable?brown:Color.Firebrick,.93f);
             if(hover==k)tip=!fish.Active?$"Available: {fish.Rule}":!reachable?$"Beyond your {lineLimit} m line.":
-                $"Set your line to {fish.Depth} m on arrival.";
+                $"Favor {fish.Name} at {fish.Depth} m. Other fish can still bite.";
         }
         if(!open)
         {

@@ -159,21 +159,38 @@ internal sealed partial class Voyage
                 int target=Nearest(true);
                 Box(354,94,2,hookY-94,Color.White);
                 Box(267,hookY-20,174,40,Color.Gold*.24f);
-                for(int i=0;i<9;i++)
+                var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();
+                bool bossReady=target==3&&rod?.UpgradeLevel!=1&&(BaitCost==0||Count(Bait)>0);
+                var mix=Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
+                double total=mix.Sum(c=>c.Weight);
+                int topLane=bossReady?3:mix.Length==0?-1:mix[0].Lane;
+                for(int i=0;i<Pool.Length+4;i++)
                 {
                     if(!Visible(i))continue;
-                    int x=(int)Swim(i),y=109+(int)(LaneDepth(i)*350/Floor);
-                    int size=i==3?78:48;
-                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==target?Color.Gold:Has(3)?Color.White:Ink*.87f);
+                    int col=i<3?i:i>=7?i-4:i+Pool.Length-3;
+                    int x=132+((col*3)%13)*41+(int)(MathF.Sin(clock*.76f+i)*13);
+                    int y=109+(int)(LaneDepth(i)*350/Floor);
+                    int size=i==3?72:44;
+                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==topLane?Color.Gold:Has(3)?Color.White:Ink*.87f);
                 }
                 Mark(2,337,hookY-20,36);
                 Card(new(694,92,232,280));
-                Center($"{(int)depth} / {MaxDepth} m",810,112,196,Paper,1.25f);
-                Gauge(722,158,176,depth/MaxDepth);
-                Icon(Fish(target),764,186,92,Has(3)?Color.White:Ink);
-                Center(Has(3)?ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(target)<18?Sea.Id(Fish(target)):Fish(target).ToString())).DisplayName:"Unknown fish",810,284,203,Aqua);
-                Center($"Target   {(int)LaneDepth(target)} m",810,320,200,Dim,.9f);
-                if(notice=="")Text("Click the water or use W / S to move the line.",38,515,Paper,696);
+                Center($"{(int)depth} / {MaxDepth} m",810,105,196,Paper,1.2f);
+                Gauge(722,146,176,depth/MaxDepth);
+                Center(Has(3)?"Likely bites":"Nearby schools",810,172,200,Dim,.94f);
+                if(mix.Length==0&&!bossReady)Center("No fish in reach",810,251,200,Dim);
+                for(int j=0;j<(bossReady?1:Math.Min(3,mix.Length));j++)
+                {
+                    int lane=bossReady?3:mix[j].Lane;
+                    double chance=bossReady?1:mix[j].Weight/total;
+                    int y=206+51*j;
+                    Icon(Fish(lane),706,y,46,Has(3)?Color.White:Ink);
+                    Gauge(760,y+17,88,(float)chance);
+                    Text($"{chance:P0}",855,y+10,Aqua,60,.89f);
+                    if(Has(3)&&new Rectangle(702,y,215,49).Contains(mouse))
+                        tip=ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(lane)<18?Sea.Id(Fish(lane)):Fish(lane).ToString())).DisplayName;
+                }
+                if(notice=="")Text("Click or use W / S to shift the odds. Gold marks the favorite.",38,515,Paper,876);
                 break;
             case View.Release:
                 Water(196,94,568,190);

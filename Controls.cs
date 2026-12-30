@@ -151,6 +151,12 @@ internal sealed partial class Voyage
         var p=Local(x,y);
         if(view==View.Chart)
         {
+            if(MaxFirst>0&&Rank>=Sea.Gates[DestinationArea]&&ScrollTrack.Contains(p))
+            {
+                if(Thumb.Contains(p)){draggingList=true;dragOffset=p.Y-Thumb.Y;}
+                else ScrollList(firstFish+(p.Y<Thumb.Y?-PageSize:PageSize));
+                return;
+            }
             int hit=ChartHit(p);
             if(hit>=0){selected=hit;Accept();}
             return;
@@ -161,7 +167,7 @@ internal sealed partial class Voyage
             depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
         if(view==View.Deck && p.X is >=28 and <700 && p.Y is >=438 and <534 && !Departing)
         {
-            var entry=Pool[(p.X-28)*5/672];
+            var entry=Pool[(p.X-28)*Pool.Length/672];
             if(entry.Active&&entry.Depth<=MaxDepth){depth=entry.Depth;notice="";}
             else notice=entry.Active?"Beyond your line limit.":entry.Rule;
             return;
