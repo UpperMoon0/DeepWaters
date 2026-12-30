@@ -15,17 +15,14 @@ public sealed partial class ModEntry
         bool boot=false,started=false,selected=false;
         int[] stage=new int[2],cash=new int[2];
         int[] filled=Array.Empty<int>();
-        bool seenDeck=false,seenCargo=false;
+        bool seenDeck=false,seenCargo=false,guestAtDockBin=false;
         int[] buildPhase=new int[2];
         int houseCash=0;
         long[] crewIds=new long[2];
         bool rejoined=false,postTickRegistered=false,hostEventFixture=false,hostEventPrevious=false,busyReturnObserved=false;
         int settledTick=0,captainHandoffTick=0;
         string completedTrip="",remoteCourseToken="",staleCourseToken="";
-        int remoteCourseLeg=0;
-        float timeoutStamina=0;
-        int timeoutLeg=0,timeoutCargo=0,timeoutCrew=0;
-        string timeoutFare="",timeoutTrip="";
+        int remoteCourseLeg=0,dockedDay=0;
         Order? blockedCourseA=null;
         SailReply? blockedReplyA=null;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
@@ -83,7 +80,7 @@ public sealed partial class ModEntry
                     Log("select");selected=true;slot.Activate();
                 }
             }
-            if(stage[i]==7&&e.IsMultipleOf(60)&&Game1.activeClickableMenu is LevelUpMenu or DialogueBox)
+            if(stage[i] is 7 or 56&&e.IsMultipleOf(60)&&Game1.activeClickableMenu is LevelUpMenu or DialogueBox)
                 Game1.activeClickableMenu.exitThisMenu();
             if(!Context.IsWorldReady||Game1.currentLocation==null||Game1.player==null||Game1.fadeToBlack||Game1.locationRequest!=null||tick<280)return;
             Game1.saveOnNewDay=false;
@@ -211,56 +208,106 @@ public sealed partial class ModEntry
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {
                 if(i==0&&stage[1]!=21)return;
-                UsePier();stage[i]=i==1?20:2;return;
+                p.setTileLocation(BoardingTile.ToVector2());p.faceDirection(1);p.SetMovingRight(true);
+                p.movementDirections.Clear();p.movementDirections.Add(1);
+                Log($"walk in tile={p.TilePoint} moving={p.isMoving()} facing={p.FacingDirection} pier={AtPier(p)} free={Context.IsPlayerFree}");
+                TryWalkGangway();
+                stage[i]=i==1?20:2;return;
             }
             if(stage[i]==20&&Active.Value!=null)
             {
-                Game1.exitActiveMenu();Active.Value=null;resume.Value=true;
-                Game1.warpFarmer("Farm",64,15,2);stage[i]=21;return;
+                if(Game1.currentLocation.Name!=Boat||Game1.activeClickableMenu!=null)throw new Exception("Physical walk-on did not board");
+                p.setTileLocation(DeckGangway.ToVector2());p.faceDirection(3);p.SetMovingLeft(true);
+                p.movementDirections.Clear();p.movementDirections.Add(3);TryWalkGangway();
+                stage[i]=21;return;
             }
-            if(stage[i]==21&&!Trip.Includes(p.UniqueMultiplayerID)&&Trip.Crew.Count==1)
+            if(stage[i]==21&&Game1.currentLocation.Name=="Beach"&&!Trip.Includes(p.UniqueMultiplayerID)&&Trip.Crew.Count==1)
             {
-                Log("unlaunched seat released");Game1.warpFarmer("Beach",43,35,1);stage[i]=22;return;
+                Log("walking west disembarked and released the port seat");Game1.warpFarmer("Beach",43,35,1);stage[i]=22;return;
             }
             if(stage[i]==22&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]=2;return;}
+            if(i==0&&stage[1]==52)
+                guestAtDockBin=Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]&&CanUseShipBin(f));
             if(stage[i]==2&&Active.Value!=null&&stage[1]!=21&&stage[1]!=22&&Trip.Crew.Count==2)
             {
                 crewIds[i]=p.UniqueMultiplayerID;
                 if(Level(p)!=0||p.Items.Any(it=>it is FishingRod)||!Trip.Includes(p.UniqueMultiplayerID))
                     throw new Exception("Expected rodless novice in crew");
+                if(Game1.currentLocation.Name!=Boat||Game1.activeClickableMenu!=null||!OnShip(p))
+                    throw new Exception("Walk aboard must leave the novice on a usable deck without a menu");
                 if(i==1)
                 {
-                    // An ordinary menu blocks departure readiness. The host
-                    // must keep the vessel in port until the player closes it.
-                    Game1.activeClickableMenu=new Ledger(null);stage[i]=31;return;
+                    // A cabin occupant takes the crossing, even with the
+                    // ship menu active. Mark a genuine in-flight tool action
+                    // first to verify no region changes during fishing.
+                    p.setTileLocation(new Vector2(19,18));
+                    UseCabin();stage[1]=31;return;
                 }
-                if(stage[1]!=31||Game1.getOnlineFarmers().First(f=>f.UniqueMultiplayerID==crewIds[1])
-                    .modData.ContainsKey(ReadyKey))return;
+                if(stage[1]!=32||DepartureBlocker(Trip)==null)return;
                 if(!AtHelm||!RouteUnlocked(0)||!RouteUnlocked(1)||RouteUnlocked(2))
                     throw new Exception("Shared route progression");
                 blockedCourseA=CreateSailOrder(0,Guid.NewGuid().ToString("N"));
                 Dispatch(blockedCourseA);
                 blockedReplyA=ReadSailReply(p.UniqueMultiplayerID);
-                if(blockedReplyA?.Token!=blockedCourseA.Item||blockedReplyA.Accepted)
-                    throw new Exception("Blocked route A did not reject");
+                if(blockedReplyA?.Token!=blockedCourseA.Item||blockedReplyA.Accepted||Trip.Area>=0)
+                    throw new Exception("Blocked departure accepted");
                 var blockedCourseB=CreateSailOrder(0,Guid.NewGuid().ToString("N"));
                 Dispatch(blockedCourseB);
-                var blockedReplyB=ReadSailReply(p.UniqueMultiplayerID);
-                if(blockedReplyB?.Token!=blockedCourseB.Item||blockedReplyB.Accepted||Trip.Area>=0||Trip.Crew.Count!=2)
-                    throw new Exception("Blocked route B did not reject");
-                Log("Blocking menu prevented departure");stage[0]=31;return;
+                if(ReadSailReply(p.UniqueMultiplayerID)?.Accepted!=false||Trip.Area>=0)
+                    throw new Exception("Second blocked departure accepted");
+                stage[0]=31;return;
             }
-            if(i==1&&stage[i]==31&&stage[0]==31)
+            if(i==1&&stage[i]==31&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {
-                Game1.activeClickableMenu?.exitThisMenu();stage[1]=32;return;
+                var bin=Bins(Game1.currentLocation).Single();
+                p.setTileLocation(new Vector2(bin.X-1,bin.Y));
+                Interact(bin);
+                if(Game1.activeClickableMenu is not ShipBinMenu||!CanUseShipBin(p))
+                    throw new Exception("Docked guest could not access ship bin");
+                Game1.exitActiveMenu();
+                // Exercise the real owner transfer while still docked and
+                // withdraw again so later payout tests retain exact values.
+                stage[1]=52;return;
             }
-            if(i==0&&stage[i]==31&&stage[1]==32&&DepartureBlocker(Trip)==null)
+            if(i==1&&stage[i]==52&&guestAtDockBin)
+            {
+                var item=(StardewValley.Object)p.Items[1]!;
+                Send("deposit",1,item.QualifiedItemId,item.Quality,item.Stack);
+                stage[1]=50;return;
+            }
+            if(i==1&&stage[i]==50&&!TransferPending&&Trip.Cargo.Any(l=>l.Owner==p.UniqueMultiplayerID))
+            {
+                var lot=Trip.Cargo.Single(l=>l.Owner==p.UniqueMultiplayerID);
+                Send("withdraw",lot.Price,item:lot.Id,quality:lot.Quality,count:lot.Count);
+                stage[1]=51;return;
+            }
+            if(i==1&&stage[i]==51&&!TransferPending&&!Trip.Cargo.Any(l=>l.Owner==p.UniqueMultiplayerID))
+            {
+                // Use the actual sleep prompt but cancel: docked beds work.
+                if(p.Items.CountId("(O)"+Sea.Id(0))!=2)throw new Exception("Docked withdrawal lost fish");
+                if(p.Items[1]==null)
+                {
+                    int slot=p.Items.ToList().FindIndex(it=>it?.ItemId==Sea.Id(0));
+                    p.Items[1]=p.Items[slot];p.Items[slot]=null;
+                }
+                p.setTileLocation(new Vector2(Bunk.X,Bunk.Y+1));
+                Interact(Bunk);
+                if(Game1.activeClickableMenu is not DialogueBox)throw new Exception("Docked sleep prompt unavailable");
+                Game1.exitActiveMenu();Game1.dialogueUp=false;p.isInBed.Value=false;p.CanMove=true;
+                Log("Docked cabin, bed prompt and remote deposit/withdraw verified");
+                p.UsingTool=true;stage[1]=32;return;
+            }
+            if(i==1&&stage[i]==32&&stage[0]==31)
+            {
+                p.UsingTool=false;
+                Active.Value!.OpenChart();stage[1]=53;return;
+            }
+            if(i==0&&stage[i]==31&&stage[1]==53&&DepartureBlocker(Trip)==null)
             {
                 Dispatch(blockedCourseA!);
                 if(Trip.Area>=0||ReadSailReply(p.UniqueMultiplayerID)!=blockedReplyA)
-                    throw new Exception("Previously rejected command resurrected after blocker cleared");
-                Log("Rejected route A remained terminal after B and readiness change");
+                    throw new Exception("Previously rejected command resurrected");
                 for(int n=0;n<33;n++)Dispatch(CreateSailOrder(2,Guid.NewGuid().ToString("N")));
                 var history=ReadSailHistory(p.UniqueMultiplayerID);
                 int highest=history.Highest;
@@ -269,77 +316,33 @@ public sealed partial class ModEntry
                 Dispatch(blockedCourseA!);
                 if(Trip.Area>=0||ReadSailReply(p.UniqueMultiplayerID)?.Accepted!=false||ReadSailHistory(p.UniqueMultiplayerID).Highest!=highest)
                     throw new Exception("Evicted stale rejected order was re-admitted");
+                var rod=new FishingRod(3);
+                p.Items[0]=rod;p.CurrentToolIndex=0;
+                if(BlockDockedFishing(rod,Game1.currentLocation,p))
+                    throw new Exception("Legitimate docked cast blocked");
+                p.UsingTool=true;
+                rod.beginUsing(Game1.currentLocation,(int)p.Position.X,(int)p.Position.Y,p);
+                if(!rod.isTimingCast)throw new Exception("Native docked cast was not started");
+                rod.doneFishing(p,false);p.UsingTool=false;p.CanMove=true;
+                var coastal=Game1.currentLocation.getFish(1000,null,3,p,0,new Vector2(28,20));
+                if(coastal==null||coastal.ItemId.StartsWith(Sea.Id(0).Split('_')[0]+"_"))
+                    throw new Exception("Docked waters returned an invalid offshore catch");
+                p.Items[0]=null;
+                Log("Native coastal cast and Beach fish selection verified");
                 Send("sail",2);
                 if(Trip.Area>=0)throw new Exception("Locked route accepted");
                 Active.Value!.OpenChart();
-                Active.Value.RequestChartTrip(0,3); // 12m coastal fish vs default 8m, reachable at Fishing 0.
-                if(Trip.Area>=0||Trip.Departure==null)throw new Exception("Departure did not reserve physical boarding");
-                stage[0]=34;return;
+                Active.Value.RequestChartTrip(0,3);
+                if(Trip.Area!=0||Trip.Departure!=null)throw new Exception("Physically aboard crew could not depart");
+                stage[0]=26;return;
             }
-            if(i==1&&stage[i]==32&&Trip.Departure!=null&&Trip.Area<0)
+            if(i==1&&stage[i]==53&&Trip.Area==0&&Active.Value?.TestArea==0)
             {
-                // Readiness was advertised, then an ordinary menu opened
-                // before the authoritative reservation reached this screen.
-                Game1.activeClickableMenu=new Ledger(null);stage[1]=35;return;
+                if(Game1.currentLocation.Name!=Cabin)throw new Exception("Cabin guest was displaced during crossing");
+                Log("Cabin guest sailed in place");
+                if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
+                Game1.warpFarmer(Boat,24,18,2);stage[1]=26;return;
             }
-            if(i==0&&stage[i]==34&&stage[1]==35&&Aboard(Game1.currentLocation.Name))
-            {
-                if(Trip.Area>=0||Trip.Departure==null||Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1])
-                    .currentLocation?.Name!="Beach")
-                    throw new Exception("Stale readiness allowed departure without the passenger");
-                Log("Post-readiness menu race held physical departure at port");
-                var rod=new FishingRod(3);
-                p.Items[0]=rod;p.CurrentToolIndex=0;
-                float energy=p.Stamina;
-                p.UsingTool=true;
-                rod.beginUsing(Game1.currentLocation,(int)p.Position.X,(int)p.Position.Y,p);
-                rod.DoFunction(Game1.currentLocation,(int)p.Position.X,(int)p.Position.Y,0,p);
-                if(p.UsingTool||rod.isTimingCast||rod.isFishing||p.Stamina!=energy)
-                    throw new Exception("Staged fishing cast was not blocked");
-                p.Items[0]=null;
-                p.setTileLocation(new Vector2(18,17));
-                UseCabin();
-                if(Game1.locationRequest!=null||Game1.currentLocation.Name!=Boat||Game1.activeClickableMenu!=Active.Value)
-                    throw new Exception("Cabin accessible before departure");
-                Game1.exitActiveMenu();
-                // Deliberately bypass the door only in the disposable fixture
-                // to exercise cabin interaction and authoritative transfer guards.
-                Game1.warpFarmer(Cabin,10,7,2);stage[0]=48;return;
-            }
-            if(i==0&&stage[i]==48&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
-            {
-                var bin=Bins(Game1.currentLocation).Single();
-                p.setTileLocation(new Vector2(bin.X-1,bin.Y));
-                Interact(bin);
-                if(Game1.activeClickableMenu!=null||CanUseShipBin(p))throw new Exception("Docked ship bin accessible");
-                var fish=(StardewValley.Object)p.Items[1]!;
-                int count=fish.Stack;
-                var cargoOrder=new Order("deposit",Trip.Id,1,fish.QualifiedItemId,fish.Quality,count,Game1.Date.TotalDays);
-                Execute(p,cargoOrder);
-                SubmitTransfer(cargoOrder);
-                if(Pack(p,fish,count)||TransferPending||Trip.Cargo.Count!=0||fish.Stack!=count)
-                    throw new Exception("Docked cargo was admitted or debited");
-                var bunk=Bunk;
-                p.setTileLocation(new Vector2(bunk.X,bunk.Y+1));
-                bool inBed=p.isInBed.Value;
-                Interact(bunk);
-                Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
-                if(Game1.activeClickableMenu!=null||Game1.dialogueUp||Game1.newDay||p.isInBed.Value!=inBed)
-                    throw new Exception("Docked bed accessible");
-                Send("return");
-                if(Trip.Id==""||Trip.Area>=0||Trip.Departure==null||Trip.Cargo.Count!=0)
-                    throw new Exception("Docked return settled an unstarted voyage");
-                Log("Docked casts/cabin/bin/bed/cargo settlement blocked");
-                Game1.warpFarmer(Boat,24,18,2);stage[0]=49;return;
-            }
-            if(i==0&&stage[i]==49&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
-            {stage[0]=35;return;}
-            if(i==1&&stage[i]==35&&stage[0]==35)
-            {
-                Game1.activeClickableMenu?.exitThisMenu();stage[1]=36;return;
-            }
-            if(i==0&&stage[i]==35&&Trip.Area==0){stage[0]=26;return;}
-            if(i==1&&stage[i]==36&&Trip.Area==0){stage[1]=26;return;}
             if(stage[i]==26&&Trip.Area==0&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
             {
                 // Wait for the local Voyage to consume the matching arrival
@@ -529,7 +532,7 @@ public sealed partial class ModEntry
                 // A returned ship permits fresh boarding. Concurrent orders
                 // created against the SAME empty port epoch must both join.
                 var emptyOrder=CreateJoinOrder();
-                p.setTileLocation(new Vector2(43,35));UsePier();
+                p.setTileLocation(new Vector2(43,35));Execute(p,emptyOrder);
                 if(Trip.Area!=-1||!Trip.Includes(crewIds[0]))throw new Exception("Returned ship blocked boarding");
                 var tripA=Trip.Id;
                 var delayedA=new Order("join",tripA,Item:Trip.PortEpoch,Quality:emptyOrder.Quality+1,Day:Game1.Date.TotalDays);
@@ -553,7 +556,7 @@ public sealed partial class ModEntry
                 Execute(p,emptyOrder);
                 Execute(p,delayedA);
                 if(Trip.Id!="")throw new Exception("Delayed old port order resurrected voyage");
-                UsePier();
+                Execute(p,CreateJoinOrder());
                 if(Trip.Id==""||Trip.Id==tripA||Trip.Crew.Count!=1)throw new Exception("New port voyage unavailable");
                 Execute(guest,emptyOrder);
                 Execute(guest,delayedA);
@@ -561,54 +564,95 @@ public sealed partial class ModEntry
                 Send("cancelBoarding");
                 if(Trip.Id!="")throw new Exception("Could not cancel new port seat");
                 Log("Concurrent current port orders accepted; previous epoch rejected after cancellation and new arrival");
-                var concurrent=CreateJoinOrder();
-                UsePier();Execute(guest,concurrent);
-                if(Trip.Crew.Count!=2)throw new Exception("Cancellation fixture crew");
-                stage[0]=45;stage[1]=45;return;
+                // The first physically aboard farmer, not the first queued
+                // network request, becomes captain. Board the host first.
+                Execute(p,CreateJoinOrder());
+                stage[0]=55;stage[1]=55;return;
             }
-            if(i==0&&stage[i]==45&&stage[1]==45&&DepartureBlocker(Trip)==null)
+            if(i==0&&stage[0]==55&&OnShip(p)&&AtHelm&&Context.IsPlayerFree)
+            {stage[0]=45;return;}
+            if(i==1&&stage[1]==55&&stage[0]==45&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree)
+            {Send("join");stage[1]=45;return;}
+            if(i==0&&stage[i]==45&&stage[1]==45&&Trip.Crew.Count==2&&AllCrewAboard(Trip)&&DepartureBlocker(Trip)==null)
             {
-                timeoutStamina=p.Stamina;timeoutLeg=Trip.Leg;timeoutCargo=Trip.Cargo.Count;timeoutCrew=Trip.Crew.Count;timeoutTrip=Trip.Id;
-                timeoutFare=Shared("fare/"+p.UniqueMultiplayerID);
+                if(!OnShip(p)||Trip.Crew.Count!=2)throw new Exception("Not physically boarded");
                 Send("sail",0);
-                if(Trip.Departure==null||Trip.Area>=0)throw new Exception("Cancellation fixture reservation");
+                if(Trip.Area!=0)throw new Exception($"Lobby departure failed: {ReadSailReply(p.UniqueMultiplayerID)?.Reason}, captain={Captain(Trip)} self={p.UniqueMultiplayerID}");
                 stage[0]=46;return;
             }
-            if(i==1&&stage[i]==45&&Trip.Departure!=null&&Trip.Area<0)
+            if(i==1&&stage[i]==45&&Trip.Area==0)
             {
-                Game1.activeClickableMenu=new Ledger(null);stage[1]=46;return;
+                if(!OnShip(p))throw new Exception("Guest left behind");
+                stage[1]=46;return;
             }
-            if(i==0&&stage[i]==46&&stage[1]==46&&Aboard(Game1.currentLocation.Name))
+            if(i==0&&stage[i]==46&&stage[1]==46)
             {
-                var reserved=Trip.Departure??throw new Exception("Cancellation fixture lost reservation");
-                portDepartureDeadline.Value=Environment.TickCount64-1;
-                ProgressPortDeparture();
-                var reject=ReadSailReply(p.UniqueMultiplayerID);
-                if(Trip.Area>=0||Trip.Departure!=null||Trip.Crew.Count!=timeoutCrew||Trip.Id!=timeoutTrip||
-                    Trip.Leg!=timeoutLeg||Trip.Cargo.Count!=timeoutCargo||p.Stamina!=timeoutStamina||
-                    Shared("fare/"+p.UniqueMultiplayerID)!=timeoutFare||reject?.Token!=reserved.Order.Item||reject.Accepted)
-                    throw new Exception("Timed out reservation charged fare, lost cargo, or did not safely cancel");
-                stage[0]=47;return;
+                string old=Trip.Id;
+                Send("return");
+                if(Trip.Area!=-1||Trip.Id==old||Trip.Crew.Count!=2||!OnShip(p))
+                    throw new Exception("Return failed to keep the crew aboard in a fresh lobby");
+                dockedDay=Game1.Date.TotalDays;Log("Return retained crew and opened a fresh docked lobby");stage[0]=47;return;
             }
-            if(i==1&&stage[i]==46&&stage[0]==47)
+            if(stage[i]==46&&i==1&&Trip.Area<0&&Trip.Crew.Count==2)
+                {if(!OnShip(p))throw new Exception("Returning guest ejected");stage[1]=47;return;}
+            if(stage[i]==47&&Game1.activeClickableMenu is Ledger)
+            {Game1.activeClickableMenu.exitThisMenu();return;}
+            if(stage[i]==47&&Trip.Area<0&&OnShip(p)&&Context.IsPlayerFree&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+p.UniqueMultiplayerID))
             {
-                if(Game1.activeClickableMenu is not Ledger)throw new Exception("Reservation forcibly closed unrelated passenger menu");
-                Game1.activeClickableMenu.exitThisMenu();stage[1]=47;return;
+                Game1.warpFarmer(Cabin,4,8,1);stage[i]=54;return;
             }
-            if(i==0&&stage[i]==47&&stage[1]==47&&Game1.currentLocation.Name=="Beach"&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
+            if(stage[i]==54&&stage.All(n=>n is 54 or 56)&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {
-                var guest=Game1.getOnlineFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
-                Execute(guest,new Order("cancelBoarding",Trip.Id,Quality:Trip.SeatSequence.GetValueOrDefault(crewIds[1]),Day:Game1.Date.TotalDays));
-                Send("cancelBoarding");
-                if(Trip.Id!="")throw new Exception("Port disembarkation after timeout");
-                Log("Expired reservation returned staged host to pier without closing guest menu");
-                stage[0]=40;stage[1]=40;return;
+                p.setTileLocation(new Vector2(Bunk.X,Bunk.Y+1));
+                Interact(Bunk);
+                Game1.exitActiveMenu();Game1.dialogueUp=false;p.CanMove=true;
+                p.newLevels.Clear();Game1.endOfNightMenus.Clear();
+                stage[i]=56;
+                Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
+                return;
+            }
+            if(stage[i]==56&&Game1.Date.TotalDays>dockedDay&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree&&Active.Value!=null)
+            {
+                if(!OnShip(p)||Trip.Area!=-1||Trip.Crew.Count!=2)
+                    throw new Exception("Docked sleep lost the shared lobby");
+                Log("Docked sleep resumed aboard");
+                Game1.warpFarmer(Boat,19,18,2);stage[i]=57;return;
+            }
+            if(i==1&&stage[i]==57&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
+            {
+                p.setTileLocation(DeckGangway.ToVector2());
+                p.faceDirection(3);p.movementDirections.Clear();p.movementDirections.Add(3);TryWalkGangway();
+                stage[i]=58;return;
+            }
+            if(i==0&&stage[i]==57&&stage[1]==58&&OnShip(p)&&!Trip.Includes(crewIds[1])&&Context.IsPlayerFree)
+            {
+                Send("sail",0);
+                if(Trip.Area!=0||Trip.Crew.Count!=1)throw new Exception("Shore farmer affected solo departure");
+                stage[0]=59;return;
+            }
+            if(i==1&&stage[i]==58&&Trip.Area==0)
+            {
+                if(Game1.currentLocation.Name!="Beach"||Trip.Includes(p.UniqueMultiplayerID))
+                    throw new Exception("Shore farmer was pulled into departing ship");
+                Log("Shore player stayed ashore");stage[1]=59;return;
+            }
+            if(i==0&&stage[i]==59&&stage[1]==59)
+            {
+                Send("return");
+                if(Trip.Area!=-1||!OnShip(p))throw new Exception("Solo return failed");
+                stage[0]=60;stage[1]=40;return;
+            }
+            if(i==0&&stage[i]==60)
+            {
+                if(Game1.activeClickableMenu is Ledger){Game1.activeClickableMenu.exitThisMenu();return;}
+                if(!Context.IsPlayerFree||Game1.MasterPlayer.modData.ContainsKey(Receipt+p.UniqueMultiplayerID))return;
+                LeaveDockedShip();stage[0]=40;return;
             }
             if(i==1&&stage[i]==40)
             {
                 stage[1]=41;GameRunner.instance.RemoveGameInstance(Game1.game1);return;
             }
-            if(i==0&&stage[0]==40&&stage[1]==41&&!Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
+            if(i==0&&stage[0]==40&&stage[1]==41&&Trip.Id==""&&!Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
             {
                 var saved=new Expedition{Id="resume-late-fixture",Region=1,Started=Game1.Date.TotalDays,
                     Crew=new(){crewIds[1]}};

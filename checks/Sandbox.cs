@@ -387,29 +387,30 @@ public sealed partial class ModEntry
                     localPlayer.experiencePoints[1]=0;
                     localPlayer.Items[0]=null;
                     UsePier();
-                    trip=Active.Value ?? throw new Exception("Completed boat should permit rodless novice boarding");
-                    if(!Trip.Includes(localPlayer.UniqueMultiplayerID)||!RouteUnlocked(0))
-                        throw new Exception("Completed boat coast access");
+                    step=401;wait=30;return;
+                }
+                if(step==401)
+                {
+                    var localPlayer=Game1.player;
+                    if(Game1.currentLocation.Name!=Boat||Active.Value==null){wait=10;return;}
+                    trip=Active.Value;
+                    if(!OnShip(localPlayer)||!RouteUnlocked(0)||Game1.activeClickableMenu!=null)
+                        throw new Exception("Completed boat walk-on access");
+                    capture="DockedDeck";step=402;wait=5;return;
+                }
+                if(step==402)
+                {
+                    var localPlayer=Game1.player;
                     localPlayer.Items[0]=rod;
                     localPlayer.fishingLevel.Value=10;
-                    localPlayer.experiencePoints[1]=xp;
+                    localPlayer.experiencePoints[1]=40000;
                     RefreshConstructionUnlock();
-                    if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
-                    {
-                        Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
-                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
-                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
-                        Game1.currentLocation.objects.Remove(obstacle);
-                        if(Trip.Crew.Count!=0)throw new Exception("Boarding cancellation");
-                        UsePier();
-                        trip=Active.Value ?? throw new Exception("Reboarding");
-                    }
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
                     if(Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.giant"))
                         throw new Exception("Premature discovery");
-                    trip.PreviewFitting();
+                    trip!.PreviewFitting();
                     capture="Fitting";wait=4;step=102;return;
                 }
                 if(step==102)
@@ -421,6 +422,7 @@ public sealed partial class ModEntry
                     if(!SteadyDeck||Pitch!=0||Rise!=0||DeckLift!=0||Heave!=0)throw new Exception("Motion off");
                     trip.ToggleMotion();
                     if(SteadyDeck||Math.Abs(Pitch)>.02||Math.Abs(Rise)>10)throw new Exception("Motion low");
+                    if(Game1.activeClickableMenu==trip)Game1.exitActiveMenu();
                     step=103;wait=5;return;
                 }
                 if(step==103)
@@ -710,11 +712,11 @@ public sealed partial class ModEntry
                         if(Game1.activeClickableMenu is not DialogueBox yesQuestion)throw new Exception("Port question");
                         var completed=Trip;
                         yesQuestion.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Y);
-                        if(Trip.Crew.Count!=0)throw new Exception("Port confirmation");
+                        if(Trip.Area!=-1||Trip.Crew.Count!=1||!OnShip(player))throw new Exception("Port confirmation");
                         Settle(completed);
                         step=43;wait=95;break;
                     case 43:
-                        if(player.Money!=expected||Trip.Crew.Count!=0||Game1.activeClickableMenu is not Ledger)
+                        if(player.Money!=expected||Trip.Area!=-1||Trip.Crew.Count!=1||Game1.activeClickableMenu is not Ledger)
                             throw new Exception($"Return {player.Money}/{expected} {location.Name} {Game1.activeClickableMenu} free={Context.IsPlayerFree} tool={player.UsingTool} move={player.CanMove} dialogue={Game1.dialogueUp} crew={Trip.Crew.Count}");
                         if(player.modData[Sea.Key+"pair"]!="0"||player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell sold");
                         capture="Report";step++;wait=8;break;
@@ -742,7 +744,11 @@ public sealed partial class ModEntry
                         capture="Predators";step=128;wait=6;break;
                     case 128:
                         Game1.exitActiveMenu();
-                        step=15;wait=6;break;
+                        if(!OnShip(player)||Trip.Area>=0||location.Name!=Boat)throw new Exception("Returned ship was not a live port lobby");
+                        player.setTileLocation(DeckGangway.ToVector2());
+                        player.faceDirection(3);player.movementDirections.Clear();player.movementDirections.Add(3);
+                        TryWalkGangway();
+                        step=15;wait=40;break;
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         File.AppendAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"\nBeach {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
@@ -863,14 +869,14 @@ public sealed partial class ModEntry
             capture=null;
         };
         Helper.Events.Display.Rendered+=(_,e)=>{
-            if(capture==null || (capture is not ("Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
+            if(capture==null || (capture is not ("DockedDeck" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture is "West" or "East" or "Centered" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex" || capture.StartsWith("Rare") || --wait>2) return;
+            if(capture==null || capture is "West" or "East" or "Centered" or "DockedDeck" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();
@@ -1005,8 +1011,8 @@ internal sealed partial class Voyage
         try
         {
         // These tightly synchronous calculator assertions use an explicitly
-        // already-aboard farmer fixture. The real two-player port staging and
-        // async warp are exercised by the native crew acceptance.
+        // already-aboard farmer fixture. The real two-player physical lobby
+        // and async boarding are exercised by the native crew acceptance.
         Player.currentLocation=Game1.getLocationFromName(ModEntry.Boat);
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
@@ -1017,7 +1023,7 @@ internal sealed partial class Voyage
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
         // Passive observation from the pier does not reveal an anchored
         // region; the accepted captain crossing does.
-        Player.currentLocation=originalLocation;
+        Player.currentLocation=Game1.getLocationFromName("Beach");
         if(!ModEntry.Aboard(Player.currentLocation.Name))
         {
             const string note="NsTut.ValleySkills/Notes/Fishing/tidefin.area4";

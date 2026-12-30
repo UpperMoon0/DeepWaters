@@ -24,10 +24,10 @@ public sealed partial class ModEntry
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(AllowFishingAction)));
         Helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.player.CurrentTool is FishingRod
-                &&e.Button.IsUseToolButton()&&!AtSea(Game1.player))
+                &&e.Button.IsUseToolButton()&&!OnShip(Game1.player))
             {
                 Helper.Input.Suppress(e.Button);
-                Game1.showRedMessage("Wait for the Tidefin to depart before fishing.");
+                Game1.showRedMessage("Board the Tidefin at the gangway before fishing.");
             }
         };
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.playerCaughtFishEndFunction)),
@@ -48,7 +48,7 @@ public sealed partial class ModEntry
     {
         if(location.Name!=Boat)return false;
         if(who==null)return Trip.Area<0;
-        if(AtSea(who))return false;
+        if(OnShip(who))return false;
         // Match vanilla FishingRod.beginUsing's exhausted early-return
         // cleanup. No animation, stamina, bait/tackle, or fishing catch.
         if(who.IsLocalPlayer)
@@ -69,11 +69,22 @@ public sealed partial class ModEntry
     private static bool AllowFishingAction(FishingRod __instance,GameLocation location,Farmer? who)
         =>!BlockDockedFishing(__instance,location,who);
 
-    private static bool OffshoreBite(GameLocation __instance, Farmer who, float millisecondsAfterNibble, ref Item __result)
+    private static bool OffshoreBite(GameLocation __instance, Farmer who, float millisecondsAfterNibble, string bait, int waterDepth, double baitPotency, Vector2 bobberTile, ref Item __result)
     {
-        if (__instance.Name!=Boat || who!=Game1.player || millisecondsAfterNibble<0 ||
-            who.CurrentTool is not FishingRod rod || !rod.isNibbling || Active.Value is not { } trip) return true;
-        if(!AtSea(who)){__result=ItemRegistry.Create("(O)152");return false;} // defensive: normal cast paths are blocked above
+        if (__instance.Name!=Boat || who!=Game1.player) return true;
+        if(!OnShip(who)){__result=ItemRegistry.Create("(O)152");return false;}
+        if(!AtSea(who))
+        {
+            // Map the docked deck bobber to the adjacent Beach waters,
+            // retaining vanilla season/weather/zone/bait logic. The prefix
+            // ignores the Beach invocation, so offshore pools never leak here.
+            var beach=Game1.getLocationFromName("Beach");
+            var tile=new Vector2(Math.Clamp(bobberTile.X+Berth.X-17,0,beach.Map.Layers[0].LayerWidth-1),
+                Math.Clamp(bobberTile.Y+Berth.Y-13,0,beach.Map.Layers[0].LayerHeight-1));
+            __result=beach.getFish(millisecondsAfterNibble,bait,waterDepth,who,baitPotency,tile,"Beach");
+            return false;
+        }
+        if(millisecondsAfterNibble<0||who.CurrentTool is not FishingRod rod||!rod.isNibbling||Active.Value is not {} trip)return true;
         __result=trip.Bite(rod);
         return false;
     }
@@ -81,7 +92,7 @@ public sealed partial class ModEntry
     private static void RecordCatch(FishingRod __instance)
     {
         if(Game1.player?.CurrentTool!=__instance || !__instance.fishCaught) return;
-        if(Game1.currentLocation?.Name==Boat&&!AtSea(Game1.player))return;
+        if(Game1.currentLocation?.Name==Boat&&!OnShip(Game1.player))return;
         int index=Array.FindIndex(Rarity.All,f=>"(O)"+f.ItemId==__instance.whichFish.QualifiedItemId);
         if(index>=0) Game1.player.modData[Rarity.All[index].TodayKey]=Game1.stats.DaysPlayed.ToString();
         if (Game1.currentLocation?.Name==Boat&&AtSea(Game1.player))
@@ -108,7 +119,6 @@ internal sealed partial class Voyage
 
     private void FishFromDeck()
     {
-        if(Departing){OpenChart();return;}
         if (Player.CurrentTool is not FishingRod)
         {
             int slot=Player.Items.ToList().FindIndex(i=>i is FishingRod);
@@ -124,7 +134,12 @@ internal sealed partial class Voyage
     {
         if(Departing)
         {
-            ModEntry.Send("cancelBoarding");
+            if(Game1.currentLocation?.Name==ModEntry.Cabin)
+            {
+                exitThisMenu();
+                Game1.warpFarmer(ModEntry.Boat,19,18,2);
+            }
+            else {exitThisMenu();ModEntry.LeaveDockedShip();}
             return;
         }
         if(!ModEntry.AtHelm){notice="Only the captain can return the crew.";return;}

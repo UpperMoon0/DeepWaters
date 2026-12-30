@@ -75,7 +75,7 @@ internal sealed partial class Voyage : IClickableMenu
                 depth=Math.Clamp(meters,0,MaxDepth);
         }
         Layout();
-        Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
+        Go(View.Deck,index<0?"Docked at Stardew Valley. Use the chart to sail, or fish from the deck.":"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
 
     // Only the player's selected line setting is durable; actual current
@@ -129,8 +129,7 @@ internal sealed partial class Voyage : IClickableMenu
         long now=Environment.TickCount64;
         if(trip.Id!=order.Trip||trip.Leg!=order.Count)
         {pendingSail=null;return;}
-        bool reservation=trip.Departure?.Order.Item==order.Item&&trip.Departure.Captain==Player.UniqueMultiplayerID;
-        if(now-sailSent>=(reservation?20000:SailTimeoutMs))
+        if(now-sailSent>=SailTimeoutMs)
         {
             pendingSail=null;
             notice="No route confirmation. Try again.";

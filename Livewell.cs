@@ -12,14 +12,15 @@ internal sealed partial class Voyage
         int.TryParse(Read("spawn"),out int old)?Math.Clamp(old-day,0,Cycle):Cycle;
     private bool Attracting=>Has(2)&&Pair>=0&&Read("chum")!="off";
 
-    // Each player owns their livewell stock. Only nights on an active voyage count.
+    // Each player owns their livewell stock. Only nights aboard count, including port.
     internal static void LivewellMorning()
     {
         var data=Game1.player.modData;
         if(!data.TryGetValue(Sea.Key+"pair",out var pair)||string.IsNullOrEmpty(pair))return;
         int today=(int)Game1.stats.DaysPlayed;
         if(data.TryGetValue(Sea.Key+"wellMorning",out var last)&&last==today.ToString())return;
-        bool offshore=ModEntry.Trip.Area>=0&&ModEntry.Trip.Includes(Game1.player.UniqueMultiplayerID);
+        bool offshore=ModEntry.Trip.Includes(Game1.player.UniqueMultiplayerID)&&
+            (ModEntry.Trip.Area>=0||!ModEntry.Trip.Embarking.Contains(Game1.player.UniqueMultiplayerID)||ModEntry.Trip.Resuming.Contains(Game1.player.UniqueMultiplayerID));
         data.TryGetValue(Sea.Key+"specialty",out var specialty);
         if(data.TryGetValue(Sea.Key+"nights",out var raw)&&int.TryParse(raw,out int remaining))
         {
@@ -79,7 +80,7 @@ internal sealed partial class Voyage
 
     private void Tank()
     {
-        if(Departing||!ModEntry.AtSea(Player)||!Has(2))return;
+        if(!ModEntry.OnShip(Player)||!Has(2))return;
         int id=Pair;
         if(id<0)
         {
@@ -109,7 +110,7 @@ internal sealed partial class Voyage
 
     private void ReturnPair()
     {
-        if(Departing||!ModEntry.AtSea(Player)||Pair<0)return;
+        if(!ModEntry.OnShip(Player)||Pair<0)return;
         if(NightsLeft==0){notice="Collect the young fish first.";return;}
         var grades=Read("broodQuality").Split(',').Select(s=>int.TryParse(s,out int q)?q:0).ToArray();
         // Older saves stored only a species, so their pair has normal quality.

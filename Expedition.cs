@@ -15,6 +15,9 @@ internal sealed class Expedition
     // while the first/concurrent sailors reserve seats, and rotates when the
     // port voyage is cancelled or the ship returns.
     public string PortEpoch {get;set;}="";
+    // Distinguishes a real saved docked lobby from the previous version's
+    // shore-side registrations. Never teleport a legacy waiting sailor aboard.
+    public bool PortLobby {get;set;}
     public Dictionary<long,int> JoinSequence {get;set;}=new();
     public Dictionary<long,int> SeatSequence {get;set;}=new();
     public int Started {get;set;}
@@ -58,17 +61,17 @@ public sealed partial class ModEntry
     private static readonly PerScreen<bool> resume=new(()=>false);
     private static readonly PerScreen<string> pendingReceiptAck=new(()=>"");
     private static readonly PerScreen<string> arrivedTrip=new(()=>"");
+    private static readonly PerScreen<string> activeTripId=new(()=>"");
     private static readonly PerScreen<string> departureNotice=new(()=>"");
     private static readonly PerScreen<Dictionary<long,long>> arrivalDeadlines=new(()=>new());
     private static readonly PerScreen<HashSet<long>> awaitingReconnect=new(()=>new());
-    private static readonly PerScreen<long> portDepartureDeadline=new(()=>0);
-    private const long PortDepartureGraceMs=15000;
     // Network/warping and save-load handoffs are asynchronous. Give an
     // explicitly authorized embarkation a bounded time to reach the deck.
     private const long ArrivalGraceMs=30000;
     internal static bool Aboard(string name)=>name==Boat||name==Cabin;
-    internal static bool AtSea(Farmer farmer)=>Trip.Area>=0&&Trip.Includes(farmer.UniqueMultiplayerID)
+    internal static bool OnShip(Farmer farmer)=>Trip.Includes(farmer.UniqueMultiplayerID)
         &&farmer.currentLocation is {} map&&Aboard(map.Name);
+    internal static bool AtSea(Farmer farmer)=>Trip.Area>=0&&OnShip(farmer);
     internal static string Shared(string k)=>Game1.MasterPlayer.modData.TryGetValue(Sea.Key+k,out var v)?v:"";
     internal static Expedition Trip
     {
@@ -85,7 +88,8 @@ public sealed partial class ModEntry
     }
     private static void MarkParticipants(Expedition trip)
     {
-        foreach(long id in trip.Crew.Concat(trip.Cargo.Select(l=>l.Owner)))
+        var sailors=trip.Area>=0?trip.Crew:trip.Crew.Where(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id&&OnShip(f)));
+        foreach(long id in sailors.Concat(trip.Cargo.Select(l=>l.Owner)))
             if(!trip.Participants.Contains(id))trip.Participants.Add(id);
     }
 
@@ -101,9 +105,30 @@ public sealed partial class ModEntry
 
     private static void PrepareResume()
     {
-        if(!Context.IsMainPlayer||Trip.Id==""||Trip.Area<0)return;
+        if(!Context.IsMainPlayer||Trip.Id=="")return;
         var trip=Trip;
-        MarkParticipants(trip);
+        if(trip.Area<0)
+        {
+            if(!trip.PortLobby)
+            {
+                if(trip.Cargo.Count>0)Settle(trip);
+                else ResetVoyageAtPort();
+                return;
+            }
+            // Only seats that reached the deck are eligible for a saved-port
+            // resume. A pending shore boarding request is not a cabin stay.
+            foreach(long id in trip.Embarking.Except(trip.Resuming).ToArray())
+            {
+                trip.Crew.Remove(id);trip.SeatSequence.Remove(id);
+            }
+            if(trip.Crew.Count==0)
+            {
+                if(trip.Cargo.Count>0)Settle(trip);
+                else ResetVoyageAtPort();
+                return;
+            }
+        }
+        else MarkParticipants(trip);
         // Saved crew may not be represented in the online list yet when the
         // host loads the world or the new day begins. Reserve their existing
         // seats for the bounded resume handoff; this is not a new offshore join.
@@ -142,8 +167,23 @@ public sealed partial class ModEntry
                 string? location=farmer.currentLocation?.Name;
                 if(trip.Area<0)
                 {
-                    if(location=="Beach"||location!=null&&Aboard(location))continue;
-                    if(location==null&&WaitingForArrival(id))continue;
+                    if(location!=null&&Aboard(location))
+                    {
+                        if(location!=Cabin&&trip.Resuming.Contains(id)&&WaitingForArrival(id))continue;
+                        bool resumed=trip.Resuming.Remove(id);
+                        if(trip.Embarking.Remove(id))
+                        {
+                            // The first person who actually enters the deck
+                            // becomes captain, not the first network request.
+                            if(!resumed){trip.Crew.Remove(id);trip.Crew.Add(id);}
+                            changed=true;
+                        }
+                        if(resumed)changed=true;
+                        arrivalDeadlines.Value.Remove(id);
+                        continue;
+                    }
+                    if(trip.Embarking.Contains(id)&&WaitingForArrival(id)
+                        &&(trip.Resuming.Contains(id)||location==null||AtPier(farmer)))continue;
                 }
                 else
                 {
@@ -201,7 +241,7 @@ public sealed partial class ModEntry
     private static void ResetVoyageAtPort()
     {
         CancelPortDeparture("Departure cancelled; no sailors remain.");
-        Publish(new(){PortEpoch=Guid.NewGuid().ToString("N")});
+        Publish(new(){PortEpoch=Guid.NewGuid().ToString("N"),PortLobby=true});
     }
     private static Fare? PendingFare(long id)
         =>Game1.MasterPlayer.modData.TryGetValue(FareKey+id,out var raw)?JsonSerializer.Deserialize<Fare>(raw):null;
@@ -227,10 +267,8 @@ public sealed partial class ModEntry
     }
 
     private static bool LocallyReady(Expedition trip)
-        =>trip.Area<0&&trip.Includes(Game1.player.UniqueMultiplayerID)
-            &&(Game1.currentLocation?.Name=="Beach"||Aboard(Game1.currentLocation?.Name??""))
-            &&Active.Value!=null&&!Game1.player.UsingTool&&!Game1.fadeToBlack&&!Game1.eventUp
-            &&Game1.locationRequest==null&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value);
+        =>trip.Area<0&&OnShip(Game1.player)&&!trip.Resuming.Contains(Game1.player.UniqueMultiplayerID)&&!Game1.player.UsingTool&&!Game1.fadeToBlack&&!Game1.eventUp
+            &&Game1.locationRequest==null&&Game1.player.timeWentToBed.Value==0&&!TransferPending;
 
     private static void AdvertiseDepartureReadiness()
     {
@@ -248,17 +286,17 @@ public sealed partial class ModEntry
         var online=Game1.getOnlineFarmers().ToDictionary(f=>f.UniqueMultiplayerID);
         foreach(long id in trip.Crew)
         {
-            if(!online.TryGetValue(id,out var f))return "a disconnected sailor";
-            bool ready=f.currentLocation is {} map&&Aboard(map.Name)&&!f.UsingTool||
-                (f==Game1.player?LocallyReady(trip):
-                    f.modData.TryGetValue(ReadyKey,out var token)&&token==trip.Id
-                    &&f.currentLocation?.Name=="Beach"&&!f.UsingTool);
+            // Pending shore admissions are not passengers. A crossing does
+            // not drag them along or wait for an abandoned boarding request.
+            if(!online.TryGetValue(id,out var f)||!OnShip(f))continue;
+            bool ready=!f.UsingTool&&f.timeWentToBed.Value==0&&!f.modData.ContainsKey(Outbox)
+                &&(f==Game1.player?LocallyReady(trip):f.modData.TryGetValue(ReadyKey,out var token)&&token==trip.Id);
             if(!ready)return f.Name;
         }
         return null;
     }
 
-    private static long Captain(Expedition trip)=>trip.Crew.FirstOrDefault(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id));
+    private static long Captain(Expedition trip)=>trip.Crew.FirstOrDefault(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id&&(trip.Area>=0||OnShip(f))));
     internal static bool AtHelm=>Captain(Trip)==Game1.player.UniqueMultiplayerID;
     internal static void Send(string action,int arg=0,string item="",int quality=0,int count=0)
     {
@@ -313,12 +351,12 @@ public sealed partial class ModEntry
                 Game1.addHUDMessage(new HUDMessage(e.ReadAs<string>(),2));
         };
         Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>{
-            resume.Value=false;pendingReceiptAck.Value="";arrivedTrip.Value="";departureNotice.Value="";arrivalDeadlines.Value.Clear();awaitingReconnect.Value.Clear();
-            rawTrip.Value="";snapshot.Value=new();portDepartureDeadline.Value=0;
+            resume.Value=false;pendingReceiptAck.Value="";arrivedTrip.Value="";activeTripId.Value="";departureNotice.Value="";arrivalDeadlines.Value.Clear();awaitingReconnect.Value.Clear();
+            rawTrip.Value="";snapshot.Value=new();
         };
         Helper.Events.GameLoop.SaveLoaded+=(_,_)=>{resume.Value=true;arrivedTrip.Value="";EnsurePortEpoch();PrepareResume();};
         Helper.Events.GameLoop.DayEnding+=(_,_)=>{if(Context.IsMainPlayer)ReconcileCrew();};
-        Helper.Events.GameLoop.DayStarted+=(_,_)=>{Voyage.LivewellMorning();Active.Value=null;resume.Value=true;arrivedTrip.Value="";EnsurePortEpoch();PrepareResume();};
+        Helper.Events.GameLoop.DayStarted+=(_,_)=>{Voyage.LivewellMorning();Active.Value=null;activeTripId.Value="";resume.Value=true;arrivedTrip.Value="";EnsurePortEpoch();PrepareResume();};
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
             if(!Context.IsWorldReady||Game1.MasterPlayer==null||Game1.player==null)return;
             AdvertiseDepartureReadiness();
@@ -337,18 +375,27 @@ public sealed partial class ModEntry
             bool aboard=Aboard(Game1.currentLocation.Name);
             if(trip.Includes(id))
             {
-                // A reconnect or overnight reset can put a waiting sailor back
-                // home. Release that seat even when the pier is inaccessible.
-                if(!aboard && trip.Area<0 && Game1.currentLocation.Name!="Beach")
+                if(trip.Area<0&&trip.Resuming.Contains(id)&&trip.Embarking.Contains(id)&&Game1.currentLocation.Name!=Cabin)
                 {
-                    if(e.IsMultipleOf(30))Send("cancelBoarding");
+                    if(Context.IsPlayerFree&&!player.UsingTool)Game1.warpFarmer(Cabin,4,8,1);
+                    return;
+                }
+                if(trip.Area<0&&!aboard)
+                {
+                    // Admission is for this gangway only. Leaving the pier or a
+                    // completed walk-off never teleports the farmer back aboard.
+                    if(trip.Embarking.Contains(id)&&arrivedTrip.Value!=trip.Id&&AtPier(player)
+                        &&Context.IsPlayerFree&&!player.UsingTool)
+                    {
+                        Game1.warpFarmer(Boat,19,18,1);
+                    }
+                    else if(e.IsMultipleOf(30))Send("cancelBoarding");
                     return;
                 }
                 bool resuming=trip.Area>=0&&trip.Resuming.Contains(id)&&trip.Embarking.Contains(id)
                     &&Game1.currentLocation.Name!=Cabin;
                 if(aboard&&!resuming)arrivedTrip.Value=trip.Id;
-                bool joining=resuming||trip.Area>=0&&!aboard&&arrivedTrip.Value!=trip.Id
-                    &&trip.Embarking.Contains(id)&&Game1.currentLocation.Name=="Beach";
+                bool joining=resuming;
                 if(trip.Area>=0&&!aboard&&!joining)
                 {
                     // Wait for the host to remove the departed seat. Do not
@@ -366,49 +413,24 @@ public sealed partial class ModEntry
                     }
                     return;
                 }
-                if(Active.Value==null)
+                if(Active.Value==null||activeTripId.Value!=trip.Id)
                 {
+                    if(Game1.activeClickableMenu==Active.Value&&Active.Value!=null)Game1.exitActiveMenu();
                     if(!Context.IsPlayerFree)return;
                     Active.Value=new Voyage(api,Helper);
-                    if(!aboard&&trip.Area<0)Active.Value.OpenChart();
+                    activeTripId.Value=trip.Id;
                 }
-                if(trip.Area<0&&trip.Departure!=null)
-                {
-                    // The ship remains at PORT until the host actually sees
-                    // every reserved passenger aboard. A stale ReadyKey can
-                    // only start this staging phase, not send the ship away.
-                    if(!aboard&&Game1.currentLocation.Name=="Beach")
-                    {
-                        if(!player.UsingTool&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
-                        {
-                            if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
-                            Game1.warpFarmer(Boat,24,18,2);
-                        }
-                        else if(departureNotice.Value!=trip.Departure.Order.Item)
-                        {
-                            Game1.addHUDMessage(new HUDMessage("The captain is waiting. Finish your menu or action to board.",2));
-                            departureNotice.Value=trip.Departure.Order.Item;
-                        }
-                    }
-                    return;
-                }
+                // A return leaves the same people on the same deck/cabin. The
+                // new port residency gets its own fresh trip and report.
                 if(trip.Area<0&&aboard)
                 {
-                    // A cancelled/expired reservation puts staged sailors
-                    // back at the pier. Do not close unrelated active menus.
-                    if(!player.UsingTool&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
-                    {
-                        if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
-                        Active.Value=null;
-                        Game1.warpFarmer("Beach",43,35,1);
-                    }
+                    ProcessReceipts(e.IsMultipleOf(30),e.IsMultipleOf(10));
                     return;
                 }
                 if(joining&&!player.UsingTool&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
                 {
                     if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
-                    if(resuming)Game1.warpFarmer(Cabin,4,8,1);
-                    else Game1.warpFarmer(Boat,24,18,2);
+                    Game1.warpFarmer(Cabin,4,8,1);
                     // Sync the destination after the actual warp completes.
                     return;
                 }
@@ -416,7 +438,7 @@ public sealed partial class ModEntry
                 resume.Value=false;
                 return;
             }
-            resume.Value=false;arrivedTrip.Value="";departureNotice.Value="";
+            resume.Value=false;arrivedTrip.Value="";activeTripId.Value="";departureNotice.Value="";
             if(aboard||Active.Value!=null)
             {
                 if(Game1.activeClickableMenu is Voyage or Ledger or ShipBinMenu)Game1.exitActiveMenu();
@@ -517,15 +539,12 @@ public sealed partial class ModEntry
             if(!pier){Notice(f,"Stand at the clear gangway to board.");return;}
             if(trip.Departure!=null){Notice(f,"The crew is boarding. Wait for this departure to finish.");return;}
             if(data.ContainsKey(Receipt+id)){Notice(f,"Close your last trip report first.");return;}
-            if(trip.Crew.Count==0)trip=new(){PortEpoch=trip.PortEpoch,JoinSequence=trip.JoinSequence,Region=-1,Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
+            if(trip.Crew.Count==0)trip=new(){PortEpoch=trip.PortEpoch,PortLobby=true,JoinSequence=trip.JoinSequence,Region=-1,Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
             trip.Crew.Add(id);
             trip.SeatSequence[id]=cmd.Quality;
+            trip.Embarking.Add(id);
+            arrivalDeadlines.Value[id]=Environment.TickCount64+ArrivalGraceMs;
             Publish(trip);
-            if(f==Game1.player)
-            {
-                resume.Value=false;
-                (Active.Value=new Voyage(api,Helper)).OpenChart();
-            }
             return;
         }
         if(trip.Id!=cmd.Trip||!trip.Includes(id))return;
@@ -534,17 +553,21 @@ public sealed partial class ModEntry
         if(cmd.Action=="cancelBoarding")
         {
             // A delayed cancellation must not remove a later seat in the same port residency.
-            if(trip.Area>=0||trip.Cargo.Count!=0||cmd.Quality!=trip.SeatSequence.GetValueOrDefault(id))return;
+            if(trip.Area>=0||cmd.Quality!=trip.SeatSequence.GetValueOrDefault(id)||OnShip(f)||trip.Resuming.Contains(id))return;
             trip.Crew.Remove(id);
             trip.SeatSequence.Remove(id);
             trip.Embarking.Remove(id);
             trip.Resuming.Remove(id);
             arrivalDeadlines.Value.Remove(id);
-            if(trip.Crew.Count==0)ResetVoyageAtPort();
+            if(trip.Crew.Count==0)
+            {
+                if(trip.Cargo.Count>0)Settle(trip);
+                else ResetVoyageAtPort();
+            }
             else Publish(trip);
             return;
         }
-        if((trip.Area>=0||!pier)&&!Aboard(map.Name))return;
+        if(!OnShip(f))return;
         switch(cmd.Action)
         {
             case "withdraw":
@@ -580,7 +603,7 @@ public sealed partial class ModEntry
                 if(Captain(trip)!=id){Notice(f,"Only the captain can bring the Tidefin home.");return;}
                 if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&(p.UsingTool||p.timeWentToBed.Value>0||p.modData.ContainsKey(Outbox))))
                 {Notice(f,"Wait for the crew to finish fishing or leave bed.");return;}
-                Settle(trip);
+                Settle(trip,true);
                 break;
         }
     }
@@ -615,74 +638,49 @@ public sealed partial class ModEntry
         if(trip.Departure is not {} pending)return;
         RecordSailReply(pending.Captain,pending.Order,false,reason);
         trip.Departure=null;
-        portDepartureDeadline.Value=0;
         Publish(trip);
     }
 
-    private void ProgressPortDeparture()
+    private static void ProgressPortDeparture()
     {
-        var trip=Trip;
-        if(trip.Departure is not {} departure)return;
-        if(portDepartureDeadline.Value==0)
-        {
-            CancelPortDeparture("Boarding reservation expired while the world was being loaded.");
-            return;
-        }
-        if(trip.Area>=0||departure.Order.Day!=Game1.Date.TotalDays||
-            !trip.Crew.SequenceEqual(departure.Crew)||Captain(trip)!=departure.Captain)
-        {CancelPortDeparture("The crew changed. Set course again.");return;}
-        if(Environment.TickCount64>=portDepartureDeadline.Value)
-        {CancelPortDeparture("A sailor was not ready to board. The Tidefin remains at port.");return;}
-        if(!AllCrewAboard(trip))return;
-        var captain=Game1.getOnlineFarmers().FirstOrDefault(f=>f.UniqueMultiplayerID==departure.Captain);
-        if(captain==null){CancelPortDeparture("The captain disconnected.");return;}
-        ExecuteSail(captain,departure.Order,true);
+        // Old versions could save a pending staged departure. Do not carry
+        // an old shore-side reservation into the physical lobby.
+        if(Trip.Departure!=null)CancelPortDeparture("The boarding model changed; set course from the docked ship.");
     }
 
-    private void ExecuteSail(Farmer f,Order cmd,bool finalizeDeparture=false)
+    private void ExecuteSail(Farmer f,Order cmd)
     {
         long id=f.UniqueMultiplayerID;
         var data=Game1.MasterPlayer.modData;
         var trip=Trip;
         if(!Guid.TryParseExact(cmd.Item,"N",out _)||cmd.Quality<=0)return;
         var history=ReadSailHistory(id);
-        bool reserved=trip.Departure?.Order.Item==cmd.Item&&trip.Departure.Captain==id;
-        void Reply(bool accepted,string reason="")
-        {
-            RecordSailReply(id,cmd,accepted,reason);
-            if(reserved)
-            {
-                trip.Departure=null;
-                portDepartureDeadline.Value=0;
-                Publish(trip);
-            }
-        }
+        void Reply(bool accepted,string reason="")=>RecordSailReply(id,cmd,accepted,reason);
         // A rejected request cannot become accepted later when its blocker
         // clears, even if newer replies overwrite the outbound response.
         if(history.Recent.FirstOrDefault(r=>r.Token==cmd.Item) is {} previous)
         {PublishSailReply(id,previous);return;}
-        if(reserved&&!finalizeDeparture)return; // same reservation, not yet terminal
-        if(!reserved&&cmd.Quality<=history.Highest)
+        if(cmd.Quality<=history.Highest)
         {PublishSailReply(id,new SailReply(cmd.Item,false,"This route request is already superseded.",cmd.Quality));return;}
-        if(trip.Departure!=null&&!reserved)
-        {Reply(false,"Another departure is already being confirmed.");return;}
+        if(trip.Departure!=null)
+        {Reply(false,"Wait for an old boarding reservation to clear.");return;}
         // Recover an accepted leg if its reply was interrupted after publish.
         if(trip.Id==cmd.Trip&&trip.Navigator==id&&trip.NavigationRequest==cmd.Item)
         {Reply(true);return;}
         if(cmd.Day!=Game1.Date.TotalDays||trip.Id!=cmd.Trip||!trip.Includes(id)||cmd.Count!=trip.Leg
-            ||!reserved&&cmd.Quality<=trip.JoinSequence.GetValueOrDefault(id))
+            ||cmd.Quality<=trip.JoinSequence.GetValueOrDefault(id))
         {Reply(false,"The route changed. Check the chart again.");return;}
-        if(!Built||f.currentLocation is not {} map||(!Aboard(map.Name)&&(trip.Area>=0||!AtPier(f))))
+        if(!Built||!OnShip(f)||f.currentLocation is not {} map)
         {Reply(false,"You must be at the boat to set course.");return;}
         RefreshConstructionUnlock();
         if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||!RouteUnlocked(cmd.Arg))
         {Reply(false,"That course is unavailable.");return;}
-        if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool))
+        if(Game1.getOnlineFarmers().Any(p=>OnShip(p)&&p.UsingTool))
         {Reply(false,"Wait for everyone to reel in.");return;}
-        if(trip.Area<0&&!finalizeDeparture&&DepartureBlocker(trip) is {} blocker)
-        {Reply(false,"Wait for "+blocker+" to finish their menu or action at the pier.");return;}
-        if(finalizeDeparture&&!AllCrewAboard(trip))
-        {Reply(false,"The crew changed before boarding completed.");return;}
+        if(trip.Area<0&&Game1.getOnlineFarmers().Any(p=>OnShip(p)&&data.ContainsKey(Receipt+p.UniqueMultiplayerID)))
+        {Reply(false,"Close the previous voyage reports before sailing.");return;}
+        if(trip.Area<0&&DepartureBlocker(trip) is {} blocker)
+        {Reply(false,"Wait for "+blocker+" to step aboard and finish their action.");return;}
         int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
         PreserveLegacyFare(trip);
         var prior=PendingFare(id);
@@ -690,19 +688,17 @@ public sealed partial class ModEntry
         if(f.Stamina<=cost){Reply(false,"Too tired to sail.");return;}
         if(trip.Area<0)
         {
-            if(!AllCrewAboard(trip))
+            var aboard=Game1.getOnlineFarmers().Where(OnShip).Select(p=>p.UniqueMultiplayerID).ToHashSet();
+            foreach(long pending in trip.Crew.Where(member=>!aboard.Contains(member)).ToArray())
             {
-                // Reserve this exact order, but do not change the area or
-                // charge passage until every current sailor is physically aboard.
-                trip.Departure=new(cmd,id,trip.Crew.ToList());
-                portDepartureDeadline.Value=Environment.TickCount64+PortDepartureGraceMs;
-                Publish(trip);
-                return;
+                trip.Crew.Remove(pending);trip.SeatSequence.Remove(pending);
             }
+            if(trip.Crew.Count==0||!AllCrewAboard(trip)){Reply(false,"No ready crew are physically aboard.");return;}
             MarkParticipants(trip);
-            ArmArrival(trip,trip.Crew);
-            trip.Departure=null;
-            portDepartureDeadline.Value=0;
+            trip.Embarking.Clear();
+            trip.Resuming.Clear();
+            arrivalDeadlines.Value.Clear();
+            awaitingReconnect.Value.Clear();
         }
         trip.Leg++;
         trip.Navigator=id;
@@ -715,10 +711,12 @@ public sealed partial class ModEntry
         if(f==Game1.player){PayPassage();if(Aboard(map.Name))Active.Value?.SyncSite(cmd.Arg);}
     }
 
-    private static void Settle(Expedition trip)
+    private static void Settle(Expedition trip,bool keepDocked=false)
     {
         var host=Game1.MasterPlayer;
         if(!Context.IsMainPlayer||trip.Id==""||Trip.Id!=trip.Id)return;
+        var dockedCrew=keepDocked?trip.Crew.Where(id=>Game1.getOnlineFarmers().Any(p=>p.UniqueMultiplayerID==id&&OnShip(p))).ToList():new List<long>();
+        var seats=trip.SeatSequence.Where(kv=>dockedCrew.Contains(kv.Key)).ToDictionary(kv=>kv.Key,kv=>kv.Value);
         trip.Days=Math.Max(1,Game1.Date.TotalDays-trip.Started+1);
         trip.Separate=host.useSeparateWallets;
         MarkParticipants(trip);
@@ -741,7 +739,9 @@ public sealed partial class ModEntry
             }
             host.modData[Receipt+p.UniqueMultiplayerID]=report;
         }
-        ResetVoyageAtPort();
+        if(dockedCrew.Count==0)ResetVoyageAtPort();
+        else Publish(new Expedition{Id=Guid.NewGuid().ToString("N"),PortEpoch=Guid.NewGuid().ToString("N"),PortLobby=true,Region=-1,
+            Started=Game1.Date.TotalDays,Crew=dockedCrew,SeatSequence=seats,JoinSequence=new(seats)});
         arrivalDeadlines.Value.Clear();
         awaitingReconnect.Value.Clear();
     }

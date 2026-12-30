@@ -39,6 +39,7 @@ public sealed partial class ModEntry
             windowLight?.Dispose();
             windowLight=null;
             muted=false;
+            dockBackdropWarning=false;
         };
     }
     private void StopSeaSound()
@@ -110,6 +111,60 @@ public sealed partial class ModEntry
         int frame=(int)(Game1.currentGameTime.TotalGameTime.TotalSeconds*12%40);
         return new Rectangle(frame%5*576,frame/5*336,576,336);
     }
+    private bool dockBackdropWarning;
+    private void DrawDockBackdrop(SpriteBatch b,Vector2 offset)
+    {
+        var beach=Game1.getLocationFromName("Beach");
+        if(beach?.Map==null)return;
+        var textures=new Dictionary<string,Texture2D>();
+        int dx=Berth.X-17,dy=Berth.Y-13;
+        int x0=Math.Max(0,(int)Math.Floor(-offset.X/64)),y0=Math.Max(0,(int)Math.Floor(-offset.Y/64));
+        int x1=Math.Min(48,(int)Math.Ceiling((Game1.viewport.Width-offset.X)/64)),
+            y1=Math.Min(36,(int)Math.Ceiling((Game1.viewport.Height-offset.Y)/64));
+        try
+        {
+            if(dockBackdropWarning)
+            {
+                DrawFallbackPier();
+                return;
+            }
+            foreach(string layerName in new[]{"Back","Buildings","Front","AlwaysFront"})
+            {
+                var layer=beach.Map.GetLayer(layerName);
+                if(layer==null)continue;
+                for(int y=y0;y<y1;y++)
+                for(int x=x0;x<x1;x++)
+                {
+                    int sx=x+dx,sy=y+dy;
+                    if(sx<0||sy<0||sx>=layer.LayerWidth||sy>=layer.LayerHeight)continue;
+                    var tile=layer.Tiles[sx,sy];
+                    if(tile==null||(layerName=="Back"&&beach.isTileFishable(sx,sy)))continue;
+                    string name=tile.TileSheet.ImageSource;
+                    if(!textures.TryGetValue(name,out var texture))
+                    {
+                        texture=Game1.content.Load<Texture2D>(name);
+                        textures[name]=texture;
+                    }
+                    var rect=tile.TileSheet.GetTileImageBounds(tile.TileIndex);
+                    b.Draw(texture,new Rectangle((int)offset.X+x*64,(int)offset.Y+y*64,64,64),
+                        new Rectangle(rect.X,rect.Y,rect.Width,rect.Height),BoatTint);
+                }
+            }
+        }
+        catch(Exception ex)
+        {
+            if(!dockBackdropWarning){Monitor.Log("Dock backdrop unavailable: "+ex.Message,LogLevel.Warn);dockBackdropWarning=true;}
+            // Modded beach tilesheets may not be directly loadable. Draw a
+            // short wooden pier using the mod's own ship plank tile instead.
+            DrawFallbackPier();
+        }
+        void DrawFallbackPier()
+        {
+            var deck=Helper.ModContent.Load<Texture2D>("assets/deck.png");
+            for(int x=x0;x<Math.Min(x1,17);x++)
+                b.Draw(deck,new Rectangle((int)offset.X+x*64,(int)offset.Y+18*64,64,64),new Rectangle(96,64,16,16),BoatTint);
+        }
+    }
     private void DrawSea(SpriteBatch b)
     {
         surface??=Helper.ModContent.Load<Texture2D>("assets/surface.png");
@@ -144,6 +199,14 @@ public sealed partial class ModEntry
             }
         }
         var bow=offset+new Vector2(17*64,13*64+Rise);
+        if(Docked)
+        {
+            mooring??=Helper.ModContent.Load<Texture2D>("assets/mooring.png");
+            DrawDockBackdrop(b,offset);
+            DrawVessel(b,hull,Flag,new Rectangle((int)bow.X,(int)bow.Y,896,576),BoatTint);
+            b.Draw(mooring,offset+new Vector2(16*64-8,18*64),new Rectangle(16,2,27,20),BoatTint,0,Vector2.Zero,4,SpriteEffects.None,0);
+            return;
+        }
         b.Draw(details,bow+new Vector2(448,524-Rise/3),new Rectangle(0,0,228,50),Color.White,Pitch,new Vector2(114,15),4,SpriteEffects.None,0);
         // Buildings holds invisible collision tiles. Keep all artwork behind the rod and line.
         DrawVessel(b,hull,Flag,new Rectangle((int)bow.X,(int)bow.Y,896,576),BoatTint,Pitch);
