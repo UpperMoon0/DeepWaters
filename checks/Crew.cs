@@ -654,6 +654,24 @@ public sealed partial class ModEntry
             }
             if(i==0&&stage[0]==40&&stage[1]==41&&Trip.Id==""&&!Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
             {
+                // 0.0.2 stored shore registrations using the same Region=-1
+                // value; never turn those old registrations into a cabin stay
+                // or grant a free night's livewell breeding on migration.
+                var legacy=new Expedition{Id="legacy-shore-fixture",Region=-1,Started=Game1.Date.TotalDays,
+                    Crew=new(){crewIds[0]},PortEpoch="legacy-shore"};
+                Publish(legacy);
+                string pairKey=Sea.Key+"pair",nightsKey=Sea.Key+"nights",morningKey=Sea.Key+"wellMorning";
+                var savedLocal=new Dictionary<string,string?>();
+                foreach(string key in new[]{pairKey,nightsKey,morningKey})
+                    savedLocal[key]=p.modData.TryGetValue(key,out var val)?val:null;
+                p.modData[pairKey]="0";p.modData[nightsKey]="3";p.modData.Remove(morningKey);
+                Voyage.LivewellMorning();
+                if(p.modData[nightsKey]!="3")throw new Exception("Legacy shore registration earned a docked night");
+                foreach(var (key,val) in savedLocal){if(val==null)p.modData.Remove(key);else p.modData[key]=val;}
+                PrepareResume();
+                if(Trip.Id!=""||Trip.PortEpoch==legacy.PortEpoch||Game1.currentLocation.Name!="Beach")
+                    throw new Exception("Legacy shore registration became a cabin stay");
+                Log("Legacy shore registration retired without an overnight reward");
                 var saved=new Expedition{Id="resume-late-fixture",Region=1,Started=Game1.Date.TotalDays,
                     Crew=new(){crewIds[1]}};
                 Publish(saved);PrepareResume();ReconcileCrew();

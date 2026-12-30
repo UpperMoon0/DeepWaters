@@ -19,15 +19,17 @@ internal sealed partial class Voyage
         if(!data.TryGetValue(Sea.Key+"pair",out var pair)||string.IsNullOrEmpty(pair))return;
         int today=(int)Game1.stats.DaysPlayed;
         if(data.TryGetValue(Sea.Key+"wellMorning",out var last)&&last==today.ToString())return;
-        bool offshore=ModEntry.Trip.Includes(Game1.player.UniqueMultiplayerID)&&
-            (ModEntry.Trip.Area>=0||!ModEntry.Trip.Embarking.Contains(Game1.player.UniqueMultiplayerID)||ModEntry.Trip.Resuming.Contains(Game1.player.UniqueMultiplayerID));
+        var trip=ModEntry.Trip;
+        long id=Game1.player.UniqueMultiplayerID;
+        bool overnightAboard=trip.Includes(id)&&(trip.Area>=0||
+            trip.PortLobby&&(!trip.Embarking.Contains(id)||trip.Resuming.Contains(id)));
         data.TryGetValue(Sea.Key+"specialty",out var specialty);
         if(data.TryGetValue(Sea.Key+"nights",out var raw)&&int.TryParse(raw,out int remaining))
         {
-            if(offshore)data[Sea.Key+"nights"]=AfterNight(remaining,specialty).ToString();
+            if(overnightAboard)data[Sea.Key+"nights"]=AfterNight(remaining,specialty).ToString();
         }
         else if(data.TryGetValue(Sea.Key+"spawn",out var old)&&int.TryParse(old,out int due))
-            data[Sea.Key+"nights"]=offshore?AfterNight(due-today+1,specialty).ToString():Math.Clamp(due-today,0,BreedingCycle(specialty)).ToString();
+            data[Sea.Key+"nights"]=overnightAboard?AfterNight(due-today+1,specialty).ToString():Math.Clamp(due-today,0,BreedingCycle(specialty)).ToString();
         data[Sea.Key+"wellMorning"]=today.ToString();
     }
 
