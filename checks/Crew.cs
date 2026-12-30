@@ -20,7 +20,7 @@ public sealed partial class ModEntry
         int houseCash=0;
         long[] crewIds=new long[2];
         bool rejoined=false;
-        int settledTick=0;
+        int settledTick=0,captainHandoffTick=0;
         string completedTrip="";
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
@@ -313,12 +313,23 @@ public sealed partial class ModEntry
                 Send("join"); // Exercise the authoritative guard as well as the menu.
                 if(Trip.Includes(crewIds[0])||Active.Value!=null||Trip.Id!=completedTrip)
                     throw new Exception("Offshore boarding was accepted");
-                Log("Shore rejoin refused; voyage retained");stage[0]=28;return;
+                Log("Shore rejoin refused; voyage retained");captainHandoffTick=tick;stage[0]=28;return;
             }
             if(i==1&&stage[i]==9&&stage[0]==28)
             {
-                if(!AtHelm||Trip.Crew.Count!=1||!Aboard(Game1.currentLocation.Name))
-                    throw new Exception("Remaining crew did not become captain");
+                // The host publishes the roster and then advances the shared
+                // test phase, but net-field replication reaches the guest on
+                // a later tick. Wait for THAT exact roster, not merely the
+                // in-process test coordinator's phase change.
+                if(Trip.Id!=completedTrip||Trip.Crew.Count!=1||!Trip.Includes(crewIds[1]))
+                {
+                    if(tick>captainHandoffTick+180)
+                        throw new Exception($"Captain roster did not replicate: trip={Trip.Id} crew={string.Join(',',Trip.Crew)}");
+                    return;
+                }
+                if(!AtHelm||!Aboard(Game1.currentLocation.Name))
+                    throw new Exception($"Replicated remaining crew did not become captain: captain={Captain(Trip)} map={Game1.currentLocation.Name}");
+                Log("Replicated roster transferred captain to remaining farmhand");
                 // Stardew's real local multiplayer disconnect path. The
                 // last sailor disappears while still on the boat.
                 stage[1]=29;Log("Last sailor disconnecting");
