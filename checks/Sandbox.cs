@@ -53,6 +53,28 @@ public sealed partial class ModEntry
                 throw new Exception("Deferred donation refund");
 
             data[fareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/1",11));
+            // Receipt acknowledgement is sender+receipt identity, not a
+            // gameplay order constrained to the current date or location.
+            var receiptKey=Receipt+p.UniqueMultiplayerID;
+            var receipt=new Expedition{Id="receipt-fixture"};
+            data[receiptKey]=System.Text.Json.JsonSerializer.Serialize(receipt);
+            var location=p.currentLocation;
+            try
+            {
+                p.currentLocation=null;
+                Execute(p,new Order("ack","",Item:"wrong",Day:Game1.Date.TotalDays-1));
+                if(!data.ContainsKey(receiptKey))throw new Exception("Wrong receipt acknowledgement");
+                Execute(p,new Order("ack","",Item:receipt.Id,Day:Game1.Date.TotalDays-1));
+                Execute(p,new Order("ack","",Item:receipt.Id,Day:Game1.Date.TotalDays-1));
+                if(data.ContainsKey(receiptKey))throw new Exception("Delayed receipt acknowledgement");
+            }
+            finally{p.currentLocation=location;data.Remove(receiptKey);}
+            data[receiptKey]=System.Text.Json.JsonSerializer.Serialize(receipt);
+            pendingReceiptAck.Value=receipt.Id;
+            ProcessReceipts(true,false);
+            ProcessReceipts(true,false);
+            if(data.ContainsKey(receiptKey)||pendingReceiptAck.Value!="")
+                throw new Exception("Lost acknowledgement retry");
             data[otherFareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/2",23));
             // A later captain's accepted leg must not replace the returning
             // captain's earlier unacknowledged fare.

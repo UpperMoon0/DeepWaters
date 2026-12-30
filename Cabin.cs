@@ -180,7 +180,7 @@ internal sealed class Ledger : IClickableMenu
         this.report=report;
         if(report?.Cargo.Any(l=>l.Owner==Game1.player.UniqueMultiplayerID)==true)ModEntry.Learn("sale");
         if(report!=null)Game1.playSound("money");
-        if(report!=null)exitFunction=()=>ModEntry.Send("ack",item:report.Id);
+        if(report!=null)exitFunction=()=>ModEntry.AcknowledgeReceipt(report.Id);
         Refresh();
     }
     private void Refresh()

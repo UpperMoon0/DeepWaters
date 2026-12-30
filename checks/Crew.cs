@@ -34,8 +34,8 @@ public sealed partial class ModEntry
         };
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
         try{
-            int i=Context.ScreenId;
-            if(i==0&&++tick>6000){Log("FAIL Timeout");Game1.game1.Exit();return;}
+            int i=Context.ScreenId==0?0:1;
+            if(i==0&&++tick>9000){Log("FAIL Timeout");Game1.game1.Exit();return;}
             if(i==0&&!boot&&tick>125&&Game1.activeClickableMenu is TitleMenu)
             {
                 boot=true;
@@ -205,16 +205,33 @@ public sealed partial class ModEntry
                 crewIds[i]=p.UniqueMultiplayerID;
                 if(Level(p)!=0||p.Items.Any(it=>it is FishingRod)||!Trip.Includes(p.UniqueMultiplayerID))
                     throw new Exception("Expected rodless novice in crew");
-                if(i==0)
+                if(i==1)
                 {
-                    if(!AtHelm||!RouteUnlocked(0)||!RouteUnlocked(1)||RouteUnlocked(2))
-                        throw new Exception("Shared route progression");
-                    Send("sail",2);
-                    if(Trip.Area>=0)throw new Exception("Locked route accepted");
-                    Send("sail",0);
+                    // An ordinary menu blocks departure readiness. The host
+                    // must keep the vessel in port until the player closes it.
+                    Game1.activeClickableMenu=new Ledger(null);stage[i]=31;return;
                 }
-                stage[i]=26;return;
+                if(stage[1]!=31||Game1.getOnlineFarmers().First(f=>f.UniqueMultiplayerID==crewIds[1])
+                    .modData.ContainsKey(ReadyKey))return;
+                if(!AtHelm||!RouteUnlocked(0)||!RouteUnlocked(1)||RouteUnlocked(2))
+                    throw new Exception("Shared route progression");
+                Send("sail",0);
+                if(Trip.Area>=0||Trip.Crew.Count!=2)throw new Exception("Blocked sailor was stranded");
+                Log("Blocking menu prevented departure");stage[0]=31;return;
             }
+            if(i==1&&stage[i]==31&&stage[0]==31)
+            {
+                Game1.activeClickableMenu?.exitThisMenu();stage[1]=32;return;
+            }
+            if(i==0&&stage[i]==31&&stage[1]==32&&DepartureBlocker(Trip)==null)
+            {
+                Send("sail",2);
+                if(Trip.Area>=0)throw new Exception("Locked route accepted");
+                Send("sail",0);
+                if(Trip.Area!=0)throw new Exception("Ready crew could not depart");
+                stage[0]=26;return;
+            }
+            if(i==1&&stage[i]==32&&Trip.Area==0){stage[1]=26;return;}
             if(stage[i]==26&&Trip.Area==0&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
             {
                 Log("Rodless novice physically boarded at shared destination");
@@ -317,6 +334,20 @@ public sealed partial class ModEntry
                 if(!Game1.MasterPlayer.modData.TryGetValue(Receipt+crewIds[1],out var report)||
                     System.Text.Json.JsonSerializer.Deserialize<Expedition>(report)?.Id!=completedTrip)
                     throw new Exception("Offline sailor's receipt missing");
+                // Simulate a saved voyage with only the offline farmhand.
+                // The live receipt from the prior voyage is preserved while
+                // this isolated fixture exercises the resume timeout.
+                var expired=new Expedition{Id="resume-timeout-fixture",Region=0,Started=Game1.Date.TotalDays,
+                    Crew=new(){crewIds[1]}};
+                Publish(expired);PrepareResume();ReconcileCrew();
+                if(Trip.Id!=expired.Id||!awaitingReconnect.Value.Contains(crewIds[1]))
+                    throw new Exception("Saved farmhand-only voyage returned before grace");
+                arrivalDeadlines.Value[crewIds[1]]=Environment.TickCount64-1;
+                ReconcileCrew();
+                if(Trip.Id!=""||Trip.Area!=-1||offline.Money!=cash[1]+374)
+                    throw new Exception("Expired saved voyage was not returned exactly once");
+                Game1.MasterPlayer.modData[Receipt+crewIds[1]]=report;
+                Log("Saved offline crew grace and timeout OK");
                 settledTick=tick;stage[0]=30;Log("Final disconnect auto-return settled both wallets");return;
             }
             if(i==0&&stage[0]==30&&tick>settledTick+30)
@@ -335,6 +366,42 @@ public sealed partial class ModEntry
             }
             if(i==0&&stage.All(s=>s==8)&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[0])
                 &&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
+            {
+                if(Trip.Id!=""||Trip.Area!=-1)throw new Exception("Returned boat not at port");
+                // A returned ship may accept fresh boarding without any rank/rod.
+                p.setTileLocation(new Vector2(43,35));UsePier();
+                if(Trip.Area!=-1||!Trip.Includes(crewIds[0]))throw new Exception("Returned ship blocked boarding");
+                Send("cancelBoarding");
+                if(Trip.Id!="")throw new Exception("Could not cancel new port seat");
+                stage[0]=40;stage[1]=40;return;
+            }
+            if(i==1&&stage[i]==40)
+            {
+                stage[1]=41;GameRunner.instance.RemoveGameInstance(Game1.game1);return;
+            }
+            if(i==0&&stage[0]==40&&stage[1]==41&&!Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
+            {
+                var saved=new Expedition{Id="resume-late-fixture",Region=1,Started=Game1.Date.TotalDays,
+                    Crew=new(){crewIds[1]}};
+                Publish(saved);PrepareResume();ReconcileCrew();
+                if(Trip.Id!=saved.Id||!Trip.Embarking.Contains(crewIds[1]))
+                    throw new Exception("Saved crew not reserved for late reconnect");
+                stage[0]=41;stage[1]=42;selected=false;
+                GameRunner.instance.AddGameInstance(PlayerIndex.Two);return;
+            }
+            if(i==1&&stage[i]==42&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
+            {
+                if(p.UniqueMultiplayerID!=crewIds[1]||Trip.Id!="resume-late-fixture"||!Trip.Includes(crewIds[1]))
+                    throw new Exception("Saved sailor did not reclaim their seat");
+                Log("Saved farmhand-only late reconnect resumed cabin");
+                Game1.warpFarmer("Beach",43,35,1);stage[1]=43;return;
+            }
+            if(i==1&&stage[i]==43&&Game1.activeClickableMenu is Ledger)
+            {
+                if(Trip.Id!=""||Trip.Area!=-1||p.Money!=cash[1]+374)throw new Exception("Saved trip repeated payout");
+                Game1.activeClickableMenu.exitThisMenu();stage[1]=44;return;
+            }
+            if(i==0&&stage[0]==41&&stage[1]==44&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
             {Log("PASS");Game1.game1.Exit();}
         }catch(Exception ex){Log(ex.ToString());Game1.game1.Exit();}
         };
