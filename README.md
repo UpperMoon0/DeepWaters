@@ -4,6 +4,12 @@
 
 Take the Tidefin offshore, follow moving schools through five regions, and raise Fishing from 10 to 20. A SMAPI expansion for [Valley Skills](https://github.com/UpperMoon0/ValleySkills).
 
+## Fishing Field Notes
+
+With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 40 lessons independently through Fishing ranks and first encounters. The 103 replayable frames show the actual game, from shore fishing and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
+
+Cast in moving water for the current lesson. Visit each region to record its fishing grounds. Reaching Fishing 20 alone does not reveal the final encounter. On existing saves, revisit the relevant place or repeat an action to discover newly added notes.
+
 ## Rare fish at Fishing 10
 
 Equip a rod and press **G** to open the rare fish guide. You can rebind GuideKey in config.json. Fish directly in these waters, even before unlocking the boat. The three species use the native fishing bar. Catching them is optional for vanilla collection completion.
@@ -111,7 +117,7 @@ Open **Lure guide** from the field log or livewell. Select any of the 15 species
 
 On the coast, Spray Minnows draw Halibut at 33 m. Copper Mullet draw Flounder at 24 m before 2 pm. In the afternoon their scent draws another available fish. The same pair can attract a different target after you sail. Compare the off and on percentages before stocking. These are the chances of hooking the target among all eligible fish at the current depth.
 
-With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, opening the livewell unlocks three replayable lessons for that player under **Skills > Fishing > Notes**. Earlier versions still support the onboard lure guide.
+Inspect the livewell to learn stocking. Stock a pair to discover predator lures and raising young. Open Lure guide to record how to compare regions.
 
 Select an available species in the backpack grid and choose **Put 2 in livewell**. Only the 15 regular Deep Waters species can breed. If several grades are available, the lowest grades go in first. A stocked pair can lure a local predator without consuming either parent. Toggle the lure to double that species’ relative weight when it is available at your location and within line reach. The livewell compares bite chances at your selected depth with and without the lure. The sounder includes the active bonus in its predictions.
 
@@ -137,4 +143,6 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.9.5 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+In the isolated test directory, add the `verify-notes` marker to open all lessons and capture each frame, or `capture-lessons` to stage gameplay examples. Rebuild the five menu seabeds with `node tools/sea.cjs` and pngjs.
+
+Version 0.9.6 includes progressive Fishing Field Notes and co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

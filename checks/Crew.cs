@@ -14,6 +14,17 @@ public sealed partial class ModEntry
         int tick=0;
         bool boot=false,started=false,selected=false;
         int[] stage=new int[2],cash=new int[2];
+        bool seenDeck=false,seenCargo=false;
+        Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
+            if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
+            var batch=e.SpriteBatch;
+            batch.End();
+            batch.Begin(Microsoft.Xna.Framework.Graphics.SpriteSortMode.Deferred,Microsoft.Xna.Framework.Graphics.BlendState.AlphaBlend,Microsoft.Xna.Framework.Graphics.SamplerState.PointClamp);
+            var target=(Microsoft.Xna.Framework.Graphics.RenderTarget2D)batch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
+            using var output=File.Create(Path.Combine(root,stage[0]==16?"Crew.png":"Manifest.png"));
+            target.SaveAsPng(output,target.Width,target.Height);
+            if(stage[0]==16)seenDeck=true;else seenCargo=true;
+        };
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
         try{
             int i=Context.ScreenId;
@@ -85,7 +96,14 @@ public sealed partial class ModEntry
             if(stage[i]==15&&Trip.Cargo.Count==2&&!TransferPending)
             {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",1);stage[i]=5;return;}
             if(stage[i]==5&&Trip.Area==1&&Active.Value?.Region==1)
-            {Log("route OK");stage[i]++;return;}
+            {
+                Log("route OK");
+                if(i==0){Active.Value.OpenDeck();stage[i]=16;}
+                else stage[i]++;
+                return;
+            }
+            if(stage[i]==16&&seenDeck){Game1.activeClickableMenu=new Ledger(null);stage[i]=17;return;}
+            if(stage[i]==17&&seenCargo){Game1.exitActiveMenu();stage[i]=6;return;}
             if(stage[i]==6&&stage.All(x=>x>=6&&x<14)&&e.IsMultipleOf(30)){
                 Log("ready to sleep "+p.Stamina);
                 p.setTileLocation(new Vector2(4,6));

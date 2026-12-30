@@ -42,7 +42,7 @@ internal sealed partial class Voyage
                 if(last>=0 && Count(last)>0)Extra("Release one",()=>Go(View.Release));
                 if(Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
                 if(Rank>=20 && track<3 && index==track+1)
-                    Extra("Track wake",()=>{track++;Go(View.Deck,"Follow the next wake on the chart.");});
+                    Extra("Track wake",()=>{track++;ObserveRegion();Go(View.Deck,"Follow the next wake on the chart.");});
                 break;
             case View.Chart:
                 ChartActions();

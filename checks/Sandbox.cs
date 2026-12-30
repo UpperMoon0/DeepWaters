@@ -102,13 +102,25 @@ public sealed partial class ModEntry
         Game1.timeOfDay=1100;
     }
 
+    private readonly List<(string Id,int Frames)> lessons=new();
+    partial void CheckCatalog(string json)
+    {
+        using var doc=System.Text.Json.JsonDocument.Parse(json);
+        foreach(var entry in doc.RootElement.EnumerateArray())
+        {
+            var frames=entry.GetProperty("Frames");
+            foreach(var frame in frames.EnumerateArray())
+                if(!frame.TryGetProperty("Scene",out var scene)||string.IsNullOrEmpty(scene.GetString()))throw new Exception("Missing scene");
+            lessons.Add((entry.GetProperty("Id").GetString()!,frames.GetArrayLength()));
+        }
+    }
     partial void RegisterChecks()
     {
         string file=Path.Combine(Helper.DirectoryPath,"result.txt");
         if (!File.Exists(Path.Combine(Helper.DirectoryPath,"run-in-sandbox"))) return;
         if(File.Exists(Path.Combine(Helper.DirectoryPath,"crew-test"))){CheckCrew();return;}
         bool boot=false;
-        int step=0,wait=0,baseCount=0;
+        int step=0,wait=0,baseCount=0,lesson=0,slide=0;
         FishingRod rod=null!;
         string caught="";
         int expected=0,timeout=0,rareIndex=0;
@@ -143,6 +155,42 @@ public sealed partial class ModEntry
                 Game1.saveOnNewDay=false;
                 if (step==0) { Game1.warpFarmer("Beach",43,35,1); wait=55; step++; return; }
                 if (wait-->0) return;
+                if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
+                {
+                    if(lessons.Count!=40)throw new Exception("Catalog size "+lessons.Count);
+                    Game1.player.fishingLevel.Value=10;
+                    Game1.player.experiencePoints[1]=87500;
+                    foreach(var entry in lessons)this.journal!.DiscoverFieldNote("Fishing",entry.Id);
+                    Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
+                    step=305;wait=6;return;
+                }
+                if(step==305||step==306)
+                {
+                    var book=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
+                    void Key(Microsoft.Xna.Framework.Input.Keys k)=>book.receiveKeyPress(k);
+                    if(step==305)
+                    {
+                        for(int r=0;r<3;r++)Key(Microsoft.Xna.Framework.Input.Keys.Down);
+                        Key(Microsoft.Xna.Framework.Input.Keys.Enter);
+                        Key(Microsoft.Xna.Framework.Input.Keys.N);
+                        for(int i=0;i<lessons.Count;i++)Key(Microsoft.Xna.Framework.Input.Keys.Up);
+                        step=306;
+                    }
+                    else if(++slide==lessons[lesson].Frames)
+                    {
+                        if(++lesson==lessons.Count)
+                        {
+                            File.WriteAllText(file,$"PASS {lesson} notes, {lessons.Sum(l=>l.Frames)} frames");
+                            Game1.game1.Exit();return;
+                        }
+                        Key(Microsoft.Xna.Framework.Input.Keys.Down);slide=0;
+                    }
+                    else Key(Microsoft.Xna.Framework.Input.Keys.Right);
+                    if(Helper.Reflection.GetField<int>(book,"noteIndex").GetValue()!=lesson||
+                       Helper.Reflection.GetField<int>(book,"frame").GetValue()!=slide)
+                        throw new Exception($"Wrong page {lesson} or frame {slide}");
+                    capture=$"Note-{lesson:00}-{slide}-{lessons[lesson].Id}";wait=3;return;
+                }
                 if(step==1&&Game1.player.fishingLevel.Value!=10)
                 {
                     Game1.player.fishingLevel.Value=10;
@@ -220,6 +268,9 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
+                    if(Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.giant")||
+                       Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.rare0"))
+                        throw new Exception("Premature discovery");
                     trip.PreviewFitting();
                     capture="Fitting";wait=4;step=102;return;
                 }
@@ -241,6 +292,15 @@ public sealed partial class ModEntry
                 if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
                 if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
                 if(step==109){capture=trip!.CheckDrag(false);step=110;wait=5;return;}
+                if(step==110&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-lessons")))step=200;
+                if(step>=200)
+                {
+                    Game1.setMousePosition(8,8);
+                    capture=trip!.LessonSetup(step++-200);
+                    wait=5;
+                    if(capture==null){File.WriteAllText(file,"PASS lesson captures");Game1.game1.Exit();}
+                    return;
+                }
                 if(step==110)step=8;
                 var player=Game1.player;
                 var location=Game1.currentLocation;
@@ -493,6 +553,8 @@ public sealed partial class ModEntry
                         Game1.activeClickableMenu.exitThisMenu();
                         step=125;wait=30;break;
                     case 125:
+                        foreach(string key in new[]{"chart","area0","area1","area2","area3","area4","bin","gear","guide","giant","wreck","sale","log","wake"})
+                            if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin."+key))throw new Exception("No lesson "+key);
                         if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.lure"))throw new Exception("Fishing notes missing");
                         Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
                         step=126;wait=8;break;
@@ -588,6 +650,8 @@ public sealed partial class ModEntry
                     case 20:
                         var landed=Rarity.All[rareIndex];
                         if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
+                        if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.rare"+rareIndex))
+                            throw new Exception("Rare catch discovery");
                         if(++rareIndex<3) {step=16; break;}
                         File.WriteAllText(file,"PASS ship bin migration, cabin-only placement, furniture, cabin, overnight, hold, settlement, "+caught+" and three rare catches");
                         Game1.game1.Exit();break;
@@ -861,6 +925,54 @@ internal sealed partial class Voyage
         if(selected!=1)throw new Exception("Shipyard directional navigation");
         Game1.setMousePosition(12,12);
         Accept();
+    }
+    // Disposable capture farm only. Use the live menu actions and drawing code.
+    internal string? LessonSetup(int scene)
+    {
+        void Visit(int area)
+        {
+            Player.Stamina=Player.MaxStamina;
+            Go(View.Deck);
+            if(area!=index)Sail(area);
+        }
+        if(scene>=1&&scene<=5)
+        {
+            OpenChart();PickRegion(scene-1);
+            return "Area"+scene;
+        }
+        switch(scene)
+        {
+            case 0: Write("giant","");track=0;Go(View.Deck);return "Home";
+            case 6: Visit(1);return "Wake";
+            case 7: commands.Single(c=>c.Label=="Track wake").Run();OpenChart();return "Trail";
+            case 8: Visit(2);commands.Single(c=>c.Label=="Track wake").Run();Visit(3);
+                commands.Single(c=>c.Label=="Track wake").Run();OpenChart();PickRegion(4);return "Clue";
+            case 9: Write("salvage","");Visit(4);return "Wreck";
+            case 10: Rescue();Go(View.Log);page=1;return "Medal";
+            case 11: depth=285;Go(View.Cast);return "Giant";
+            case 12: Visit(0);Go(View.Tank);return "Minnow";
+            case 13: ReturnPair();Give(1);Give(1);commands[1].Run();Tank();return "Mullet";
+            case 14: Visit(1);ReturnPair();pairIndex=0;Tank();return "Reef";
+            case 15: Player.modData["NsTut.ValleySkills/Fishing/15"]="biology";Go(View.Career);return "Biology";
+            case 16: Visit(2);depth=142;Go(View.Cast);return "Shelf";
+            case 17: Visit(3);depth=88;Go(View.Cast);return "Night";
+            case 18: Visit(4);depth=267;Go(View.Cast);return "Deep";
+            case 19: Visit(0);Go(View.Deck);commands.Single(c=>c.Label.StartsWith("Boat motion")).Run();return "Still";
+            case 20: depth=33;Go(View.Cast);return "Coast";
+            case 21: Visit(1);depth=35;Go(View.Cast);return "Ray";
+            case 22: Visit(2);depth=71;Go(View.Cast);return "Tuna";
+            case 23: Go(View.Deck);Give(8);pending=8;Record("(O)"+Sea.Id(8));Go(View.Deck);return "Caught";
+            case 24: Go(View.Release);return "Choice";
+            case 25: Go(View.Log);page=0;return "Logged";
+            case 26: OpenChart();PickRegion(1);aim=2;return "Aim";
+            case 27: Go(View.Deck);return "Controls";
+            case 28: Release();return "Released";
+            case 29: OpenChart();PickRegion(4);ScrollList(5);return "Scroll";
+            case 30: Go(View.Yard);selected=0;return "Parts";
+            case 31: Visit(0);Go(View.Tank);return "More";
+            case 32: Go(View.Deck);Ashore();return "Return";
+            default:return null;
+        }
     }
     internal void CheckLures()
     {

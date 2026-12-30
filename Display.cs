@@ -151,7 +151,7 @@ internal sealed partial class Voyage
                 break;
             case View.Cast:
                 Box(31,91,646,396,Gold);
-                Water(34,94,640,390);
+                Water(98,94,576,390);
                 DrawSounder(b);
                 int target=Nearest(true);
                 var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();

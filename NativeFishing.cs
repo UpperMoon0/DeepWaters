@@ -212,6 +212,8 @@ internal sealed partial class Voyage
     {
         if(pending<0){last=-1;return;}
         if(qualified!="(O)"+Sea.Id(pending)) return;
+        ModEntry.Learn("log");
+        ModEntry.Learn("release");
         last=pending;
         pending=-1;
         tuned=null;

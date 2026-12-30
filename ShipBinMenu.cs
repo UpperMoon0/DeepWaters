@@ -31,7 +31,7 @@ internal sealed class ShipBinMenu : IClickableMenu
     private Rectangle CellAt(int n,bool pack)=>R(36+n%Columns*Cell,(pack?426:96)+n/Columns*Cell,Cell,Cell);
     internal Point Slot(int n)=>CellAt(n,true).Center;
     internal Point Stored(int n)=>CellAt(n,false).Center;
-    internal ShipBinMenu(){Refresh();Game1.playSound("openChest");}
+    internal ShipBinMenu(){ModEntry.Learn("bin");Refresh();Game1.playSound("openChest");}
     private void Refresh()
     {
         scale=Math.Min(1.15f,Math.Min(Game1.uiViewport.Width/(Width+16f),Game1.uiViewport.Height/(Height+16f)));

@@ -72,7 +72,7 @@ internal sealed partial class Voyage : IClickableMenu
         draggingDepth=false;
         fitting=-1;
         view=target;
-        if(view==View.Tank)ModEntry.LearnLivewell();
+        ObserveMenu();
         Layout();
         selected=0;
         notice=message;
@@ -93,6 +93,7 @@ internal sealed partial class Voyage : IClickableMenu
         if(index==destination||destination<0)return;
         var site=sites[destination];
         index=destination;
+        ObserveRegion();
         depth=Pool[0].Depth;
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())

@@ -47,6 +47,7 @@ public sealed partial class ModEntry
             if(!Context.IsPlayerFree || Helper.Input.IsSuppressed(e.Button) || e.Button!=settings.GuideKey ||
                 Game1.player.CurrentTool is not FishingRod || Game1.player.fishingLevel.Value<10) return;
             Helper.Input.Suppress(e.Button);
+            Learn("shore");
             Game1.activeClickableMenu=new RareGuide(Helper);
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
@@ -68,6 +69,7 @@ public sealed partial class ModEntry
             {
                 int index=Rarity.Index(bar.whichFish);
                 if(index<0) { encounter.Value=null;return; }
+                Learn("rare"+index);
                 encounter.Value=new Encounter(bar,index);
             }
             encounter.Value.Advance();

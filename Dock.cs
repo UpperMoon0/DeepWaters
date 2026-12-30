@@ -143,7 +143,9 @@ public sealed partial class ModEntry
     {
         if(!IsPier() || !Near(Gangway) || api.GetLevel("Fishing")<10) return;
         if(!ClearBerth(Game1.currentLocation)) { Game1.showRedMessage("Clear the water east of the pier first.");return; }
+        Learn("pier");
         if(!Built) { OfferDelivery(); return; }
+        Learn("board");
         if(api.GetLevel("Fishing")<11) { Game1.showRedMessage("Reach Fishing level 11 to sail.");return; }
         if(!Game1.player.Items.Any(i=>i is FishingRod)) { Game1.showRedMessage("Bring a fishing rod to board.");return; }
         if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
