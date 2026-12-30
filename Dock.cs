@@ -11,7 +11,7 @@ public sealed partial class ModEntry
 {
     private const string BuiltKey=Sea.Key+"built";
     private const string DockNotice=Sea.Key+"pierNotice";
-    private static readonly Rectangle Berth=new(46,29,14,9);
+    private static readonly Rectangle Berth=new(46,30,14,9);
     private static readonly Rectangle Gangway=new(44,35,4,1);
     private static readonly Rectangle Wheelhouse=new(18,16,4,2);
     private static readonly (string Id,string Label,int Amount)[] Supplies={
@@ -41,14 +41,14 @@ public sealed partial class ModEntry
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
             if(!Built || !ClearBerth(Game1.currentLocation))
             {
-                b.Draw(mooring,pier-new Vector2(0,52),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+                b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
                 return;
             }
             hull??=helper.ModContent.Load<Texture2D>("assets/boat.png");
             Vector2 origin=Game1.GlobalToLocal(Game1.viewport,new Vector2(Berth.X*64,Berth.Y*64));
             var tint=Game1.isDarkOut(Game1.currentLocation)?new Color(173,183,224):Color.White;
             b.Draw(hull,origin,null,tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-            b.Draw(mooring,pier-new Vector2(28,56),new Rectangle(16,0,48,32),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
+            b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
         }
         helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsPlayerFree) return;
