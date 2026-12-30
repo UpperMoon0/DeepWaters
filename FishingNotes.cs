@@ -26,7 +26,7 @@ public sealed partial class ModEntry
         if(IsPier()&&Near(Gangway))
         {
             Learn("pier");
-            if(Stage>0||Pending||Built)Learn("build");
+            if(Stage>0||Pending||Built||Steps[0].Parts.Any(p=>ReadBuild(p.Id)>0))Learn("build");
             if(Built)Learn("board");
         }
         if(rank>=15)Learn("branch");
@@ -173,7 +173,6 @@ internal sealed partial class Voyage
                 ModEntry.Learn("pair");
                 if(Pair>=0){ModEntry.Learn("lure");ModEntry.Learn("young");}
                 break;
-            case View.Log: ModEntry.Learn("log");break;
             case View.Release: ModEntry.Learn("release");break;
             case View.Career: ModEntry.Learn("career");break;
         }

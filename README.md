@@ -121,7 +121,7 @@ Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a
 
 ## Overnight expeditions and co-op
 
-Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
+Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. Before sailing, anyone can select **Leave pier** to cancel their own boarding. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
 
 * Sleep in the bed to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same region and cargo. Schools and currents refresh daily.
 * The Ship Bin shows your cargo above your backpack. Click to transfer a stack in either direction, or right-click to move one. Use the wheel, Page Up/Down or the scrollbar. Each fisher starts with 120 cargo slots, with extra rows added as needed. Crew cargo shows everyone's deposits. You can retrieve your own stacks in any order. **Only fish still in the Ship Bin sell on return.** The sale price is recorded when packed. The Ship Bin adds **25% to every shippable raw fish** after quality, professions and farm margin, rounded down per fish. Vanilla fish, inland rares, livewell offspring and fish brought aboard all qualify. Previously packed cargo keeps its recorded quote. See [prices by species, quality and profession](PRICES.md).
@@ -134,14 +134,15 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 | Fishing | Reward |
 | --- | --- |
-| 11 | Tidefin construction, Coastal Waters, 15 m line, bronze propeller |
+| 10 | Tidefin construction |
+| 11 | Coastal Waters, 15 m line, bronze propeller |
 | 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
 | 14 | Sonar identifies fish and school species |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
 | 16 | Open Ocean, 80 m line, trawl |
 | 17 | Power winch adds 12 pixels to the native fishing bar and adds a 142 m school in the Open Ocean |
-| 18 | Midnight Waters, 160 m line, deck lights for less drift here and in the Abyss |
+| 18 | Midnight Waters, 160 m line, deck lights narrow the bite spread here and in the Abyss |
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 

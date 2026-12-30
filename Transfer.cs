@@ -66,7 +66,8 @@ public sealed partial class ModEntry
         if(result.EndsWith("+"))
         {
             if(pending.Order.Action is "undo" or "withdraw")ReturnShipment(player,pending.Order);
-            if(pending.Order.Action=="deposit")Game1.playSound("Ship");
+            if(pending.Order.Action=="deposit"){Learn("sale");Game1.playSound("Ship");}
+            if(pending.Order.Action=="donate")Learn("build");
         }
         else
         {
@@ -123,6 +124,7 @@ public sealed partial class ModEntry
         int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==price&&l.Quality==lot.Quality);
         if(n<0)trip.Cargo.Add(lot);
         else trip.Cargo[n]=lot with {Count=trip.Cargo[n].Count+lot.Count};
+        if(f==Game1.player)Learn("sale");
         trip.LastPacked[id]=lot;
         Publish(trip);
         return true;

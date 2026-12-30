@@ -42,6 +42,7 @@ public sealed partial class ModEntry
             else if(paid==null)who.Items.ReduceId(p.Id,give);
             data[BuildKey+p.Id]=(ReadBuild(p.Id)+give).ToString();
         }
+        if(who==Game1.player&&counts.Any(n=>n>0))Learn("build");
         bool full=Steps[Stage].Parts.All(p=>Remaining(p)==0);
         if(full)data[BuildKey+"due"]=(Game1.Date.TotalDays+1).ToString();
         Notice(who,full?$"{Steps[Stage].Name} ready tomorrow.":"Delivery recorded.");

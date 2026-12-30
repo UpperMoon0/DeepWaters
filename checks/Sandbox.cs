@@ -268,6 +268,7 @@ public sealed partial class ModEntry
                     Deliver("No");
                     if(inventory.CountId("(O)388")!=42 || ReadBuild("(O)388")!=0) throw new Exception("Cancelled");
                     Deliver();
+                    if(!Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.build"))throw new Exception("Partial delivery note");
                     if(Pending || ReadBuild("(O)388")!=42 || inventory.CountId("(O)388")!=0) throw new Exception("Partial delivery");
                     Game1.player.Money=26000;
                     for(int index=0;index<Steps.Length;index++)
@@ -287,6 +288,14 @@ public sealed partial class ModEntry
                     Game1.player.experiencePoints[1]=xp;
                     UsePier();
                     trip=Active.Value ?? throw new Exception("Boarding");
+                    if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
+                    {
+                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        if(Trip.Crew.Count!=0)throw new Exception("Boarding cancellation");
+                        UsePier();
+                        trip=Active.Value ?? throw new Exception("Reboarding");
+                    }
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
@@ -911,6 +920,12 @@ internal sealed partial class Voyage
         }
         Sail(4);
         Check(Giant,"trail");
+        Check(new Voyage(api,helper).track==3,"wake progress on reconnect");
+        int oldXp=Player.experiencePoints[1];
+        Player.experiencePoints[1]=20000;
+        var guest=new Voyage(api,helper);
+        Check(guest.depth<=guest.MaxDepth&&!guest.commands.Any(c=>c.Label=="Salvage"),"novice guest at depth");
+        Player.experiencePoints[1]=oldXp;
         depth=285;
         Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");
         Give(Bait);

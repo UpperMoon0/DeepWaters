@@ -60,8 +60,11 @@ internal sealed partial class Voyage : IClickableMenu
         boat=helper.ModContent.Load<Texture2D>("assets/boat.png");
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);
-        index=ModEntry.Trip.Area;
-        depth=Pool[0].Depth;
+        var trip=ModEntry.Trip;
+        index=trip.Area;
+        if(trip.Id!=""&&Read("wakeTrip")==trip.Id&&int.TryParse(Read("wakeCount"),out int n))
+            track=Math.Clamp(n,0,3);
+        depth=Math.Min(Pool[0].Depth,MaxDepth);
         Layout();
         Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
@@ -94,7 +97,7 @@ internal sealed partial class Voyage : IClickableMenu
         var site=sites[destination];
         index=destination;
         ObserveRegion();
-        depth=Pool[0].Depth;
+        depth=Math.Min(Pool[0].Depth,MaxDepth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())
         {

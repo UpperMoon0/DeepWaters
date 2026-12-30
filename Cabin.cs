@@ -178,7 +178,7 @@ internal sealed class Ledger : IClickableMenu
     internal Ledger(Expedition? report)
     {
         this.report=report;
-        if(report!=null)ModEntry.Learn("sale");
+        if(report?.Cargo.Any(l=>l.Owner==Game1.player.UniqueMultiplayerID)==true)ModEntry.Learn("sale");
         if(report!=null)Game1.playSound("money");
         if(report!=null)exitFunction=()=>ModEntry.Send("ack",item:report.Id);
         Refresh();

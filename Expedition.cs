@@ -192,6 +192,12 @@ public sealed partial class ModEntry
         if(trip.Id!=cmd.Trip||!trip.Includes(id)||(!pier&&!Aboard(map.Name)))return;
         switch(cmd.Action)
         {
+            case "cancelBoarding":
+                // Never disembark or discard a shipment if the captain sailed meanwhile.
+                if(trip.Area>=0||map.Name!="Beach"||trip.Cargo.Count!=0)return;
+                trip.Crew.Remove(id);
+                Publish(trip.Crew.Count==0?new():trip);
+                break;
             case "withdraw":
             case "undo":
                 if(f==Game1.player&&Unpack(f,cmd))ReturnShipment(f,cmd);
