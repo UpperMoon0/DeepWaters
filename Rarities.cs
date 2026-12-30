@@ -11,8 +11,8 @@ using StardewValley.Tools;
 
 namespace DeepWaters;
 
-internal record Rarity(string Id, string Name, string Map, string Water, int Start, int End,
-    string Hours, int Price, int Difficulty, string Motion, int MinSize, int MaxSize, string Hint)
+internal record Rarity(string Id, string Name, string Map, int Start, int End,
+    int Price, int Difficulty, string Motion, int MinSize, int MaxSize, string Hint)
 {
     internal string ItemId => "NsTut.DeepWaters_"+Id;
     internal string TodayKey => Sea.Key+"landed/"+Id;
@@ -22,11 +22,11 @@ internal record Rarity(string Id, string Name, string Map, string Water, int Sta
         && (Map!="WitchSwamp" || Game1.MasterPlayer.mailReceived.Contains("henchmanGone"));
 
     internal static readonly Rarity[] All={
-        new("MirageVeil","Mirage Veil","Desert","Desert, northwest pond",1000,1800,"10 am to 6 pm",
+        new("MirageVeil","Mirage Veil","Desert",1000,1800,
             3200,108,"mixed",20,38,"Follow the brightest fish. A second decoy joins at 50%."),
-        new("BramblePike","Bramble Pike","Woods","Secret Woods pond",600,1200,"6 am to noon",
+        new("BramblePike","Bramble Pike","Woods",600,1200,
             2650,96,"mixed",36,58,"The leaves point where the pike will dash next."),
-        new("Wickfin","Wickfin","WitchSwamp","Witch's Swamp",1800,2600,"6 pm to 2 am",
+        new("Wickfin","Wickfin","WitchSwamp",1800,2600,
             3800,112,"mixed",16,33,"Blue fire shrinks the bar. Keep the fish centered.")
     };
     internal static int Index(string id)=>Array.FindIndex(All,f=>f.ItemId==id);
@@ -43,22 +43,7 @@ public sealed partial class ModEntry
             GameStateQuery.Register(fish.ItemId+"_AVAILABLE",(_,_)=>fish.Available);
 
         Helper.Events.Content.AssetRequested+=RareAssets;
-        Helper.Events.Input.ButtonPressed+=(_,e)=>{
-            if(!Context.IsPlayerFree || Helper.Input.IsSuppressed(e.Button) || e.Button!=settings.GuideKey ||
-                Game1.player.CurrentTool is not FishingRod || Game1.player.fishingLevel.Value<10) return;
-            Helper.Input.Suppress(e.Button);
-            Learn("shore");
-            Game1.activeClickableMenu=new RareGuide(Helper);
-        };
-        Helper.Events.Display.RenderedHud+=(_,e)=>{
-            if(!Context.IsPlayerFree || Game1.player.CurrentTool is not FishingRod || Game1.player.fishingLevel.Value<10) return;
-            var fish=Rarity.All.FirstOrDefault(f=>f.Map==Game1.currentLocation?.Name);
-            if(fish==null) return;
-            string status=fish.Landed?"Landed today":fish.Available?"Active now":fish.Map=="WitchSwamp" &&
-                !Game1.MasterPlayer.mailReceived.Contains("henchmanGone")?"Help the henchman first":fish.Hours;
-            IClickableMenu.drawHoverText(e.SpriteBatch,$"{settings.GuideKey}  Rare fish   |   {status}",
-                Game1.smallFont,overrideX:12,overrideY:90);
-        };
+        Helper.Events.GameLoop.DayStarted+=(_,_)=>DeliverFishingMail();
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if(Game1.activeClickableMenu is not BobberBar bar)
             {
@@ -69,7 +54,6 @@ public sealed partial class ModEntry
             {
                 int index=Rarity.Index(bar.whichFish);
                 if(index<0) { encounter.Value=null;return; }
-                Learn("rare"+index);
                 encounter.Value=new Encounter(bar,index);
             }
             encounter.Value.Advance();
@@ -83,6 +67,10 @@ public sealed partial class ModEntry
     private static void RareAssets(object? sender,AssetRequestedEventArgs e)
     {
         var asset=e.NameWithoutLocale;
+        if(asset.IsEquivalentTo("Data/Mail"))e.Edit(a=>{
+            var data=a.AsDictionary<string,string>().Data;
+            foreach(var (key,letter) in FishingLetters)data[key]=letter;
+        });
         if(asset.IsEquivalentTo(RareTexture))
             e.LoadFromModFile<Texture2D>("assets/rarities.png",AssetLoadPriority.Exclusive);
         if(asset.IsEquivalentTo("Data/Objects")) e.Edit(a=>{

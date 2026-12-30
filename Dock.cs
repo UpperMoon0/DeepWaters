@@ -10,7 +10,6 @@ namespace DeepWaters;
 public sealed partial class ModEntry
 {
     private const string BuiltKey=Sea.Key+"built";
-    private const string DockNotice=Sea.Key+"pierNotice";
     private static readonly Rectangle Berth=new(46,30,14,9);
     private static readonly Rectangle Gangway=new(44,35,4,1);
     private static readonly Rectangle Wheelhouse=new(18,16,4,2);
@@ -31,15 +30,6 @@ public sealed partial class ModEntry
     }
     private void InstallDock(IModHelper helper)
     {
-        helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{
-            if(!Context.IsPlayerFree || api.GetLevel("Fishing")<10) return;
-            var data=Game1.player.modData;
-            if(data.ContainsKey(DockNotice)) return;
-            MigrateBoat();
-            data[DockNotice]="1";
-            Game1.addHUDMessage(new HUDMessage(Built?"The Tidefin is moored east of Willy's shop.":
-                "Willy: Check the anchor sign at the east end of my pier to build a boat.",2));
-        };
         helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); AdvanceBuild(Game1.Date.TotalDays);};
         helper.Events.GameLoop.DayStarted+=(_,_)=>AdvanceBuild(Game1.Date.TotalDays);
         helper.Events.Display.RenderedWorld+=DrawMooring;
@@ -76,13 +66,6 @@ public sealed partial class ModEntry
                 else Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
-            if(!Context.IsPlayerFree||Game1.currentLocation==null)return;
-            string? text=null;
-            if(IsPier() && Near(Gangway) && api.GetLevel("Fishing")>=10)
-                text=!ClearBerth(Game1.currentLocation)?"Berth blocked. Clear the water east of the pier.":
-                    !Built ? (Pending ? $"{Steps[Stage].Name} ready tomorrow" : $"Anchor sign: {Steps[Stage].Name} ({Stage+1}/4)") :
-                    api.GetLevel("Fishing")<11?"Sail at Fishing level 11":Trip.Crew.Count>0?"Join the Tidefin crew":"Use the gangplank to board the Tidefin";
-            if(text!=null) IClickableMenu.drawHoverText(e.SpriteBatch,text,Game1.smallFont,overrideX:12,overrideY:90);
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;

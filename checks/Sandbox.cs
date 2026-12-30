@@ -106,8 +106,12 @@ public sealed partial class ModEntry
     partial void CheckCatalog(string json)
     {
         using var doc=System.Text.Json.JsonDocument.Parse(json);
+        var icons=new HashSet<int>();
         foreach(var entry in doc.RootElement.EnumerateArray())
         {
+            int cell=entry.GetProperty("IconCell").GetInt32();
+            if(cell<0||cell>=37||!icons.Add(cell)||entry.GetProperty("IconTexture").GetString()==null)
+                throw new Exception("Bad journal icon "+cell);
             var frames=entry.GetProperty("Frames");
             foreach(var frame in frames.EnumerateArray())
                 if(!frame.TryGetProperty("Scene",out var scene)||string.IsNullOrEmpty(scene.GetString()))throw new Exception("Missing scene");
@@ -157,7 +161,7 @@ public sealed partial class ModEntry
                 if (wait-->0) return;
                 if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
                 {
-                    if(lessons.Count!=40)throw new Exception("Catalog size "+lessons.Count);
+                    if(lessons.Count!=37)throw new Exception("Catalog size "+lessons.Count);
                     Game1.player.fishingLevel.Value=10;
                     Game1.player.experiencePoints[1]=87500;
                     foreach(var entry in lessons)this.journal!.DiscoverFieldNote("Fishing",entry.Id);
@@ -190,6 +194,14 @@ public sealed partial class ModEntry
                        Helper.Reflection.GetField<int>(book,"frame").GetValue()!=slide)
                         throw new Exception($"Wrong page {lesson} or frame {slide}");
                     capture=$"Note-{lesson:00}-{slide}-{lessons[lesson].Id}";wait=3;return;
+                }
+                if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"check-mail")))
+                {
+                    Game1.player.fishingLevel.Value=9;
+                    DeliverFishingMail();
+                    if(Game1.mailbox.Any(FishingLetters.ContainsKey))throw new Exception("Early letter");
+                    Game1.player.fishingLevel.Value=10;
+                    step=150;
                 }
                 if(step==1&&Game1.player.fishingLevel.Value!=10)
                 {
@@ -268,8 +280,7 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
-                    if(Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.giant")||
-                       Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.rare0"))
+                    if(Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.giant"))
                         throw new Exception("Premature discovery");
                     trip.PreviewFitting();
                     capture="Fitting";wait=4;step=102;return;
@@ -577,9 +588,32 @@ public sealed partial class ModEntry
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         player.experiencePoints[1]=15000;
+                        player.fishingLevel.Value=10;
+                        player.mailReceived.Add("ccVault");
                         VerifyWaters(player,Helper.DirectoryPath);
-                        Game1.activeClickableMenu=new RareGuide(Helper);
-                        capture="Guide";step++;wait=5;break;
+                        step=150;break;
+                    case 150:
+                        Game1.exitActiveMenu();
+                        step=151;wait=35;break;
+                    case 151: {
+                        if(File.Exists(Path.Combine(Helper.DirectoryPath,"check-mail")))
+                        {
+                            DeliverFishingMail();
+                            if(rareIndex>0&&Game1.mailbox.Any(FishingLetters.ContainsKey))throw new Exception("Premature or repeat letter");
+                            if(rareIndex==1)player.mailReceived.Add("ccVault");
+                            if(rareIndex==2)player.mailReceived.Add("henchmanGone");
+                            if(rareIndex==3){File.WriteAllText(file,"PASS letters");Game1.game1.Exit();return;}
+                        }
+                        if(rareIndex==3){rareIndex=0;step=16;break;}
+                        int letterIndex=new[]{1,0,2}[rareIndex];
+                        var key=new[]{DesertLetter,WoodsLetter,SwampLetter}[letterIndex];
+                        DeliverFishingMail();
+                        DeliverFishingMail();
+                        if(Game1.mailbox.Count(FishingLetters.ContainsKey)!=1||!Game1.mailbox.Contains(key))throw new Exception("Letter delivery "+key);
+                        Game1.mailbox.Remove(key);Game1.mailbox.Insert(0,key);
+                        location.mailbox();
+                        if(Game1.activeClickableMenu is not LetterViewerMenu||!player.mailReceived.Contains(key))throw new Exception("Mailbox");
+                        Game1.setMousePosition(32,32);capture="Letter"+letterIndex;rareIndex++;step=150;wait=60;break; }
                     case 16:
                         Game1.exitActiveMenu();
                         var rare=Rarity.All[rareIndex];
@@ -650,8 +684,8 @@ public sealed partial class ModEntry
                     case 20:
                         var landed=Rarity.All[rareIndex];
                         if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
-                        if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.rare"+rareIndex))
-                            throw new Exception("Rare catch discovery");
+                        if(player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.rare"+rareIndex))
+                            throw new Exception("Unexpected species note");
                         if(++rareIndex<3) {step=16; break;}
                         File.WriteAllText(file,"PASS ship bin migration, cabin-only placement, furniture, cabin, overnight, hold, settlement, "+caught+" and three rare catches");
                         Game1.game1.Exit();break;

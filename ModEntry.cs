@@ -14,20 +14,12 @@ public interface IValleySkills
     string? GetChoice(string id, int level);
 }
 
-public sealed class Settings
-{
-    public SButton GuideKey { get; set; } = SButton.G;
-
-}
-
 public sealed partial class ModEntry : Mod
 {
     private IValleySkills api = null!;
-    private Settings settings = null!;
     partial void RegisterChecks();
     public override void Entry(IModHelper helper)
     {
-        settings = helper.ReadConfig<Settings>();
         RegisterChecks();
         InstallFishing();
         InstallOcean();
