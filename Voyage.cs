@@ -119,7 +119,7 @@ internal sealed partial class Voyage : IClickableMenu
         // The release bonus belongs to the last catch in the departed region.
         last=-1;
         releaseXp=0;
-        ObserveRegion();
+        ObserveRegion(ModEntry.AtHelm);
         SelectDepth(Pool[0].Depth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())

@@ -952,6 +952,17 @@ internal sealed partial class Voyage
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare,"departure fare");
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        // Passive observation from the pier does not reveal an anchored
+        // region; the accepted captain crossing does.
+        if(!ModEntry.Aboard(Player.currentLocation.Name))
+        {
+            const string note="NsTut.ValleySkills/Notes/Fishing/tidefin.area4";
+            Player.modData.Remove(note);
+            ObserveRegion();
+            Check(!Player.modData.ContainsKey(note),"shore chart does not discover region");
+            ObserveRegion(true);
+            Check(Player.modData.ContainsKey(note),"captain crossing discovers region");
+        }
         SelectDepth(285);
         Check(new Voyage(api,helper).depth==285,"same-region depth on reconnect");
         Check(Bite(new FishingRod(1)).ItemId=="152","training rod respects the Abyss pool");

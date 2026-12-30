@@ -145,9 +145,12 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    internal void ObserveRegion()
+    internal void ObserveRegion(bool acceptedCaptainCrossing=false)
     {
-        if(Departing)return;
+        // A late joiner may have an active chart while still at Willy's pier.
+        // Discover the region on physical arrival, or on the captain's
+        // accepted crossing that takes the boat there.
+        if(Departing||(!acceptedCaptainCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
         ModEntry.Learn("area"+index);
         if(Here.Wreck)ModEntry.Learn("wreck");
         if(Rank>=20&&index==1)ModEntry.Learn("wake");
