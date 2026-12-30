@@ -10,83 +10,97 @@ namespace DeepWaters;
 
 public sealed partial class ModEntry
 {
-    private static readonly Rectangle Bunk=new(1,5,3,3), Helm=new(6,4,6,3), Crate=new(14,5,3,3), Mat=new(7,11,4,1);
-    private static readonly (Rectangle Area,string Hint)[] Furnishings={
-        (Bunk,"Sleep until tomorrow"),(Helm,"Chart table / fishing depth / return to port"),
-        (Crate,"Fish hold / sell on return"),(Mat,"Step out onto the deck")
-    };
+    private const string Furnished=Sea.Key+"furnished",Station=Sea.Key+"station";
+    private static readonly Rectangle Helm=new(6,5,2,2),Crate=new(11,7,1,1);
+    private static Rectangle Bunk=>Game1.currentLocation.furniture.OfType<BedFurniture>().FirstOrDefault() is {} bed
+        ?new((int)bed.TileLocation.X,(int)bed.TileLocation.Y,bed.getTilesWide(),bed.getTilesHigh()):Rectangle.Empty;
+
     private static void Interact(Rectangle area)
     {
-        if(Game1.currentLocation?.Name!=Cabin||!Near(area)||Active.Value==null)return;
-        if(area==Bunk)
+        var room=Game1.currentLocation;
+        if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
+        if(area==Helm)Active.Value.OpenDeck();
+        else if(area==Crate)Game1.activeClickableMenu=new Ledger(null);
+        else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
         {
-            if(Game1.currentLocation.furniture.OfType<BedFurniture>().FirstOrDefault() is not {} bed)return;
-            var spot=bed.GetBedSpot();
-            Game1.player.setTileLocation(spot.ToVector2());
+            Game1.player.setTileLocation(bed.GetBedSpot().ToVector2());
             Game1.player.isInBed.Value=true;
-            Game1.currentLocation.createQuestionDialogue("Sleep aboard the Tidefin until morning?",Game1.currentLocation.createYesNoResponses(),"Sleep");
+            room.createQuestionDialogue("Sleep aboard the Tidefin until morning?",room.createYesNoResponses(),"Sleep");
         }
-        else if(area==Crate) Game1.activeClickableMenu=new Ledger(null);
-        else if(area==Helm)Active.Value.OpenDeck();
-        else if(area==Mat)Game1.warpFarmer(Boat,19,18,2);
     }
-    private const string TableId="NsTut_DeepWaters_Helm", HoldId="NsTut_DeepWaters_Hold";
+
     private static void Furnish(GameLocation room)
     {
-        if(room.Name!=Cabin)return;
-        if(Context.IsMainPlayer)
+        if(room.Name!=Cabin||!Context.IsMainPlayer||room.modData.ContainsKey(Furnished))return;
+        // Retire only fixtures placed by the old cabin. Never refill empty tiles.
+        var legacy=room.furniture.Where(f=>f.modData.ContainsKey(Sea.Key+"fixture")).ToList();
+        bool upgrade=legacy.Count!=0;
+        foreach(var f in legacy)
         {
-            void Place(string id,int x,int y)
-            {
-                if(room.furniture.Any(f=>f.ItemId==id&&f.TileLocation==new Vector2(x,y)))return;
-                var piece=ItemRegistry.Create<Furniture>("(F)"+id);
-                piece.InitializeAtTile(new Vector2(x,y));
-                piece.modData[Sea.Key+"fixture"]="1";
-                room.furniture.Add(piece);
-                piece.actionOnPlayerEntryOrPlacement(room,true);
-            }
-            Place("2502",1,5);
-            Place(TableId,6,5);
-            Place(HoldId,14,6);
-            Place("1737",8,7);
-            Place("1755",8,10);
-            Place("1294",13,5);
-            Place("1443",5,5);
-            Place("1366",12,5);
-            Place("0",6,8);
-            Place("0",12,8);
+            room.furniture.Remove(f);
+            f.performRemoveAction();
         }
-        foreach(var f in room.furniture)
-            if(f.modData.ContainsKey(Sea.Key+"fixture"))f.AllowLocalRemoval=false;
+        Furniture Place(string id,int x,int y,int turns=0)
+        {
+            var piece=ItemRegistry.Create<Furniture>("(F)"+id);
+            piece.InitializeAtTile(new Vector2(x,y));
+            for(int i=0;i<turns;i++)piece.rotate();
+            room.furniture.Add(piece);
+            piece.actionOnPlayerEntryOrPlacement(room,true);
+            return piece;
+        }
+        if(!upgrade||legacy.Any(f=>f is BedFurniture))Place("2502",1,6);
+        var table=Place("1120",Helm.X,Helm.Y);
+        table.SetHeldObject(ItemRegistry.Create<Furniture>("(F)1367"));
+        table.modData[Station]="helm";
+        var tile=Crate.Location.ToVector2();
+        var hold=new Chest(true,tile);
+        hold.playerChoiceColor.Value=new Color(61,139,198);
+        hold.modData[Station]="hold";
+        room.objects.Add(tile,hold);
+        Place("1673",2,1);
+        Place("1673",10,1);
+        Place("1676",6,1);
+        Place("1675",4,1);
+        Place("1283",11,4);
+        Place("1443",4,4);
+        Place("1294",1,4);
+        Place("1737",6,7);
+        Place("0",5,5,1);
+        Place("0",8,5,3);
+        room.modData[Furnished]="1";
     }
+
+    private static bool KeepStation(StardewValley.Object __instance,ref bool __result)
+    {
+        if(!__instance.modData.ContainsKey(Station))return true;
+        __result=false;
+        return false;
+    }
+
     private void InstallCabin()
     {
-        Helper.Events.Content.AssetRequested+=(_,e)=>{
-            if(e.NameWithoutLocale.IsEquivalentTo("Data/Furniture"))
-                e.Edit(a=>{
-                    var items=a.AsDictionary<string,string>().Data;
-                    items[TableId]="Tidefin Helm/decor/6 4/6 2/1/0/2/Chart Table/0/Mods_NsTut_DeepWaters_Helm";
-                    items[HoldId]="Tidefin Hold/decor/3 3/3 2/1/0/2/Fish Hold/0/Mods_NsTut_DeepWaters_Hold";
-                });
-            foreach(var name in new[]{"Helm","Hold"})
-                if(e.NameWithoutLocale.IsEquivalentTo("Mods_NsTut_DeepWaters_"+name))
-                    e.LoadFromModFile<Texture2D>("assets/"+name.ToLowerInvariant()+".png",StardewModdingAPI.Events.AssetLoadPriority.Exclusive);
-        };
-        Helper.Events.GameLoop.DayStarted+=(_,_)=>{if(Context.IsMainPlayer)Furnish(Game1.getLocationFromName(Cabin));};
-        Helper.Events.Player.Warped+=(_,e)=>{if(e.IsLocalPlayer)Furnish(e.NewLocation);};
-        Helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{
-            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Cabin)Furnish(Game1.currentLocation);
+        var harmony=new HarmonyLib.Harmony(ModManifest.UniqueID);
+        foreach(var (type,method) in new[]{
+            (typeof(Chest),nameof(Chest.performToolAction)),
+            (typeof(Chest),nameof(Chest.performObjectDropInAction)),
+            (typeof(Furniture),nameof(Furniture.clicked)),
+            (typeof(Furniture),nameof(Furniture.canBeRemoved))})
+            harmony.Patch(HarmonyLib.AccessTools.Method(type,method),prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),nameof(KeepStation)));
+        Helper.Events.GameLoop.DayStarted+=(_,_)=>{
+            if(Context.IsMainPlayer)Furnish(Game1.getLocationFromName(Cabin));
         };
         Helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin||!e.Button.IsActionButton()||Helper.Input.IsSuppressed(e.Button))return;
-            foreach(var (area,_) in Furnishings)
-                if(Near(area)&&(area.Contains(e.Cursor.Tile.ToPoint())||area.Contains(e.Cursor.GrabTile.ToPoint())||area.Contains(Game1.player.GetGrabTile().ToPoint())))
+            var tile=e.Button==SButton.MouseRight?e.Cursor.Tile.ToPoint():Game1.player.GetGrabTile().ToPoint();
+            foreach(var area in new[]{Helm,Crate,Bunk})
+                if(!area.IsEmpty&&Near(area)&&area.Contains(tile))
                 {Helper.Input.Suppress(e.Button);Interact(area);return;}
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin)return;
-            var hint=Furnishings.FirstOrDefault(p=>Near(p.Area)).Hint??"Bed on the left   /   Chart table   /   Fish hold on the right";
-            IClickableMenu.drawHoverText(e.SpriteBatch,hint,Game1.smallFont,overrideX:12,overrideY:90);
+            string? hint=Near(Helm)?"Model ship   /   Navigation and return":Near(Crate)?"Blue chest   /   Sell fish on return":null;
+            if(hint!=null)IClickableMenu.drawHoverText(e.SpriteBatch,hint,Game1.smallFont,overrideX:12,overrideY:90);
         };
     }
 }

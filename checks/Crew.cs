@@ -67,7 +67,7 @@ public sealed partial class ModEntry
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]++;return;}
             if(stage[i]==2&&Active.Value!=null)
-            {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,13,7,2);stage[i]++;return;}
+            {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,10,7,2);stage[i]++;return;}
             if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
             if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null)

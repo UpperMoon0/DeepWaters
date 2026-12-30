@@ -52,7 +52,7 @@ public sealed partial class ModEntry : Mod
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))
             e.Edit(a=>a.AsDictionary<string,StardewValley.GameData.Locations.LocationData>().Data[Cabin]=new()
             {
-                DisplayName="Tidefin Cabin",CreateOnLoad=new() {MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
+                DisplayName="Tidefin Cabin",CreateOnLoad=new() {Type=typeof(StardewValley.Locations.DecoratableLocation).FullName,MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
             });
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Fish"))
             e.Edit(a=>{

@@ -1,17 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.8.1</Version>
+    <Version>0.8.2</Version>
     <TargetFramework>net6.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableHarmony>true</EnableHarmony>
     <EnableModDeploy>false</EnableModDeploy>
     <EnableModZip>true</EnableModZip>
+    <IgnoreModFilePaths>assets/cabin.png, assets/helm.png, assets/hold.png</IgnoreModFilePaths>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="checks/**/*.cs" />
     <Compile Include="checks/**/*.cs" Condition="'$(SandboxChecks)' == 'true'" />
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
     <None Update="manifest.json;skills.json;assets/*.png;assets/*.tmx;assets/*.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="assets/cabin.png;assets/helm.png;assets/hold.png" CopyToOutputDirectory="Never" />
   </ItemGroup>
 </Project>

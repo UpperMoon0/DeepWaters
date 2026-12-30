@@ -102,7 +102,7 @@ public sealed partial class ModEntry
     private static void UseCabin()
     {
         if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)) return;
-        if(Active.Value!=null) Game1.warpFarmer(Cabin,9,9,0);
+        if(Active.Value!=null) Game1.warpFarmer(Cabin,7,9,0);
         else Game1.warpFarmer("Beach",43,35,1);
     }
 

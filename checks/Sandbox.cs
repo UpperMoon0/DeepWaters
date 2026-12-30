@@ -265,7 +265,28 @@ public sealed partial class ModEntry
                         if(location.Name!=Cabin||!location.isTilePassable(player.Tile))throw new Exception("Cabin warp "+location.Name);
                         capture="Room";step++;wait=8;break;
                     case 41:
-                        player.setTileLocation(new Vector2(13,7));
+                        if(location is not StardewValley.Locations.DecoratableLocation||location.objects[Crate.Location.ToVector2()] is not StardewValley.Objects.Chest)
+                            throw new Exception("Native interior or chest missing");
+                        player.setTileLocation(new Vector2(4,5));
+                        if(!location.LowPriorityLeftClick(5*64+32,5*64+32,player))throw new Exception("Chair pickup");
+                        step=61;wait=85;break;
+                    case 61:
+                        var chair=player.Items.OfType<StardewValley.Objects.Furniture>().Single(f=>f.ItemId=="0");
+                        if(location.furniture.Count(f=>f.ItemId=="0")!=1)throw new Exception("Chair respawn");
+                        if(!chair.placementAction(location,5*64,8*64,player))throw new Exception("Chair placement");
+                        player.Items[player.Items.ToList().IndexOf(chair)]=null;
+                        player.CurrentToolIndex=0;
+                        var exit=location.isCollidingWithWarp(new Rectangle(7*64+8,12*64-25,48,30),player)??throw new Exception("Cabin threshold");
+                        player.warpFarmer(exit,2);
+                        step++;wait=50;break;
+                    case 62:
+                        if(location.Name!=Boat)throw new Exception("Exit mat "+location.Name);
+                        UseCabin();step++;wait=50;break;
+                    case 63:
+                        if(location.Name!=Cabin||location.furniture.Count(f=>f.ItemId=="0")!=2||
+                            !location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair on re-entry");
+                        step=41;
+                        player.setTileLocation(new Vector2(10,7));
                         Interact(Crate);
                         if(Game1.activeClickableMenu is not Ledger)throw new Exception("Hold");
                         capture="Hold";step++;wait=8;break;
@@ -295,9 +316,10 @@ public sealed partial class ModEntry
                         }
                         if(location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
                             throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
+                        if(location.furniture.Count(f=>f.ItemId=="0")!=2||!location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair overnight");
                         trip=Active.Value;
                         expected=player.Money+Trip.Cargo.Sum(l=>l.Count*l.Price);
-                        player.setTileLocation(new Vector2(9,7));
+                        player.setTileLocation(new Vector2(7,7));
                         Interact(Helm);
                         if(Game1.activeClickableMenu!=trip)throw new Exception("Helm");
                         Game1.exitActiveMenu();
@@ -383,7 +405,7 @@ public sealed partial class ModEntry
                         var landed=Rarity.All[rareIndex];
                         if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
                         if(++rareIndex<3) {step=16; break;}
-                        File.WriteAllText(file,"PASS cabin, overnight, hold, settlement, "+caught+" and three rare catches");
+                        File.WriteAllText(file,"PASS furniture, cabin, overnight, hold, settlement, "+caught+" and three rare catches");
                         Game1.game1.Exit();break;
                 }
             }
