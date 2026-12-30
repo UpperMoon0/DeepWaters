@@ -109,6 +109,12 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 ### Livewell
 
+Open **Lure guide** from the field log or livewell. Select any of the 15 species to see its current targets and their preferred depths across all five regions. Browsing keeps your pair and breeding progress intact. The guide checks conditions and your line limit. A level beside a region means you still need to unlock it.
+
+On the coast, Spray Minnows draw Halibut at 33 m. Copper Mullet draw Flounder at 24 m before 2 pm. In the afternoon their scent draws another available fish. The same pair can attract a different target after you sail. Compare the off and on percentages before stocking. These are the chances of hooking the target among all eligible fish at the current depth.
+
+With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, opening the livewell unlocks three replayable lessons for that player under **Skills > Fishing > Notes**. Earlier versions still support the onboard lure guide.
+
 Select an available species in the backpack grid and choose **Put 2 in livewell**. Only the 15 regular Deep Waters species can breed. If several grades are available, the lowest grades go in first. A stocked pair can lure a local predator without consuming either parent. Toggle the lure to double that species’ relative weight when it is available at your location and within line reach. The livewell compares bite chances at your selected depth with and without the lure. The sounder includes the active bonus in its predictions.
 
 After three nights at sea (one for a Naturalist), use **Take young fish** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Take both parents** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs stocked before 0.9.0 return at normal quality.
@@ -133,4 +139,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.9.2 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.9.3 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

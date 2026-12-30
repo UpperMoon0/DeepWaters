@@ -9,7 +9,7 @@ namespace DeepWaters;
 
 internal sealed partial class Voyage : IClickableMenu
 {
-    private enum View { Deck, Chart, Yard, Log, Cast, Career, Tank, Release }
+    private enum View { Deck, Chart, Yard, Log, Cast, Career, Tank, Release, Guide }
     private View view;
     private readonly IValleySkills api;
     private readonly IModHelper helper;
@@ -72,6 +72,7 @@ internal sealed partial class Voyage : IClickableMenu
         draggingDepth=false;
         fitting=-1;
         view=target;
+        if(view==View.Tank)ModEntry.LearnLivewell();
         Layout();
         selected=0;
         notice=message;
@@ -145,7 +146,7 @@ internal sealed partial class Voyage : IClickableMenu
     {
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
-        if((view is View.Chart or View.Deck)&&MenuState()!=menuState)Actions();
+        if((view is View.Chart or View.Deck or View.Tank)&&MenuState()!=menuState)Actions();
         if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&Rank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;

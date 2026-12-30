@@ -27,14 +27,37 @@ internal sealed partial class Voyage
         data[Sea.Key+"wellMorning"]=today.ToString();
     }
 
-    // Prefer a seasonal visitor when present. Never bypass habitat or line limits.
-    private PoolFish? Predator()
+    // In-world feeding preferences, in priority order. Only the local pool can supply a target.
+    private static readonly int[] Diet={0,1,2,0,3,2,1,1,1,4,4,1,3,2,2};
+    private static readonly string[] Cues={"Flashing scales","Strong scent","Hard shell","Wriggling fins","Soft glow"};
+    private static readonly int[][] Preferences={
+        new[]{7,5,11,10,8,708,798,267,149,705,151,14,799},
+        new[]{267,149,8,11,7,798,708,5,130,10,705,14,799},
+        new[]{2,149,5,14,799,708,8,798,154,267,10,705},
+        new[]{267,5,151,10,798,708,7,149,8,799,14,705},
+        new[]{708,149,151,11,798,5,10,7,799,8,267,14,705}
+    };
+    private PoolFish? TargetFor(int species,int area)
     {
-        if(Departing)return null;
-        int preferred=Here.Area switch {0=>708,1=>149,2=>7,3=>10,_=>11};
-        int alternate=Here.Area switch {0=>1,1=>5,2=>8,3=>798,_=>798};
-        bool Eligible(PoolFish p)=>p.Id!=Pair&&p.Active&&p.Depth<=MaxDepth;
-        return Pool.FirstOrDefault(p=>p.Id==preferred&&Eligible(p))??Pool.FirstOrDefault(p=>p.Id==alternate&&Eligible(p));
+        if(species<0||area<0)return null;
+        int reach=Sea.Limit(Rank,Has(5));
+        foreach(int id in Preferences[Diet[species]])
+        {
+            if(id==species)continue;
+            foreach(var fish in FishingPools.Areas[area])
+                if(fish.Id==id&&fish.Active&&fish.Depth<=reach)return fish;
+        }
+        return null;
+    }
+    private PoolFish? Predator()=>TargetFor(Pair,index);
+    private View guideFrom;
+    private int guideFish;
+    private void OpenGuide()
+    {
+        guideFrom=view;
+        guideFish=Pair>=0?Pair:Math.Max(0,SelectedPair);
+        Go(View.Guide);
+        selected=guideFish;
     }
 
     private string AttractionOdds(PoolFish target)
@@ -48,7 +71,7 @@ internal sealed partial class Voyage
             if(Fish(pick.Lane)==target.Id)weight+=pick.Weight;
         }
         if(weight==0)return "Check your rod";
-        return $"{weight/total*100:0.#}% to {2*weight/(total+weight)*100:0.#}% with lure";
+        return $"{weight/total*100:0.#}% off   /   {2*weight/(total+weight)*100:0.#}% on";
     }
 
     private void Tank()

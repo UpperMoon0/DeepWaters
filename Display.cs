@@ -77,12 +77,12 @@ internal sealed partial class Voyage
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
         Box(26,67,908,3,edge);
         string title=view switch {
-            View.Yard=>"Shipyard",View.Log=>"Field log",View.Cast=>"Line depth",
+            View.Yard=>"Shipyard",View.Guide=>"Lure guide",View.Log=>"Field log",View.Cast=>"Line depth",
             View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
         };
         if(view==View.Yard)Gear(7,32,12,50);
         else if(view==View.Tank)Gear(2,32,12,50);
-        else if(view==View.Log)Icon(102,36,15,42);
+        else if(view is View.Log or View.Guide)Icon(102,36,15,42);
         else if(view==View.Career)Icon(74,36,15,42);
         else Mark(view==View.Cast?2:5,34,15,44);
         Text(title,93,20,Paper,316,1.28f);
@@ -146,8 +146,8 @@ internal sealed partial class Voyage
                     if(rect.Contains(mouse))tip=id<15?FishingPools.Areas[id/3][id%3].Rule:seen?Sea.Species[id].Note:null;
                 }
                 int found=Enumerable.Range(0,18).Count(i=>Read("seen"+i)!="");
-                Gauge(310,519,190,found/18f);
-                Text($"{found}/18 recorded",518,514,Aqua,218);
+                Gauge(212,519,128,found/18f);
+                Text($"{found}/18 recorded",358,514,Aqua,188);
                 break;
             case View.Cast:
                 Box(31,91,646,396,Gold);
@@ -217,6 +217,35 @@ internal sealed partial class Voyage
                     Center(bio?(j==0?"Breed each night at sea":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
                 }
                 break;
+            case View.Guide:
+            {
+                Card(new(30,88,410,398));
+                Center("Pick a livewell species",235,104,380,Paper,1.1f);
+                for(int j=0;j<15;j++)
+                {
+                    var cell=commands[j].Rect;
+                    Card(cell,j==guideFish);
+                    Icon(j,cell.X+7,cell.Y+5,56);
+                    if(hover==j)tip=Sea.Species[j].Name;
+                }
+                Icon(guideFish,50,395,68);
+                Text(Sea.Species[guideFish].Name,132,397,Paper,282,1.13f);
+                Text(Cues[Diet[guideFish]],132,438,Aqua,280);
+                Center("Predators biting now",699,91,462,Paper,1.1f);
+                for(int a=0;a<5;a++)
+                {
+                    int y=134+a*71;
+                    var match=TargetFor(guideFish,a);
+                    Card(new(456,y,472,66),a==index);
+                    if(match!=null)Icon(match.Id,468,y+5,54);
+                    else Gear(3,469,y+7,50);
+                    Text(Sea.Areas[a]+(Rank<Sea.Gates[a]?$"  Lv {Sea.Gates[a]}":""),535,y+4,Dim,352,.88f);
+                    Text(match?.Name??"Beyond line reach",535,y+29,Paper,258);
+                    if(match!=null)Text($"{match.Depth} m",808,y+17,Aqua,108,1.08f);
+                }
+                Text("Keep two in the livewell to boost bites. The pair stays safe.",36,515,Dim,720);
+                break;
+            }
             case View.Tank:
             {
                 bool stocked=Pair>=0;
@@ -245,7 +274,7 @@ internal sealed partial class Voyage
                         Text(predator.Name,610,104,Paper,214,1.12f);
                         Text(Attracting?"ON":"OFF",850,106,Attracting?Aqua:Dim,66);
                         Text(AttractionOdds(predator),610,143,Aqua,304);
-                        Text($"At {WorkingDepth:0.#} m   /   No fish used",610,177,Dim,300,.92f);
+                        Text($"Line {WorkingDepth:0.#} m   /   Best {predator.Depth} m",610,177,Dim,300,.92f);
                     }
                     else
                     {
@@ -272,19 +301,24 @@ internal sealed partial class Voyage
                         Text(Count(j).ToString(),cell.X+39,cell.Y+40,commands[j].Enabled?Aqua:Dim,27,.83f);
                         if(hover==j)tip=$"{Sea.Species[j].Name}   {Count(j)} in backpack";
                     }
-                    Center("Pairs attract predators and",710,403,406,Aqua);
-                    Center("produce young while at sea.",710,435,406,Aqua);
+                    if(TargetFor(stock,index) is {} preview)
+                    {
+                        Icon(preview.Id,510,402,62);
+                        Text($"Lures {preview.Name}",588,398,Paper,320);
+                        Text(AttractionOdds(preview),588,437,Aqua,320);
+                    }
+                    else Center(stock<0?"Bring two matching fish":Departing?"Choose a region first":"No target in reach",710,423,396,Dim);
                 }
-                if(notice=="")Text(stocked?"Take fish to your backpack. Only the Ship Bin sells them.":"Only regular offshore species can breed.",36,515,Dim,724);
+                if(notice=="")Text(stocked?"The lure boosts bites. Both parents stay safe.":"Pick a pair to preview its lure.",36,515,Dim,508);
                 break;
             }
         }
-        if(notice!="")Text(notice,36,515,Gold,726);
+        if(notice!="")Text(notice,36,515,Gold,view==View.Tank?505:726);
         for(int i=0;i<commands.Count;i++)
         {
             var cmd=commands[i];
             if(view==View.Yard&&i<7||view==View.Career&&cmd.Label!="Back")continue;
-            if(view==View.Tank&&Pair<0&&i<15)continue;
+            if((view==View.Guide||view==View.Tank&&Pair<0)&&i<15)continue;
             var r=cmd.Rect;
             bool hot=cmd.Enabled&&i==focusIndex;
             if(view==View.Yard&&fitting>=0&&i==7)

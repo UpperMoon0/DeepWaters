@@ -235,7 +235,8 @@ public sealed partial class ModEntry
                 }
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
-                if(step==8){trip!.CheckTank(0);capture="Young";wait=5;step=121;return;}
+                if(step==8){Game1.setMousePosition(12,12);trip!.CheckLures();capture="Lures";step=123;wait=5;return;}
+                if(step==123){trip!.CheckTank(0);capture="Young";wait=5;step=121;return;}
                 if(step==121){trip!.CheckTank(1);capture="Pairs";wait=5;step=122;return;}
                 if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
                 if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
@@ -480,7 +481,23 @@ public sealed partial class ModEntry
                         capture="Report";step++;wait=8;break;
                     case 44:
                         Game1.activeClickableMenu.exitThisMenu();
-                        step=15;wait=30;break;
+                        step=125;wait=30;break;
+                    case 125:
+                        if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.lure"))throw new Exception("Fishing notes missing");
+                        Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
+                        step=126;wait=8;break;
+                    case 126:
+                        var journal=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
+                        for(int row=0;row<3;row++)journal.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Down);
+                        foreach(var key in new[]{Microsoft.Xna.Framework.Input.Keys.Enter,Microsoft.Xna.Framework.Input.Keys.N})
+                            journal.receiveKeyPress(key);
+                        capture="Notes";step=127;wait=6;break;
+                    case 127:
+                        ((GameMenu)Game1.activeClickableMenu).GetCurrentPage().receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Down);
+                        capture="Predators";step=128;wait=6;break;
+                    case 128:
+                        Game1.exitActiveMenu();
+                        step=15;wait=6;break;
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         player.experiencePoints[1]=15000;
@@ -794,6 +811,24 @@ internal sealed partial class Voyage
         if(selected!=1)throw new Exception("Shipyard directional navigation");
         Game1.setMousePosition(12,12);
         Accept();
+    }
+    internal void CheckLures()
+    {
+        Go(View.Tank);
+        int parent=Pair;
+        if(parent!=0||Predator()?.Id!=708||TargetFor(1,0)?.Id!=267)throw new Exception("Coastal preferences");
+        commands.Single(c=>c.Label=="Lure guide").Run();
+        for(int area=0;area<5;area++)
+        for(int fish=0;fish<15;fish++)
+        {
+            commands[fish].Run();
+            var target=TargetFor(guideFish,area);
+            if(target==null||target.Id==fish||target.Depth>Sea.Limit(Rank,Has(5))||!target.Active||guideFish!=fish)
+                throw new Exception($"Guide target {area}/{fish}");
+        }
+        Back();
+        if(view!=View.Tank||Pair!=parent)throw new Exception("Guide changed pair");
+        OpenGuide();
     }
     internal void CheckTank(int stage)
     {

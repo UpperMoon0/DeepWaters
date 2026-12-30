@@ -13,7 +13,7 @@ internal sealed partial class Voyage
     private static Rectangle YardSlot(int i)=>new(32+i%4*226,82+i/4*201,216,188);
     private void Actions()
     {
-        if(view is View.Chart or View.Deck)menuState=MenuState();
+        if(view is View.Chart or View.Deck or View.Tank)menuState=MenuState();
         commands.Clear();
         void Add(int x,int y,int w,string title,Action run,bool enabled=true) =>
             commands.Add(new(new Rectangle(x,y,w,42),title,run,enabled));
@@ -60,7 +60,8 @@ internal sealed partial class Voyage
                 BackButton();
                 break;
             case View.Log:
-                Add(36,505,196,page==0?"Next page  >":"<  Previous",()=>page=1-page);
+                Add(36,505,156,page==0?"Next  >":"<  Previous",()=>{page=1-page;Actions();});
+                Add(565,505,195,"Lure guide",OpenGuide);
                 BackButton();
                 break;
             case View.Cast:
@@ -74,7 +75,7 @@ internal sealed partial class Voyage
             case View.Tank:
                 if(Pair>=0)
                 {
-                    Add(559,222,314,Attracting?"Stop attracting":"Start attracting",()=>{
+                    Add(559,222,314,Attracting?"Turn lure off":"Turn lure on",()=>{
                         Write("chum",Attracting?"off":"on");
                         notice="";
                         Actions();
@@ -91,6 +92,15 @@ internal sealed partial class Voyage
                             ()=>{pairIndex=Array.IndexOf(Pairs,species);notice="";},Count(i)>=2));
                     }
                     Add(90,422,316,"Put 2 in livewell",Tank,SelectedPair>=0);
+                }
+                Add(565,505,195,"Lure guide",OpenGuide);
+                BackButton();
+                break;
+            case View.Guide:
+                for(int i=0;i<15;i++)
+                {
+                    int species=i;
+                    commands.Add(new(new(46+i%5*76,152+i/5*74,70,68),Sea.Species[i].Name,()=>guideFish=species,true));
                 }
                 BackButton();
                 break;
@@ -113,6 +123,7 @@ internal sealed partial class Voyage
 
     private void Back()
     {
+        if(view==View.Guide){Go(guideFrom);return;}
         if(view==View.Deck&&Departing){OpenChart();return;}
         if (view==View.Deck) {exitThisMenu();if(Game1.currentLocation.Name=="Beach")Game1.warpFarmer(ModEntry.Boat,24,18,2);}
         else Go(View.Deck);
@@ -127,7 +138,7 @@ internal sealed partial class Voyage
     }
     private bool Navigate(int dx,int dy)
     {
-        if(view is not (View.Deck or View.Yard or View.Tank))return false;
+        if(view is not (View.Deck or View.Yard or View.Tank or View.Guide))return false;
         var origin=commands[selected].Rect.Center;
         int best=int.MaxValue,next=selected;
         for(int i=0;i<commands.Count;i++)
@@ -141,6 +152,7 @@ internal sealed partial class Voyage
             best=along+across*2;
         }
         selected=next;
+        if(view==View.Guide&&selected<15)guideFish=selected;
         var r=commands[next].Rect;
         var pt=R(r.X+10,r.Y+10,1,1).Location;
         Game1.setMousePosition(pt.X,pt.Y);

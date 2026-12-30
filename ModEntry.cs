@@ -37,6 +37,7 @@ public sealed partial class ModEntry : Mod
         {
             api = helper.ModRegistry.GetApi<IValleySkills>("NsTut.ValleySkills")!;
             api.RegisterSkill(File.ReadAllText(Path.Combine(helper.DirectoryPath,"skills.json")), ModManifest.Name);
+            RegisterNotes();
         };
         InstallDock(helper);
         InstallCrew();
