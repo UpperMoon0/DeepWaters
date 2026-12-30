@@ -265,8 +265,18 @@ public sealed partial class ModEntry
                         if(location.Name!=Cabin||!location.isTilePassable(player.Tile))throw new Exception("Cabin warp "+location.Name);
                         capture="Room";step++;wait=8;break;
                     case 41:
-                        if(location is not StardewValley.Locations.DecoratableLocation||location.objects[Crate.Location.ToVector2()] is not StardewValley.Objects.Chest)
-                            throw new Exception("Native interior or chest missing");
+                        if(location is not StardewValley.Locations.DecoratableLocation||Bins(location).Single()!=new Rectangle(11,7,2,1))
+                            throw new Exception("Native interior or ship bin missing");
+                        // Recreate the tagged station from 0.8.2 and run the upgrade twice.
+                        var oldTile=new Vector2(11,7);
+                        location.furniture.Remove(location.furniture.Single(f=>f.ItemId==BinId));
+                        var oldChest=new StardewValley.Objects.Chest(true,oldTile);
+                        oldChest.modData[Station]="hold";
+                        location.objects.Add(oldTile,oldChest);
+                        Furnish(location);
+                        Furnish(location);
+                        if(location.objects.ContainsKey(oldTile)||Bins(location).Single().Location!=oldTile.ToPoint())
+                            throw new Exception("Ship bin migration");
                         player.setTileLocation(new Vector2(4,5));
                         if(!location.LowPriorityLeftClick(5*64+32,5*64+32,player))throw new Exception("Chair pickup");
                         step=61;wait=85;break;
@@ -285,9 +295,23 @@ public sealed partial class ModEntry
                     case 63:
                         if(location.Name!=Cabin||location.furniture.Count(f=>f.ItemId=="0")!=2||
                             !location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair on re-entry");
-                        step=41;
                         player.setTileLocation(new Vector2(10,7));
-                        Interact(Crate);
+                        if(!location.LowPriorityLeftClick(11*64+32,7*64+32,player))throw new Exception("Bin pickup");
+                        step=64;wait=80;break;
+                    case 64:
+                        var bin=player.Items.OfType<StardewValley.Objects.Furniture>().Single(f=>f.ItemId==BinId);
+                        var home=Game1.getLocationFromName("FarmHouse");
+                        Furnish(location);
+                        if(Bins(location).Any()||AtBin(player)||bin.canBePlacedHere(home,new Vector2(4,6))||
+                            bin.placementAction(home,4*64,6*64,player))throw new Exception("Bin restriction");
+                        if(!bin.canBePlacedHere(location,new Vector2(9,9))||!bin.placementAction(location,9*64,9*64,player))
+                            throw new Exception("Bin placement");
+                        player.Items[player.Items.ToList().IndexOf(bin)]=null;
+                        player.CurrentToolIndex=0;
+                        if(AtBin(player))throw new Exception("Old bin spot");
+                        player.setTileLocation(new Vector2(10,8));
+                        step=41;
+                        Interact(Bins(location).Single());
                         if(Game1.activeClickableMenu is not Ledger)throw new Exception("Hold");
                         capture="Hold";step++;wait=8;break;
                     case 42:
@@ -314,7 +338,7 @@ public sealed partial class ModEntry
                             if(e.IsMultipleOf(60))File.WriteAllText(file,$"Wake {location.Name} {Game1.Date.TotalDays} {Game1.activeClickableMenu} {Context.IsPlayerFree} {Game1.timeOfDay}");
                             return;
                         }
-                        if(location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
+                        if(Bins(location).Single()!=new Rectangle(9,9,2,1)||location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
                             throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
                         if(location.furniture.Count(f=>f.ItemId=="0")!=2||!location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair overnight");
                         trip=Active.Value;
@@ -397,15 +421,20 @@ public sealed partial class ModEntry
                         ((BobberBar)Game1.activeClickableMenu).distanceFromCatching=1.01f;
                         step++;break;
                     case 19:
-                        if(!rod.fishCaught) return;
-                        if(!Rarity.All[rareIndex].Landed) throw new Exception("Daily lock "+rareIndex);
-                        rod.doneHoldingFish(player);
+                        var target=Rarity.All[rareIndex];
+                        if(!rod.fishCaught&&player.Items.CountId("(O)"+target.ItemId)==0)
+                        {
+                            if(e.IsMultipleOf(60))File.WriteAllText(file,$"Awaiting {target.Name} landed={target.Landed} fishing={rod.isFishing} using={player.UsingTool} menu={Game1.activeClickableMenu}");
+                            return;
+                        }
+                        if(!target.Landed) throw new Exception("Daily lock "+rareIndex);
+                        if(rod.fishCaught)rod.doneHoldingFish(player);
                         step++;wait=25;break;
                     case 20:
                         var landed=Rarity.All[rareIndex];
                         if(player.Items.CountId("(O)"+landed.ItemId)<1 || landed.Available) throw new Exception("Delivery "+landed.Name);
                         if(++rareIndex<3) {step=16; break;}
-                        File.WriteAllText(file,"PASS furniture, cabin, overnight, hold, settlement, "+caught+" and three rare catches");
+                        File.WriteAllText(file,"PASS ship bin migration, cabin-only placement, furniture, cabin, overnight, hold, settlement, "+caught+" and three rare catches");
                         Game1.game1.Exit();break;
                 }
             }

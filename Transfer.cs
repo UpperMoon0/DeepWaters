@@ -46,7 +46,7 @@ public sealed partial class ModEntry
             if(data.TryGetValue(key,out var reply)&&reply.StartsWith(ticket.Token,StringComparison.Ordinal))continue;
             var cmd=ticket.Order;
             bool accepted=false;
-            if(cmd.Action=="deposit"&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID)
+            if(cmd.Action=="deposit"&&AtBin(f)&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID)
                 &&cmd.Count is >0 and <=999&&cmd.Quality is 0 or 1 or 2 or 4
                 &&ticket.Items.GetValueOrDefault(cmd.Item)==cmd.Count
                 &&ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality) is StardewValley.Object fish&&Ledger.Sellable(fish))

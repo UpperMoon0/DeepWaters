@@ -11,16 +11,49 @@ namespace DeepWaters;
 public sealed partial class ModEntry
 {
     private const string Furnished=Sea.Key+"furnished",Station=Sea.Key+"station";
-    private static readonly Rectangle Helm=new(6,5,2,2),Crate=new(11,7,1,1);
+    private static readonly Rectangle Helm=new(6,5,2,2);
+    private const string BinId="NsTut_DeepWaters_ShipBin", BinTexture="Mods_NsTut_DeepWaters_ShipBin";
+    private static Rectangle BinArea(Furniture bin)=>new((int)bin.TileLocation.X,(int)bin.TileLocation.Y,2,1);
+    private static IEnumerable<Rectangle> Bins(GameLocation room)=>room.furniture.Where(f=>f.ItemId==BinId).Select(BinArea);
+    private static bool AtBin(Farmer farmer)=>farmer.currentLocation is {Name:Cabin} room&&Bins(room).Any(area=>Close(farmer,area));
+
+    // Both the placement preview and the final furniture placement call this check.
+    private static bool CabinOnly(Furniture __instance,GameLocation location,ref int __result)
+    {
+        if(__instance.ItemId!=BinId||location.Name==Cabin)return true;
+        __result=1;
+        return false;
+    }
+
+    private static bool BlockTableDisplay(Item dropInItem,ref bool __result)
+    {
+        if(dropInItem is not Furniture {ItemId:BinId})return true;
+        __result=false;
+        return false;
+    }
+
     private static Rectangle Bunk=>Game1.currentLocation.furniture.OfType<BedFurniture>().FirstOrDefault() is {} bed
         ?new((int)bed.TileLocation.X,(int)bed.TileLocation.Y,bed.getTilesWide(),bed.getTilesHigh()):Rectangle.Empty;
+
+    private static void DrawBinShadow(Furniture __instance,SpriteBatch spriteBatch,float alpha)
+    {
+        if(!Furniture.isDrawingLocationFurniture||__instance.ItemId!=BinId||__instance.isTemporarilyInvisible)return;
+        var box=__instance.GetBoundingBox();
+        var foot=Game1.GlobalToLocal(Game1.viewport,new Vector2(box.Center.X,box.Bottom-8)).ToPoint();
+        // Sit above rugs and below the furniture, anchored to the collision footprint.
+        float layer=(box.Bottom-12)/10000f;
+        spriteBatch.Draw(Game1.shadowTexture,new Rectangle(foot.X-84,foot.Y-24,168,48),
+            null,Color.White*alpha,0f,Vector2.Zero,SpriteEffects.None,layer);
+        spriteBatch.Draw(Game1.staminaRect,new Rectangle(foot.X-60,foot.Y,120,12),
+            null,new Color(48,20,30)*(.38f*alpha),0f,Vector2.Zero,SpriteEffects.None,layer);
+    }
 
     private static void Interact(Rectangle area)
     {
         var room=Game1.currentLocation;
         if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
         if(area==Helm)Active.Value.OpenDeck();
-        else if(area==Crate)Game1.activeClickableMenu=new Ledger(null);
+        else if(Bins(room).Contains(area))Game1.activeClickableMenu=new Ledger(null);
         else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
         {
             Game1.player.setTileLocation(bed.GetBedSpot().ToVector2());
@@ -31,7 +64,26 @@ public sealed partial class ModEntry
 
     private static void Furnish(GameLocation room)
     {
-        if(room.Name!=Cabin||!Context.IsMainPlayer||room.modData.ContainsKey(Furnished))return;
+        if(room.Name!=Cabin||!Context.IsMainPlayer)return;
+        if(room.modData.ContainsKey(Furnished))
+        {
+            // Only convert the old marked chest. Its absence never triggers a refill.
+            var oldTile=new Vector2(11,7);
+            if(room.objects.TryGetValue(oldTile,out var obj)&&obj is Chest chest&&
+                chest.modData.TryGetValue(Station,out var tag)&&tag=="hold"&&!chest.Items.Any(i=>i!=null))
+            {
+                var bin=ItemRegistry.Create<Furniture>("(F)"+BinId);
+                room.objects.Remove(oldTile);
+                var spots=from y in Enumerable.Range(4,7) from x in Enumerable.Range(1,11)
+                          let tile=new Vector2(x,y) orderby Vector2.DistanceSquared(tile,oldTile)
+                          where bin.canBePlacedHere(room,tile) select tile;
+                var spot=spots.FirstOrDefault();
+                if(spot==Vector2.Zero)
+                    Game1.createItemDebris(bin,oldTile*64,2,room);
+                else Place(BinId,(int)spot.X,(int)spot.Y);
+            }
+            return;
+        }
         // Retire only fixtures placed by the old cabin. Never refill empty tiles.
         var legacy=room.furniture.Where(f=>f.modData.ContainsKey(Sea.Key+"fixture")).ToList();
         bool upgrade=legacy.Count!=0;
@@ -53,11 +105,7 @@ public sealed partial class ModEntry
         var table=Place("1120",Helm.X,Helm.Y);
         table.SetHeldObject(ItemRegistry.Create<Furniture>("(F)1367"));
         table.modData[Station]="helm";
-        var tile=Crate.Location.ToVector2();
-        var hold=new Chest(true,tile);
-        hold.playerChoiceColor.Value=new Color(61,139,198);
-        hold.modData[Station]="hold";
-        room.objects.Add(tile,hold);
+        Place(BinId,11,7);
         Place("1673",2,1);
         Place("1673",10,1);
         Place("1676",6,1);
@@ -80,26 +128,36 @@ public sealed partial class ModEntry
 
     private void InstallCabin()
     {
+        Helper.Events.Content.AssetRequested+=(_,e)=>{
+            if(e.NameWithoutLocale.IsEquivalentTo(BinTexture))
+                e.LoadFromModFile<Texture2D>("assets/ship-bin.png",StardewModdingAPI.Events.AssetLoadPriority.Exclusive);
+            if(e.NameWithoutLocale.IsEquivalentTo("Data/Furniture"))
+                e.Edit(a=>a.AsDictionary<string,string>().Data[BinId]=
+                    $"Tidefin Ship Bin/decor/2 2/2 1/1/0/0/Ship Bin/0/{BinTexture}");
+        };
         var harmony=new HarmonyLib.Harmony(ModManifest.UniqueID);
-        foreach(var (type,method) in new[]{
-            (typeof(Chest),nameof(Chest.performToolAction)),
-            (typeof(Chest),nameof(Chest.performObjectDropInAction)),
-            (typeof(Furniture),nameof(Furniture.clicked)),
-            (typeof(Furniture),nameof(Furniture.canBeRemoved))})
-            harmony.Patch(HarmonyLib.AccessTools.Method(type,method),prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),nameof(KeepStation)));
+        void Guard(string method,string prefix)=>harmony.Patch(HarmonyLib.AccessTools.Method(typeof(Furniture),method),
+            prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),prefix));
+        harmony.Patch(HarmonyLib.AccessTools.Method(typeof(Furniture),nameof(Furniture.draw),
+            new[]{typeof(SpriteBatch),typeof(int),typeof(int),typeof(float)}),
+            prefix:new HarmonyLib.HarmonyMethod(typeof(ModEntry),nameof(DrawBinShadow)));
+        Guard(nameof(Furniture.clicked),nameof(KeepStation));
+        Guard(nameof(Furniture.canBeRemoved),nameof(KeepStation));
+        Guard(nameof(Furniture.GetAdditionalFurniturePlacementStatus),nameof(CabinOnly));
+        Guard(nameof(Furniture.performObjectDropInAction),nameof(BlockTableDisplay));
         Helper.Events.GameLoop.DayStarted+=(_,_)=>{
             if(Context.IsMainPlayer)Furnish(Game1.getLocationFromName(Cabin));
         };
         Helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin||!e.Button.IsActionButton()||Helper.Input.IsSuppressed(e.Button))return;
             var tile=e.Button==SButton.MouseRight?e.Cursor.Tile.ToPoint():Game1.player.GetGrabTile().ToPoint();
-            foreach(var area in new[]{Helm,Crate,Bunk})
+            foreach(var area in Bins(Game1.currentLocation).Append(Helm).Append(Bunk))
                 if(!area.IsEmpty&&Near(area)&&area.Contains(tile))
                 {Helper.Input.Suppress(e.Button);Interact(area);return;}
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin)return;
-            string? hint=Near(Helm)?"Model ship   /   Navigation and return":Near(Crate)?"Blue chest   /   Sell fish on return":null;
+            string? hint=Near(Helm)?"Model ship   /   Navigation and return":AtBin(Game1.player)?"Ship Bin   /   Sell fish on return":null;
             if(hint!=null)IClickableMenu.drawHoverText(e.SpriteBatch,hint,Game1.smallFont,overrideX:12,overrideY:90);
         };
     }

@@ -187,7 +187,7 @@ public sealed partial class ModEntry
         switch(cmd.Action)
         {
             case "deposit":
-                if(f!=Game1.player||map.Name!=Cabin||!Close(f,Crate)||cmd.Arg<0||cmd.Arg>=f.Items.Count
+                if(f!=Game1.player||!AtBin(f)||cmd.Arg<0||cmd.Arg>=f.Items.Count
                     ||f.Items[cmd.Arg] is not StardewValley.Object fish||!Ledger.Sellable(fish)
                     ||fish.QualifiedItemId!=cmd.Item||fish.Quality!=cmd.Quality||fish.Stack!=cmd.Count||fish.Stack<=0)return;
                 if(Pack(f,fish))f.Items[cmd.Arg]=null;
