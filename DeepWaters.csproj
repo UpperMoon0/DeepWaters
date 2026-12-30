@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.8.3</Version>
+    <Version>0.8.4</Version>
     <TargetFramework>net6.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -13,7 +13,7 @@
     <Compile Remove="checks/**/*.cs" />
     <Compile Include="checks/**/*.cs" Condition="'$(SandboxChecks)' == 'true'" />
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
-    <None Update="manifest.json;skills.json;assets/*.png;assets/*.tmx;assets/*.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="manifest.json;skills.json;assets/*.png;assets/chart.json;assets/*.tmx;assets/*.wav" CopyToOutputDirectory="PreserveNewest" />
     <None Update="assets/cabin.png;assets/helm.png;assets/hold.png" CopyToOutputDirectory="Never" />
   </ItemGroup>
 </Project>

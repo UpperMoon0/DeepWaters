@@ -45,6 +45,7 @@ internal sealed partial class Voyage
         Box(-5,-5,970,580,Ink);
         Box(-2,-2,964,574,Gold);
         Box(0,0,960,570,Ink);
+        if(view==View.Chart){DrawChart(b);drawMouse(b);return;}
         Box(5,5,950,55,Panel);
         string title=view switch {
             View.Deck=>"Tidefin",View.Yard=>"Shipyard",View.Log=>"Field log",View.Chart=>"Sea chart",
@@ -87,23 +88,6 @@ internal sealed partial class Voyage
                 if (Giant) Box(392,80,530,35,Ink*.85f);
                 if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",406,86,Gold,500);
                 if (notice=="") Text($"{(ModEntry.AtHelm?"Captain":"Crew")}   /   {ModEntry.Trip.Crew.Count} aboard      Tab to select    Enter to use    Esc to close",38,519,Dim,656);
-                break;
-            case View.Chart:
-                Text(Sea.Areas[region],326,80,Gold);
-                for(int i=0;i<3;i++)
-                {
-                    int n=region*3+i, y=112+i*94;
-                    var site=sites[n];
-                    Box(310,y,614,79,Panel);
-                    Text($"{(char)('A'+i)}    {new[]{"Calm","Steady","Rough","Storm"}[CurrentAt(site)]} current",332,y+10,Paper);
-                    bool wake=Rank>=20 && Read("giant")!=day.ToString() && n==(track+1)*3+Trail;
-                    string school=Has(3)?Sea.Species[region*3+site.School].Name:Sea.Depth(region,site.School)+" m";
-                    Text((wake?"Wake!   ":"")+(site.Wreck?"Wreck    ":"")+"School  "+school,332,y+42,Aqua,410);
-                }
-                if(Rank==20) Text(Read("giant")==day.ToString()?"Giant recorded today.":track==3?
-                    $"Giant at Abyss {(char)('A'+Trail)}. Fish at 285 m. Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}":
-                    $"Follow the wake to {Sea.Areas[track+1]} {(char)('A'+Trail)}. Choose Track wake on deck.  {track}/3",36,421,Gold);
-                Text(Game1.isRaining?"Rain adds one current level before hull protection.":"Sites change each morning. Sailing costs energy.",36,514,Dim,680);
                 break;
             case View.Yard:
                 for(int i=0;i<Sea.Parts.Length;i++)

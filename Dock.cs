@@ -132,7 +132,7 @@ public sealed partial class ModEntry
         if(!Built) { OfferDelivery(); return; }
         if(api.GetLevel("Fishing")<11) { Game1.showRedMessage("Reach Fishing level 11 to sail.");return; }
         if(!Game1.player.Items.Any(i=>i is FishingRod)) { Game1.showRedMessage("Bring a fishing rod to board.");return; }
-        if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenDeck();
+        if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
         else Send("join");
     }
 

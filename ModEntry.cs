@@ -54,6 +54,8 @@ public sealed partial class ModEntry : Mod
             {
                 DisplayName="Tidefin Cabin",CreateOnLoad=new() {Type=typeof(StardewValley.Locations.DecoratableLocation).FullName,MapPath=Helper.ModContent.GetInternalAssetName("assets/Cabin.tmx").BaseName}
             });
+        if(e.NameWithoutLocale.IsEquivalentTo(ChartLayout.WaterAsset))
+            e.LoadFrom(()=>Helper.Data.ReadJsonFile<ChartLayout>("assets/chart.json")!.RenderWater(),AssetLoadPriority.Exclusive);
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Fish"))
             e.Edit(a=>{
                 var fish=a.AsDictionary<string,string>().Data;

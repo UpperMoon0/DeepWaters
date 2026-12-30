@@ -35,7 +35,7 @@ Offshore, the water changes color by region. The Tidefin rocks gently as waves p
 
 There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
-1. Choose **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
+1. Choose **Ship menu** and then **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
@@ -44,6 +44,18 @@ Each farm gets 15 sites with new currents, schools and a wreck each day. Rain st
 ## Cabin layout
 
 The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. Existing cabins automatically exchange the old blue station chest for the new bin.
+
+## Sea chart
+
+Board at the pier or use the model ship in the cabin to open the chart. Pick a region, compare its three sites, then confirm the crossing. The first passage to Coastal Waters A is free. The captain sets the shared course. Crew members can inspect the map and board at the current site. Select the home port to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
+
+### Editing the chart
+
+Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a 672 × 448 canvas with its origin at the top left.
+
+- Each character in **Water** selects a color from **Palette**, starting at 0. Keep all rows the same length. The renderer blends the boundaries and overlays the animated sea.
+- **Landmarks** are drawn in list order. Add a transparent square PNG named `assets/map-<sprite>.png` and a row with its sprite name, top-left X and Y, size and area. Multiple landmarks can link to one area. Use area -1 for the return port.
+- **Regions** sets one pin center per area. **Port** sets the pier route origin. Labels, route dots, player position and hitboxes follow these coordinates. IDs 0 through 4 follow the order in Sea.cs. Adding a new playable region also requires its gameplay data, unlock and sites.
 
 ## Overnight expeditions and co-op
 
@@ -86,4 +98,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.3 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.4 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

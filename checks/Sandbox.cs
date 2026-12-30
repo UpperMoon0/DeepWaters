@@ -346,7 +346,10 @@ public sealed partial class ModEntry
                         player.setTileLocation(new Vector2(7,7));
                         Interact(Helm);
                         if(Game1.activeClickableMenu!=trip)throw new Exception("Helm");
-                        Game1.exitActiveMenu();
+                        trip.ChartTrip(1,1);
+                        step=65;wait=45;break;
+                    case 65:
+                        if(location.Name!=Boat||Trip.Site!=4)throw new Exception("Cabin crossing");
                         var settled=Trip;
                         Send("return");
                         Settle(settled);
@@ -471,7 +474,23 @@ internal sealed partial class Voyage
         Go(View.Deck);
         commands.Single(c=>c.Label.StartsWith("Boat motion")).Run();
     }
-    internal void Launch()=>FishFromDeck();
+    private void ClickMap(int command)
+    {
+        var pt=commands[command].Rect.Center;
+        var pos=R(pt.X,pt.Y,1,1);
+        receiveLeftClick(pos.X,pos.Y);
+    }
+    internal void ChartTrip(int area,int site)
+    {
+        if(view!=View.Chart)throw new Exception("Chart did not open");
+        int start=index,n=chart!.Regions.Length;
+        ClickMap(Array.FindIndex(chart.Regions,p=>p.Area==area));
+        ClickMap(n+site);
+        if(index!=start||destinationSite!=area*3+site)throw new Exception("Route preview");
+        ClickMap(n+3);
+        if(index!=area*3+site||ModEntry.Trip.Site!=index)throw new Exception("Sailing");
+    }
+    internal void Launch(){OpenChart();ChartTrip(2,0);}
     internal void Return()=>Ashore();
     internal void Check(FishingRod rod)
     {
@@ -488,6 +507,9 @@ internal sealed partial class Voyage
         }
         Player.experiencePoints[1]=20000;
         Check(MaxDepth==15 && Rank==11,"first trip");
+        Check(view==View.Chart&&Departing,"boarding chart");
+        ClickMap(1);
+        Check(!commands[chart!.Regions.Length+3].Enabled,"locked route");
         Sail(3); Buy(1);
         Check(index==0 && !Has(1),"rank gates");
         Player.experiencePoints[1]=87500;
@@ -551,6 +573,7 @@ internal sealed partial class Voyage
         var mode=(View)(i-1);
 
         Go(mode);
+        if(mode==View.Chart){ClickMap(3);ClickMap(chart!.Regions.Length+1);}
         return mode.ToString();
     }
 }

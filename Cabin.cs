@@ -52,7 +52,7 @@ public sealed partial class ModEntry
     {
         var room=Game1.currentLocation;
         if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
-        if(area==Helm)Active.Value.OpenDeck();
+        if(area==Helm)Active.Value.OpenChart();
         else if(Bins(room).Contains(area))Game1.activeClickableMenu=new Ledger(null);
         else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
         {

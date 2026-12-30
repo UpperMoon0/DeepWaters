@@ -101,7 +101,7 @@ public sealed partial class ModEntry
                     if(!aboard)
                     {
                         if(resume.Value)Game1.warpFarmer(Cabin,4,8,1);
-                        else Active.Value.OpenDeck();
+                        else Active.Value.OpenChart();
                     }
                 }
                 PayPassage();
@@ -179,7 +179,7 @@ public sealed partial class ModEntry
             if(f==Game1.player)
             {
                 resume.Value=false;
-                (Active.Value=new Voyage(api,Helper)).OpenDeck();
+                (Active.Value=new Voyage(api,Helper)).OpenChart();
             }
             return;
         }

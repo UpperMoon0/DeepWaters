@@ -17,7 +17,7 @@ internal sealed partial class Voyage : IClickableMenu
     private readonly Site[] sites;
     private readonly int day;
     private int pairIndex;
-    private int index, selected, region, page, track, pose=2;
+    private int index, selected, page, track, pose=2;
     private float clock, depth=8, deckX=487;
     private string notice = "";
 
@@ -67,6 +67,7 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Go(View target,string message="")
     {
+        if(target==View.Chart)destinationSite=index;
         view=target;
         selected=0;
         notice=message;
@@ -96,7 +97,13 @@ internal sealed partial class Voyage : IClickableMenu
             if (n>0) Write("net"+index,day);
             result+=n==0 ? " Backpack full. Net empty." : $" Netted {n} minnow(s).";
         }
+        bool toDeck=view==View.Chart&&Game1.activeClickableMenu==this&&ModEntry.AtHelm&&destinationSite==destination;
         Go(View.Deck,result);
+        if(toDeck)
+        {
+            Game1.addHUDMessage(new HUDMessage(result));
+            FishFromDeck();
+        }
     }
 
     private void Buy(int part)

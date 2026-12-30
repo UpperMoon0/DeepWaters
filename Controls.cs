@@ -19,7 +19,7 @@ internal sealed partial class Voyage
         {
             case View.Deck:
                 Add(36,389,165,"Depth",Cast);
-                Add(216,389,165,"Chart",()=>{ region=Here.Area; Go(View.Chart); });
+                Add(216,389,165,"Chart",OpenChart);
                 Add(396,389,165,"Shipyard",()=>Go(View.Yard));
                 Add(576,389,165,"Field log",()=>Go(View.Log));
                 Add(756,389,165,"Return crew",Ashore);
@@ -38,18 +38,7 @@ internal sealed partial class Voyage
                 });
                 break;
             case View.Chart:
-                for (int i=0;i<5;i++)
-                {
-                    int r=i;
-                    bool open=Rank>=Sea.Gates[i];
-                    Add(35,95+65*i,245,open?Sea.Areas[i]:"Fishing "+Sea.Gates[i],()=>{region=r;Actions();},open);
-                }
-                for (int i=0;i<3;i++)
-                {
-                    int dest=region*3+i;
-                    Add(754,125+94*i,150,dest==index?"Here":$"Sail  (-{Energy(sites[dest])})",()=>Sail(dest),dest!=index);
-                }
-                BackButton();
+                ChartActions();
                 break;
             case View.Yard:
                 for (int i=0;i<Sea.Parts.Length;i++)
@@ -128,13 +117,19 @@ internal sealed partial class Voyage
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         var p=Local(x,y);
+        if(view==View.Chart)
+        {
+            int hit=ChartHit(p);
+            if(hit>=0){selected=hit;Accept();}
+            return;
+        }
         for (int i=0;i<commands.Count;i++)
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
         if (view==View.Cast && p.X is >38 and <675)
             depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
         if (view==View.Deck && p.Y is >132 and <285)
         {
-            if (p.X is >=196 and <=375) { region=Here.Area; Go(View.Chart); }
+            if (p.X is >=196 and <=375) OpenChart();
             else if (Has(2) && p.X is >=552 and <=608) Go(View.Tank);
             else if (Has(5) && p.X is >=610 and <=666) Cast();
             else deckX=Math.Clamp(p.X,385,637);
@@ -153,8 +148,8 @@ internal sealed partial class Voyage
         {
             case Buttons.B: Back(); break;
             case Buttons.A: Accept(); break;
-            case Buttons.DPadRight: case Buttons.RightShoulder: Move(1); break;
-            case Buttons.DPadLeft: case Buttons.LeftShoulder: Move(-1); break;
+            case Buttons.DPadDown: case Buttons.DPadRight: case Buttons.RightShoulder: Move(1); break;
+            case Buttons.DPadUp: case Buttons.DPadLeft: case Buttons.LeftShoulder: Move(-1); break;
         }
     }
 }
