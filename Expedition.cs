@@ -129,11 +129,24 @@ public sealed partial class ModEntry
                     Active.Value=new Voyage(api,Helper);
                     if(!aboard)
                     {
-                        if(resume.Value&&trip.Area>=0)Game1.warpFarmer(Cabin,4,8,1);
+                        if(trip.Area>=0)
+                        {
+                            if(resume.Value)Game1.warpFarmer(Cabin,4,8,1);
+                            else Game1.warpFarmer(Boat,24,18,2);
+                        }
                         else Active.Value.OpenChart();
                     }
                 }
                 Active.Value.SyncSite(trip.Area);
+                // Accepted departures and late joins carry EVERY passenger
+                // from the pier onto the deck, even without a fishing rod or
+                // when another menu delayed the physical warp by a tick.
+                if(trip.Area>=0&&!aboard&&Game1.currentLocation.Name=="Beach"&&Game1.locationRequest==null
+                    &&!player.UsingTool&&(Context.IsPlayerFree||Game1.activeClickableMenu==Active.Value))
+                {
+                    if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
+                    Game1.warpFarmer(Boat,24,18,2);
+                }
                 resume.Value=false;
                 return;
             }
@@ -200,9 +213,10 @@ public sealed partial class ModEntry
             return;
         }
         if(!Built)return;
+        RefreshConstructionUnlock();
         if(cmd.Action=="join")
         {
-            if(!pier||Level(f)<11||!f.Items.Any(i=>i is FishingRod)||trip.Includes(id))return;
+            if(!pier||trip.Includes(id))return;
             if(data.ContainsKey(Receipt+id)){Notice(f,"Close your last trip report first.");return;}
             if(trip.Crew.Count==0)trip=new(){Region=-1,Id=Guid.NewGuid().ToString("N"),Started=Game1.Date.TotalDays};
             trip.Crew.Add(id);
@@ -250,14 +264,14 @@ public sealed partial class ModEntry
             case "buy":
                 if(cmd.Arg<0||cmd.Arg>=Sea.Parts.Length||Shared("part"+cmd.Arg)=="1")return;
                 var part=Sea.Parts[cmd.Arg];
-                if(Level(f)<part.Rank||f.Money<part.Cost)return;
+                if(FarmRank<part.Rank||f.Money<part.Cost)return;
                 f._money-=part.Cost;
                 data[Sea.Key+"part"+cmd.Arg]="1";
                 Notice(f,part.Name+" installed.");
                 break;
             case "sail":
                 if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool)){Notice(f,"Wait for everyone to reel in.");return;}
-                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||Level(f)<Sea.Gates[cmd.Arg])return;
+                if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||!RouteUnlocked(cmd.Arg))return;
                 int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
                 PreserveLegacyFare(trip);
                 var prior=PendingFare(id);

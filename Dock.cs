@@ -41,7 +41,7 @@ public sealed partial class ModEntry
             mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
             var b=e.SpriteBatch;
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
-            if(!ClearBerth(Game1.currentLocation)||Trip.Crew.Count>0)
+            if(!ClearBerth(Game1.currentLocation)||(Trip.Crew.Count>0&&Trip.Area>=0))
             {
                 b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
                 return;
@@ -132,8 +132,6 @@ public sealed partial class ModEntry
         Learn("pier");
         if(!Built) { OfferDelivery(); return; }
         Learn("board");
-        if(api.GetLevel("Fishing")<11) { Game1.showRedMessage("Reach Fishing level 11 to sail.");return; }
-        if(!Game1.player.Items.Any(i=>i is FishingRod)) { Game1.showRedMessage("Bring a fishing rod to board.");return; }
         if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
         else Send("join");
     }

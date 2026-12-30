@@ -75,7 +75,7 @@ public sealed partial class ModEntry
             if(i==1&&Game1.activeClickableMenu is CharacterCustomization){p.Name="Mate";p.isCustomized.Value=true;Game1.exitActiveMenu();}
             if(stage[i]==0&&Context.IsPlayerFree)
             {
-                p.fishingLevel.Value=i==1?10:0;p.experiencePoints[1]=i==1?15000:0;p.Items[0]=new FishingRod(3);
+                p.fishingLevel.Value=i==1?10:0;p.experiencePoints[1]=i==1?31500:0;p.Items[0]=null;
                 p.Items[1]=ItemRegistry.Create("(O)"+Sea.Id(0),i+1,2);
                 Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
             }
@@ -108,6 +108,7 @@ public sealed partial class ModEntry
                 }
                 if(i==1&&buildPhase[i]==0&&ReadBuild("(O)388")==42)
                 {
+                    if(FarmRank<13)throw new Exception("Qualifying farmhand's route unlock was not shared");
                     p.fishingLevel.Value=0;p.experiencePoints[1]=0;
                     p.Items[2]=ItemRegistry.Create("(O)388",158);
                     p.Items[3]=ItemRegistry.Create("(O)709",50);
@@ -171,23 +172,14 @@ public sealed partial class ModEntry
                     Game1.MasterPlayer.modData.Remove(BuiltKey);
                     MigrateBoat();
                     if(!Built)throw new Exception("Legacy farmhand boat was not migrated");
-                    UsePier();
-                    if(Active.Value!=null)throw new Exception("Unqualified host boarded");
+                    if(FarmRank<13||!RouteUnlocked(1)||RouteUnlocked(2))throw new Exception("Persisted farm route gates");
                     p.useSeparateWallets=true;
                     buildPhase[0]=4;Log("mixed-level construction and both wallets OK");
                 }
                 return;
             }
-            if(stage[i]==1&&Built&&buildPhase.All(phase=>phase==4))
-            {
-                // Individual boarding still requires Fishing 11.
-                if(Level(p)<11){
-                    if(i==1)p.modData.Remove(Sea.Key+"seen-migration-fixture");
-                    UsePier();
-                    if(Active.Value!=null||Trip.Includes(p.UniqueMultiplayerID))throw new Exception("Unqualified boarding");
-                    p.fishingLevel.Value=10;p.experiencePoints[1]=40000;
-                }
-            }
+            if(stage[i]==1&&Built&&buildPhase.All(phase=>phase==4)&&i==1)
+                p.modData.Remove(Sea.Key+"seen-migration-fixture");
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {
                 if(i==0&&stage[1]!=21)return;
@@ -205,7 +197,27 @@ public sealed partial class ModEntry
             if(stage[i]==22&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
             {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]=2;return;}
             if(stage[i]==2&&Active.Value!=null&&stage[1]!=21&&stage[1]!=22&&Trip.Crew.Count==2)
-            {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,10,7,2);stage[i]++;return;}
+            {
+                if(Level(p)!=0||p.Items.Any(it=>it is FishingRod)||!Trip.Includes(p.UniqueMultiplayerID))
+                    throw new Exception("Expected rodless novice in crew");
+                if(i==0)
+                {
+                    if(!AtHelm||!RouteUnlocked(0)||!RouteUnlocked(1)||RouteUnlocked(2))
+                        throw new Exception("Shared route progression");
+                    Send("sail",2);
+                    if(Trip.Area>=0)throw new Exception("Locked route accepted");
+                    Send("sail",0);
+                }
+                stage[i]=26;return;
+            }
+            if(stage[i]==26&&Trip.Area==0&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
+            {
+                Log("Rodless novice physically boarded at shared destination");
+                // Keep the host below Fishing 10 throughout the voyage;
+                // farmhand can later improve personal depth for the sleep test.
+                if(i==1){p.fishingLevel.Value=10;p.experiencePoints[1]=40000;}
+                Game1.warpFarmer(Cabin,10,7,2);stage[i]=3;return;
+            }
             if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
             if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null&&!TransferPending)
@@ -240,6 +252,7 @@ public sealed partial class ModEntry
             {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",1);stage[i]=5;return;}
             if(stage[i]==5&&Trip.Area==1&&Active.Value?.Region==1)
             {
+                if(i==0&&Level(p)!=0)throw new Exception("Novice captain lost personal rank");
                 Log("route OK");
                 if(i==0){Active.Value.OpenDeck();stage[i]=16;}
                 else stage[i]++;

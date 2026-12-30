@@ -357,11 +357,18 @@ public sealed partial class ModEntry
                         AdvanceBuild(Game1.Date.TotalDays+1);
                     }
                     if(!Built || Game1.player.Money!=1000 || inventory.CountId("(O)388")!=0) throw new Exception("Construction");
+                    var localPlayer=Game1.player;
+                    localPlayer.fishingLevel.Value=0;
+                    localPlayer.experiencePoints[1]=0;
+                    localPlayer.Items[0]=null;
                     UsePier();
-                    if(Active.Value!=null) throw new Exception("Early boarding");
-                    Game1.player.experiencePoints[1]=xp;
-                    UsePier();
-                    trip=Active.Value ?? throw new Exception("Boarding");
+                    trip=Active.Value ?? throw new Exception("Completed boat should permit rodless novice boarding");
+                    if(!Trip.Includes(localPlayer.UniqueMultiplayerID)||!RouteUnlocked(0))
+                        throw new Exception("Completed boat coast access");
+                    localPlayer.Items[0]=rod;
+                    localPlayer.fishingLevel.Value=10;
+                    localPlayer.experiencePoints[1]=xp;
+                    RefreshConstructionUnlock();
                     if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
                     {
                         Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));

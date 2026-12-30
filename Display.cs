@@ -108,7 +108,7 @@ internal sealed partial class Voyage
                     var part=Sea.Parts[i];
                     var slot=YardSlot(i);
                     int x=slot.X,y=slot.Y,mid=slot.Center.X;
-                    bool installed=Has(i),locked=Rank<part.Rank;
+                    bool installed=Has(i),locked=ModEntry.FarmRank<part.Rank;
                     bool focus=fitting==i||focusIndex==i&&commands[i].Enabled;
                     Card(slot,focus);
                     Gear(i,mid-46,y+4,92);
@@ -117,7 +117,7 @@ internal sealed partial class Voyage
                     Center(part.Name,mid,y+93,192,Paper,1.12f);
                     Center(part.Effect,mid,y+123,196,Dim,.87f);
                     if(!installed)Center(locked?$"Fishing {part.Rank}":$"{part.Cost:N0}g",mid,y+149,186,commands[i].Enabled?Aqua:Color.Firebrick,.94f);
-                    if(slot.Contains(mouse)&&!installed&&fitting<0)tip=locked?$"Unlock at Fishing {part.Rank}":commands[i].Enabled?$"Select {part.Name}":$"Need {part.Cost-Player.Money:N0}g more";
+                    if(slot.Contains(mouse)&&!installed&&fitting<0)tip=locked?$"Any farmer reaches Fishing {part.Rank}":commands[i].Enabled?$"Select {part.Name}":$"Need {part.Cost-Player.Money:N0}g more";
                 }
                 var summary=YardSlot(7);
                 Card(summary);
@@ -239,7 +239,7 @@ internal sealed partial class Voyage
                     Card(new(456,y,472,66),a==index);
                     if(match!=null)Icon(match.Id,468,y+5,54);
                     else Gear(3,469,y+7,50);
-                    Text(Sea.Areas[a]+(Rank<Sea.Gates[a]?$"  Lv {Sea.Gates[a]}":""),535,y+4,Dim,352,.88f);
+                    Text(Sea.Areas[a]+(!ModEntry.RouteUnlocked(a)?$"  Lv {Sea.Gates[a]}":""),535,y+4,Dim,352,.88f);
                     Text(match?.Name??"Beyond line reach",535,y+29,Paper,258);
                     if(match!=null)Text($"{match.Depth} m",808,y+17,Aqua,108,1.08f);
                 }

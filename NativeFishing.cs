@@ -70,16 +70,10 @@ internal sealed partial class Voyage
     private void FishFromDeck()
     {
         if(Departing){OpenChart();return;}
-        if (Player.CurrentTool is FishingRod training && training.UpgradeLevel==1 && Nearest(true)==3)
-        {
-            notice="Equip a stronger rod for a leviathan.";
-            return;
-        }
         if (Player.CurrentTool is not FishingRod)
         {
             int slot=Player.Items.ToList().FindIndex(i=>i is FishingRod);
-            if(slot<0) { notice="Bring a rod to fish.";return; }
-            Player.CurrentToolIndex=slot;
+            if(slot>=0)Player.CurrentToolIndex=slot;
         }
         Go(View.Deck);
         exitThisMenu();

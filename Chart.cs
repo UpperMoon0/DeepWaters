@@ -102,7 +102,7 @@ internal sealed partial class Voyage
     }
     private void ScrollList(int first)
     {
-        if(view!=View.Chart||Rank<Sea.Gates[DestinationArea])return;
+        if(view!=View.Chart||!ModEntry.RouteUnlocked(DestinationArea))return;
         firstFish=Math.Clamp(first,0,MaxFirst);
         Actions();
     }
@@ -150,7 +150,7 @@ internal sealed partial class Voyage
     }
     private void StepFish(int delta)
     {
-        if(Rank<Sea.Gates[DestinationArea])return;
+        if(!ModEntry.RouteUnlocked(DestinationArea))return;
         int n=chart!.Regions.Length;
         int len=ChartPool.Length;
         for(int i=1;i<=len;i++)
@@ -183,7 +183,7 @@ internal sealed partial class Voyage
             int area=pin.Area;
             Button(new(MapX+pin.X-51,MapY+pin.Y-39,102,78),Sea.Areas[area],()=>PickRegion(area));
         }
-        bool unlocked=Rank>=Sea.Gates[DestinationArea];
+        bool unlocked=ModEntry.RouteUnlocked(DestinationArea);
         for(int i=0;i<PageSize;i++)
         {
             int row=firstFish+i;
@@ -377,7 +377,7 @@ internal sealed partial class Voyage
             var pin=map.Regions[i];
             int x=MapX+pin.X,y=MapY+pin.Y;
             bool active=pin.Area==DestinationArea;
-            bool locked=Rank<Sea.Gates[pin.Area];
+            bool locked=!ModEntry.RouteUnlocked(pin.Area);
             if(!departing&&pin.Area==Here.Area)continue;
             Icon(locked?7:6,x-19,y-31,40);
             if(active||hover==i)
@@ -395,7 +395,7 @@ internal sealed partial class Voyage
         int area=DestinationArea;
         Label(Sea.Areas[area],791,35,238,brown,1.2f,true);
         int lineLimit=Sea.Limit(Rank,Has(5));
-        bool open=Rank>=Sea.Gates[area];
+        bool open=ModEntry.RouteUnlocked(area);
         string? tip=null;
         for(int dir=0;dir<2;dir++)
         {
@@ -440,8 +440,8 @@ internal sealed partial class Voyage
         {
             Inset(new(730,90,360,444),edge,pale);
             Icon(7,861,160,98);
-            Label($"Fishing level {Sea.Gates[area]}",752,278,316,brown,1.28f,true);
-            Label($"Your level    {Rank}",752,327,316,rust,1,true);
+            Label($"Farm Fishing {Sea.Gates[area]}",752,278,316,brown,1.28f,true);
+            Label($"Farm level    {ModEntry.FarmRank}",752,327,316,rust,1,true);
             for(int j=0;j<3;j++)b.Draw(icons,R(798+j*80,395,64,64),new Rectangle((area*3+j)*16,0,16,16),brown*.5f);
         }
         for(int k=count+5;k<count+8;k++)
@@ -466,7 +466,7 @@ internal sealed partial class Voyage
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];
-            tip=Sea.Areas[pin.Area]+(Rank<Sea.Gates[pin.Area]?$" (Fishing {Sea.Gates[pin.Area]})":"");
+            tip=Sea.Areas[pin.Area]+(!ModEntry.RouteUnlocked(pin.Area)?$" (Fishing {Sea.Gates[pin.Area]})":"");
         }
         if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
         if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";

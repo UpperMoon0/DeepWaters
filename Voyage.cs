@@ -105,7 +105,7 @@ internal sealed partial class Voyage : IClickableMenu
     private void Sail(int destination)
     {
         var site=sites[destination];
-        if (Rank<Sea.Gates[site.Area] || destination==index) return;
+        if (!ModEntry.RouteUnlocked(site.Area) || destination==index) return;
         int cost=Energy(destination);
         if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
         if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
@@ -142,7 +142,7 @@ internal sealed partial class Voyage : IClickableMenu
     private void Buy(int part)
     {
         var gear=Sea.Parts[part];
-        if (Has(part) || Rank<gear.Rank) return;
+        if (Has(part) || ModEntry.FarmRank<gear.Rank) return;
         if (Player.Money<gear.Cost) { notice="Not enough gold."; return; }
         ModEntry.Send("buy",part);
         Go(View.Yard);
@@ -167,14 +167,14 @@ internal sealed partial class Voyage : IClickableMenu
 
     private int Fish(int lane) => lane switch {3=>Boss,5=>Here.Area==0?4:(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
     private float LaneDepth(int lane) => lane switch {3=>285,5=>Floor*.38f,6=>142,_=>Pool[FishingPools.Row(lane)].Depth};
-    private (int,bool,bool,bool,bool) menuState;
-    private (int,bool,bool,bool,bool) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.AtHelm,Has(2),Has(5));
+    private (int,bool,bool,bool,bool,int) menuState;
+    private (int,bool,bool,bool,bool,int) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.AtHelm,Has(2),Has(5),ModEntry.FarmRank);
     public override void update(GameTime time)
     {
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
         if((view is View.Chart or View.Deck or View.Tank)&&MenuState()!=menuState)Actions();
-        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&Rank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
+        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&ModEntry.FarmRank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));
