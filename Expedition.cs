@@ -100,6 +100,13 @@ public sealed partial class ModEntry
             bool aboard=Aboard(Game1.currentLocation.Name);
             if(trip.Includes(id))
             {
+                // A reconnect or overnight reset can put a waiting sailor back
+                // home. Release that seat even when the pier is inaccessible.
+                if(!aboard && trip.Area<0 && Game1.currentLocation.Name!="Beach")
+                {
+                    if(e.IsMultipleOf(30))Send("cancelBoarding");
+                    return;
+                }
                 if(Active.Value==null)
                 {
                     if(!Context.IsPlayerFree)return;

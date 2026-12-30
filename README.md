@@ -98,7 +98,7 @@ Each eligible fish has a preferred depth. Its chance rises smoothly as the line 
 
 ## Cabin layout
 
-The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. Existing cabins automatically exchange the old blue station chest for the new bin.
+The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. To upgrade an old blue station chest, leave it empty in its original spot (11, 7) until morning. It will turn into a Ship Bin.
 
 ## Sea chart
 

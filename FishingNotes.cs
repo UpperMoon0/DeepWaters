@@ -95,7 +95,7 @@ public sealed partial class ModEntry
         Add(11,"sleep","Sleeping at sea",cabin,"Use the bed to sleep aboard. In co-op everyone must finish the day. Packed fish stay aboard overnight.",
             ("bed","Use the bunk on the left and confirm sleep."),("helm","Resume the trip from the cabin next morning."));
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
-            ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Open Crew cargo or press Z to undo a deposit."));
+            ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
         Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
             ("hold","Check the total before heading home."),("port","Finish fishing. The captain confirms return."),("report","Only crew see the report. Split wallets pay by owner."));
         Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",

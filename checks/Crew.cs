@@ -76,8 +76,22 @@ public sealed partial class ModEntry
                 Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
             }
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
-            {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]++;return;}
-            if(stage[i]==2&&Active.Value!=null)
+            {
+                if(i==0&&stage[1]!=21)return;
+                UsePier();stage[i]=i==1?20:2;return;
+            }
+            if(stage[i]==20&&Active.Value!=null)
+            {
+                Game1.exitActiveMenu();Active.Value=null;resume.Value=true;
+                Game1.warpFarmer("Farm",64,15,2);stage[i]=21;return;
+            }
+            if(stage[i]==21&&!Trip.Includes(p.UniqueMultiplayerID)&&Trip.Crew.Count==1)
+            {
+                Log("unlaunched seat released");Game1.warpFarmer("Beach",43,35,1);stage[i]=22;return;
+            }
+            if(stage[i]==22&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
+            {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]=2;return;}
+            if(stage[i]==2&&Active.Value!=null&&stage[1]!=21&&stage[1]!=22&&Trip.Crew.Count==2)
             {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,10,7,2);stage[i]++;return;}
             if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
