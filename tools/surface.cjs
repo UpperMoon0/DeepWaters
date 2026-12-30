@@ -35,6 +35,16 @@ for(let f=0;f<F;f++){
  let shine=strength*lip
  base+=Math.min(1,Math.max(0,(crest-.74)*3))
  if(shine>0)base=Math.max(base+shine*3,5.8+shine*7+.48*fleck)
+
+ // Oblique travelling swell. One crest reaches the keel at a quarter cycle.
+ let q=X+2*Y+t-.25-384/W-4/H+current*.045+wave*.013
+ let d=(q-Math.round(q))*W
+ let lift=Math.exp(-d*d/4200)
+ base+=lift*(1.9+.6*wave)-2.3*Math.exp(-((d+66)**2)/2900)
+ let curl=Math.abs(d+9*chop+4*ripple)
+ let froth=1.1*wave+.72*ripple+.6*fleck+.6*light
+ if(curl<26 && froth>-.35+curl/20)base+=2
+ if(curl<16 && froth>-.1+curl/14)base=Math.max(base,10.8+froth*1.7)
  put(x,y,Math.max(0,Math.min(12,Math.floor(base))))
  }
 }

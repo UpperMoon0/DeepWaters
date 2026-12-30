@@ -11,8 +11,10 @@ namespace DeepWaters;
 public sealed partial class ModEntry
 {
     private static ModEntry? ocean;
-    private Texture2D? surface,details;
-    private SoundEffect? lapping;
+    private Texture2D? surface,details,spray;
+    private SoundEffect? lapping,breaker;
+    private SoundEffectInstance? hit;
+    private long lastWave=-1;
     private SoundEffectInstance? loop;
     private bool muted;
     private void InstallOcean()
@@ -21,7 +23,7 @@ public sealed partial class ModEntry
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(Game1),nameof(Game1.DrawWorld)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(BeginSwell)),
             finalizer:new HarmonyMethod(typeof(ModEntry),nameof(EndSwell)));
-        GameRunner.instance.Deactivated+=(_,_)=>{ if(loop!=null) loop.Volume=0; };
+        GameRunner.instance.Deactivated+=(_,_)=>{ if(loop!=null) loop.Volume=0; if(hit!=null)hit.Volume=0; };
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.drawWater)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(AfterWater)));
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>UpdateSeaSound();
@@ -29,6 +31,8 @@ public sealed partial class ModEntry
             StopSeaSound();
             lapping?.Dispose();
             lapping=null;
+            breaker?.Dispose();
+            breaker=null;
             windowLight?.Dispose();
             windowLight=null;
             muted=false;
@@ -39,6 +43,10 @@ public sealed partial class ModEntry
         loop?.Stop();
         loop?.Dispose();
         loop=null;
+        hit?.Stop();
+        hit?.Dispose();
+        hit=null;
+        lastWave=-1;
     }
     private void UpdateSeaSound()
     {
@@ -64,6 +72,23 @@ public sealed partial class ModEntry
             }
             float volume=Game1.game1.IsActive?Game1.options.ambientVolumeLevel:0;
             float target=volume*(Game1.activeClickableMenu is BobberBar ? .26f : .52f);
+            // Lead the bow lift by the recording's short wooden knock.
+            long wave=(long)(Cycle+.11);
+            if(lastWave>=0 && wave>lastWave)
+            {
+                if(breaker==null)
+                {
+                    using var stream=File.OpenRead(Path.Combine(Helper.DirectoryPath,"assets","breaker.wav"));
+                    breaker=SoundEffect.FromStream(stream);
+                }
+                hit??=breaker.CreateInstance();
+                if(hit.State!=SoundState.Stopped)hit.Stop();
+                hit.Pitch=.065f*(float)Math.Sin(wave*2.4);
+                hit.Volume=target*.65f;
+                hit.Play();
+            }
+            lastWave=wave;
+            if(hit!=null)hit.Volume=target*(.62f+.12f*(float)Math.Sin(wave*1.73));
             loop.Volume=Math.Clamp(loop.Volume+Math.Clamp(target-loop.Volume,-.035f,.012f),0,1);
         }
         catch(Exception ex)
@@ -88,7 +113,7 @@ public sealed partial class ModEntry
         details??=Helper.ModContent.Load<Texture2D>("assets/swell.png");
         hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png");
         var view=Game1.viewport;
-        var offset=Game1.GlobalToLocal(view,Vector2.Zero)-new Vector2(0,Heave);
+        var offset=Game1.GlobalToLocal(view,Vector2.Zero)-new Vector2(0,DeckLift);
         var time=Game1.currentGameTime.TotalGameTime.TotalSeconds;
         var src=SurfaceFrame();
         var tint=Active.Value?.Region switch
@@ -115,9 +140,24 @@ public sealed partial class ModEntry
                     .09f*(float)Math.Sin(3*time+j),Vector2.Zero,4,dir<0?SpriteEffects.FlipHorizontally:SpriteEffects.None,0);
             }
         }
-        var bow=offset+new Vector2(17*64,13*64+Heave);
-        b.Draw(details,bow+new Vector2(-8,464-Heave/2),new Rectangle(0,0,228,50),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+        var bow=offset+new Vector2(17*64,13*64+Rise);
+        b.Draw(details,bow+new Vector2(448,524-Rise/3),new Rectangle(0,0,228,50),Color.White,Pitch,new Vector2(114,15),4,SpriteEffects.None,0);
         // Buildings holds invisible collision tiles. Keep all artwork behind the rod and line.
-        DrawVessel(b,bow,BoatTint);
+        DrawVessel(b,hull,Flag,new Rectangle((int)bow.X,(int)bow.Y,896,576),BoatTint,Pitch);
+
+        // Foam rolls off the raised bow, then runs along the waterline.
+        spray??=Helper.ModContent.Load<Texture2D>("assets/spray.png");
+        float beat=(float)(Cycle%1);
+        void Splash(float age,float x,float size)
+        {
+            if(age<0 || age>=1)return;
+            int frame=(int)(age*20);
+            var anchor=bow+new Vector2(448,380)+Vector2.Transform(new Vector2(x,145),Matrix.CreateRotationZ(Pitch));
+            b.Draw(spray,anchor,new Rectangle(frame%5*96,frame/5*64,96,64),
+                tint*(.9f*(1-age*age)),Pitch,new Vector2(42,47),size,SpriteEffects.None,0);
+        }
+        Splash(beat*3.4f,337,3.5f);
+        Splash((beat-.13f)*4,155,1.7f);
+        Splash((beat-.34f)*4,-281,1.5f);
     }
 }

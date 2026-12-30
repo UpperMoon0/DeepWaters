@@ -1,7 +1,7 @@
 {
   "Name": "Deep Waters",
   "Author": "NsTut",
-  "Version": "0.6.2",
+  "Version": "0.7.0",
   "Description": "Explore five offshore regions and advance Fishing to level 20.",
   "UniqueID": "NsTut.DeepWaters",
   "EntryDll": "DeepWaters.dll",

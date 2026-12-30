@@ -31,7 +31,7 @@ Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At
 
 At permanent Fishing 11 or higher, bring any fishing rod and use the completed gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
 
-Offshore, the water changes color by region. The Tidefin rises and falls with the swell. Cabin windows glow at dusk as the deck cools to moonlight. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
+Offshore, the water changes color by region. The Tidefin pitches over breaking waves with bow spray and a brief jolt on impact. The roll increases farther offshore. Cabin windows glow at dusk as the deck cools to moonlight. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
 
 Construction is saved per farmer. Existing farmers with recorded offshore catches, equipment or other boat progress keep their boat. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
@@ -74,4 +74,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. Never distribute the test build.
 
-Version 0.3.1 is a single-player preview. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Multiplayer, gamepad-only play and compatibility with other Fishing progression providers are unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.7.0 is a single-player preview. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Multiplayer, gamepad-only play and compatibility with other Fishing progression providers are unverified. Back up saves before testing or removing mods that supply custom items.

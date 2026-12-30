@@ -27,6 +27,23 @@ public sealed partial class ModEntry
             return (int)Math.Round(6*Math.Sin(phase)+2*Math.Sin(phase*2+.7));
         }
     }
+
+    // World-space deck pivot. The camera follows the height at the farmer's feet,
+    // so tools and held items follow the roll without moving collision boxes.
+    private static double Cycle=>Game1.currentGameTime.TotalGameTime.TotalSeconds*.3;
+    private static double Phase=>Cycle%1*Math.Tau;
+    private static float Strength=>1f+.055f*(Active.Value?.Region??0);
+    private static float Pitch=>(float)(-.084*Math.Cos(Phase)+.013*Math.Sin(2*Phase))*Strength;
+    private static int Rise
+    {
+        get
+        {
+            double p=Phase;
+            double kick=7*Math.Sin(42*p)*Math.Exp(-4*p);
+            return (int)Math.Round(Strength*(-36*Math.Sin(p)+5*Math.Sin(2*p+.4)+kick));
+        }
+    }
+    private static int DeckLift=>Rise+(int)Math.Round((Game1.player.GetBoundingBox().Center.X-1536)*Math.Tan(Pitch));
     private readonly record struct SeaView(int Y,Color Ambient,Color Outdoor);
     // Offset only the render camera. The ocean cancels this offset, so the deck,
     // farmer, shadows, tool and line move as one without altering gameplay coordinates.
@@ -35,7 +52,7 @@ public sealed partial class ModEntry
         __state=null;
         if(Game1.currentLocation?.Name!=Boat)return;
         __state=new(Game1.viewport.Y,Game1.ambientLight,Game1.outdoorLight);
-        Game1.viewport.Y-=Heave;
+        Game1.viewport.Y-=DeckLift;
         // Stardew subtracts the squared lightmap. Limit the blue cast over deep water.
         float dusk=Dusk;
         if(dusk>0)
@@ -59,18 +76,25 @@ public sealed partial class ModEntry
         var art=hull!;
         DrawVessel(b,art,Flag,new Rectangle((int)origin.X,(int)origin.Y,art.Width*4,art.Height*4),tint);
     }
-    internal static void DrawVessel(SpriteBatch b,Texture2D art,Texture2D flag,Rectangle bounds,Color tint)
+    internal static void DrawVessel(SpriteBatch b,Texture2D art,Texture2D flag,Rectangle bounds,Color tint,float angle=0)
     {
-        b.Draw(art,bounds,tint);
+        var pivot=new Vector2(bounds.Center.X,bounds.Center.Y+(angle==0?0:92));
+        void Part(Texture2D image,Rectangle target,Rectangle? source,Color color)
+        {
+            var scale=new Vector2(target.Width/(float)(source?.Width??image.Width),target.Height/(float)(source?.Height??image.Height));
+            b.Draw(image,pivot,source,color,angle,(pivot-target.Location.ToVector2())/scale,scale,SpriteEffects.None,0);
+        }
+        Part(art,bounds,null,tint);
         float dusk=Dusk;
         if(dusk>0)
         {
             windowLight??=MakeLight(art);
             var lit=new Rectangle(bounds.X,bounds.Y+(32*bounds.Height+72)/144,
                 (windowLight.Width*bounds.Width+112)/224,(windowLight.Height*bounds.Height+72)/144);
-            b.Draw(windowLight,lit,Color.White*dusk);
+            Part(windowLight,lit,null,Color.White*dusk);
         }
-        Pennant.Draw(b,flag,bounds,tint);
+        var (target,frame)=Pennant.Frame(flag,bounds);
+        Part(flag,target,frame,tint);
     }
     // Derive a premultiplied light mask from the existing wood and glass pixels once.
     private static Texture2D MakeLight(Texture2D art)
