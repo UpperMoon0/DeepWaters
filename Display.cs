@@ -8,6 +8,7 @@ internal sealed partial class Voyage
 {
     private static readonly Color Ink=new(16,30,55), Paper=new(255,235,183), Aqua=new(99,239,208),
         Gold=new(255,194,94), Panel=new(26,56,81), Dim=new(164,190,204);
+    private Texture2D? waves;
     private float scale;
     private int left,top;
     private void Layout()
@@ -31,8 +32,15 @@ internal sealed partial class Voyage
         }
         void Icon(int id,int x,int y,int size,Color? tint=null) =>
             b.Draw(icons,R(x,y,size,size),new Rectangle(16*id,0,16,16),tint??Color.White);
-        void Water(int x,int y,int w,int h) =>
+        void Water(int x,int y,int w,int h)
+        {
             b.Draw(sea,R(x,y,w,h),new Rectangle(0,Here.Area*120,220,120),Color.White);
+            waves??=helper.ModContent.Load<Texture2D>("assets/surface.png");
+            var frame=ModEntry.SurfaceFrame();
+            frame.Width=w/2;
+            frame.Height=h/2;
+            b.Draw(waves,R(x,y,w,h),frame,Color.White*(view==View.Deck ? .5f : .2f));
+        }
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.62f);
         Box(-5,-5,970,580,Ink);
         Box(-2,-2,964,574,Gold);

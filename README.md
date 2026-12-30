@@ -31,6 +31,8 @@ Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At
 
 At permanent Fishing 11 or higher, bring any fishing rod and use the completed gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
 
+Offshore, the water changes color by region. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
+
 Construction is saved per farmer. Existing farmers with recorded offshore catches, equipment or other boat progress keep their boat. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
 1. Choose **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.

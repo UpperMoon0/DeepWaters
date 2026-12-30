@@ -22,6 +22,7 @@ internal sealed partial class Voyage : IClickableMenu
     private string notice = "";
 
     private Farmer Player => Game1.player;
+    internal int Region => Here.Area;
     private Site Here => sites[index];
     private int Rank => api.GetLevel("Fishing");
     private string? Career => api.GetChoice("Fishing",15);

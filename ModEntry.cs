@@ -30,6 +30,7 @@ public sealed partial class ModEntry : Mod
         settings = helper.ReadConfig<Settings>();
         RegisterChecks();
         InstallFishing();
+        InstallOcean();
         InstallRarities();
         helper.Events.Content.AssetRequested += Assets;
         helper.Events.GameLoop.GameLaunched += (_, _) =>
