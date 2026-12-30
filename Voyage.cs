@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -60,10 +61,32 @@ internal sealed partial class Voyage : IClickableMenu
         boat=helper.ModContent.Load<Texture2D>("assets/boat.png");
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);
-        index=ModEntry.Trip.Area;
-        depth=Pool[0].Depth;
+        var trip=ModEntry.Trip;
+        index=trip.Area;
+        if(trip.Id!=""&&Read("wakeTrip")==trip.Id&&int.TryParse(Read("wakeCount"),out int n))
+            track=Math.Clamp(n,0,3);
+        depth=Math.Min(Pool[0].Depth,MaxDepth);
+        if(index>=0&&trip.Includes(Player.UniqueMultiplayerID))
+        {
+            string prefix=trip.Id+"/"+index.ToString(CultureInfo.InvariantCulture)+"/";
+            string saved=Read("lineDepth");
+            if(saved.StartsWith(prefix,StringComparison.Ordinal)&&
+                float.TryParse(saved[prefix.Length..],NumberStyles.Float,CultureInfo.InvariantCulture,out float meters)&&float.IsFinite(meters))
+                depth=Math.Clamp(meters,0,MaxDepth);
+        }
         Layout();
         Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
+    }
+
+    // Only the player's selected line setting is durable; actual current
+    // drift remains transient. A new trip/region begins with its own default.
+    private void SelectDepth(float meters)
+    {
+        depth=Math.Clamp(meters,0,MaxDepth);
+        var trip=ModEntry.Trip;
+        if(index<0||trip.Area!=index||!trip.Includes(Player.UniqueMultiplayerID))return;
+        string value=trip.Id+"/"+index.ToString(CultureInfo.InvariantCulture)+"/"+depth.ToString("R",CultureInfo.InvariantCulture);
+        if(Read("lineDepth")!=value)Write("lineDepth",value);
     }
 
     private void Go(View target,string message="")
@@ -93,8 +116,11 @@ internal sealed partial class Voyage : IClickableMenu
         if(index==destination||destination<0)return;
         var site=sites[destination];
         index=destination;
-        ObserveRegion();
-        depth=Pool[0].Depth;
+        // The release bonus belongs to the last catch in the departed region.
+        last=-1;
+        releaseXp=0;
+        ObserveRegion(ModEntry.AtHelm);
+        SelectDepth(Pool[0].Depth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
         if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())
         {
@@ -161,7 +187,7 @@ internal sealed partial class Voyage : IClickableMenu
         if (view==View.Cast)
         {
             int dir=(Held(SButton.S,SButton.Down,SButton.DPadDown)?1:0)-(Held(SButton.W,SButton.Up,SButton.DPadUp)?1:0);
-            depth=Math.Clamp(depth+dir*dt*Floor*.47f,0,MaxDepth);
+            if(dir!=0)SelectDepth(depth+dir*dt*Floor*.47f);
         }
     }
 }

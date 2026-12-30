@@ -89,6 +89,11 @@ internal sealed partial class Voyage
 
     private void Ashore()
     {
+        if(Departing)
+        {
+            ModEntry.Send("cancelBoarding");
+            return;
+        }
         if(!ModEntry.AtHelm){notice="Only the captain can return the crew.";return;}
         exitThisMenu();
         var map=Game1.currentLocation;

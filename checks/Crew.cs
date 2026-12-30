@@ -14,6 +14,7 @@ public sealed partial class ModEntry
         int tick=0;
         bool boot=false,started=false,selected=false;
         int[] stage=new int[2],cash=new int[2];
+        int[] filled=Array.Empty<int>();
         bool seenDeck=false,seenCargo=false;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
@@ -76,8 +77,22 @@ public sealed partial class ModEntry
                 Game1.warpFarmer("Beach",43,35,1);stage[i]++;return;
             }
             if(stage[i]==1&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
-            {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]++;return;}
-            if(stage[i]==2&&Active.Value!=null)
+            {
+                if(i==0&&stage[1]!=21)return;
+                UsePier();stage[i]=i==1?20:2;return;
+            }
+            if(stage[i]==20&&Active.Value!=null)
+            {
+                Game1.exitActiveMenu();Active.Value=null;resume.Value=true;
+                Game1.warpFarmer("Farm",64,15,2);stage[i]=21;return;
+            }
+            if(stage[i]==21&&!Trip.Includes(p.UniqueMultiplayerID)&&Trip.Crew.Count==1)
+            {
+                Log("unlaunched seat released");Game1.warpFarmer("Beach",43,35,1);stage[i]=22;return;
+            }
+            if(stage[i]==22&&Game1.currentLocation.Name=="Beach"&&Context.IsPlayerFree&&Built)
+            {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]=2;return;}
+            if(stage[i]==2&&Active.Value!=null&&stage[1]!=21&&stage[1]!=22&&Trip.Crew.Count==2)
             {Log("joined "+Trip.Crew.Count);Game1.exitActiveMenu();Game1.warpFarmer(Cabin,10,7,2);stage[i]++;return;}
             if(stage[i]==3&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {cash[i]=p.Money;Log("deposit "+cash[i]+" separate="+p.useSeparateWallets);Send("deposit",1,p.Items[1].QualifiedItemId,2,i+1);stage[i]++;return;}
@@ -85,7 +100,23 @@ public sealed partial class ModEntry
             {
                 var lot=Trip.LastPacked[p.UniqueMultiplayerID];
                 Send("withdraw",lot.Price,lot.Id,lot.Quality,lot.Count);
-                stage[i]=14;return;
+                if(i==1)
+                {
+                    // The host will process this on its next tick. Fill the
+                    // farmhand backpack after submission, before the reply.
+                    filled=Enumerable.Range(0,p.Items.Count).Where(j=>p.Items[j]==null).ToArray();
+                    foreach(int j in filled)p.Items[j]=ItemRegistry.Create("(O)388",999);
+                    stage[i]=24;
+                }
+                else stage[i]=14;
+                return;
+            }
+            if(stage[i]==24&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
+            {
+                if(!TransferPending||p.Items.Any(it=>it?.ItemId==Sea.Id(0)))
+                    throw new Exception("Full farmhand backpack did not retain accepted withdrawal");
+                foreach(int j in filled)p.Items[j]=null;
+                Log("deferred withdrawal retained");stage[i]=14;return;
             }
             if(stage[i]==14&&!TransferPending&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
             {
@@ -105,6 +136,7 @@ public sealed partial class ModEntry
             if(stage[i]==16&&seenDeck){Game1.activeClickableMenu=new Ledger(null);stage[i]=17;return;}
             if(stage[i]==17&&seenCargo){Game1.exitActiveMenu();stage[i]=6;return;}
             if(stage[i]==6&&stage.All(x=>x>=6&&x<14)&&e.IsMultipleOf(30)){
+                Active.Value!.TestSelectDepth(i==0?12:25);
                 Log("ready to sleep "+p.Stamina);
                 p.setTileLocation(new Vector2(4,6));
                 Interact(Bunk);
@@ -115,7 +147,8 @@ public sealed partial class ModEntry
                 return;
             }
             if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
-                Log("awake in cabin");
+                if(Active.Value.TestDepth!=(i==0?12:25))throw new Exception("Personal depth lost overnight");
+                Log("awake in cabin at saved depth "+Active.Value.TestDepth);
                 stage[i]=9;
             }
             if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}

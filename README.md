@@ -6,7 +6,7 @@ Take the Tidefin offshore, follow moving schools through five regions, and raise
 
 ## Fishing Field Notes
 
-With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 38 lessons independently through Fishing ranks and first encounters. The 99 replayable frames show the actual game, from fishing letters and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
+With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 38 lessons independently through Fishing ranks and first encounters. The 98 replayable frames show the actual game, from fishing letters and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
 
 Cast in moving water for the current lesson. Visit each region to record its fishing grounds. Reaching Fishing 20 alone does not reveal the final encounter. On existing saves, revisit the relevant place or repeat an action to discover newly added notes.
 
@@ -98,7 +98,7 @@ Each eligible fish has a preferred depth. Its chance rises smoothly as the line 
 
 ## Cabin layout
 
-The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. Existing cabins automatically exchange the old blue station chest for the new bin.
+The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. To upgrade an old blue station chest, leave it empty in its original spot (11, 7) until morning. It will turn into a Ship Bin.
 
 ## Sea chart
 
@@ -121,7 +121,7 @@ Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a
 
 ## Overnight expeditions and co-op
 
-Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
+Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. Before sailing, anyone can select **Leave pier** to cancel their own boarding. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
 
 * Sleep in the bed to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same region and cargo. Schools and currents refresh daily.
 * The Ship Bin shows your cargo above your backpack. Click to transfer a stack in either direction, or right-click to move one. Use the wheel, Page Up/Down or the scrollbar. Each fisher starts with 120 cargo slots, with extra rows added as needed. Crew cargo shows everyone's deposits. You can retrieve your own stacks in any order. **Only fish still in the Ship Bin sell on return.** The sale price is recorded when packed. The Ship Bin adds **25% to every shippable raw fish** after quality, professions and farm margin, rounded down per fish. Vanilla fish, inland rares, livewell offspring and fish brought aboard all qualify. Previously packed cargo keeps its recorded quote. See [prices by species, quality and profession](PRICES.md).
@@ -134,14 +134,15 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 | Fishing | Reward |
 | --- | --- |
-| 11 | Tidefin construction, Coastal Waters, 15 m line, bronze propeller |
+| 10 | Tidefin construction |
+| 11 | Coastal Waters, 15 m line, bronze propeller |
 | 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
 | 14 | Sonar identifies fish and school species |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
 | 16 | Open Ocean, 80 m line, trawl |
 | 17 | Power winch adds 12 pixels to the native fishing bar and adds a 142 m school in the Open Ocean |
-| 18 | Midnight Waters, 160 m line, deck lights for less drift here and in the Abyss |
+| 18 | Midnight Waters, 160 m line, deck lights narrow the bite spread here and in the Abyss |
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
@@ -155,7 +156,7 @@ Inspect the livewell to learn stocking. Stock a pair to discover predator lures 
 
 Select an available species in the backpack grid and choose **Put 2 in livewell**. Only the 15 regular Deep Waters species can breed. If several grades are available, the lowest grades go in first. A stocked pair can lure a local predator without consuming either parent. Toggle the lure to double that species’ relative weight when it is available at your location and within line reach. The livewell compares bite chances at your selected depth with and without the lure. The sounder includes the active bonus in its predictions.
 
-After three nights at sea (one for a Naturalist), use **Take young fish** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Take both parents** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs stocked before 0.9.0 return at normal quality.
+After three nights at sea (one for a Naturalist), use **Take young fish** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Take both parents** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs from early development builds return at normal quality.
 
 The pair and any uncollected young remain in the livewell between trips. Nights ashore do not advance breeding. To sell any of them, retrieve them and place them in the Ship Bin.
 
@@ -179,4 +180,4 @@ The normal build excludes checks. For a disposable game copy only, build with -p
 
 In the isolated test directory, add the `verify-notes` marker to open all lessons and capture each frame, `capture-lessons` to stage gameplay examples, or `check-mail` to verify the letters and their prerequisites. Use the `test-mine` marker for a forced escape check. Rebuild the hazard sprites with `node tools/hazards.cjs`, then rebuild the journal icons with `node tools/journal.cjs` and the five menu seabeds with `node tools/sea.cjs` and pngjs.
 
-Version 0.9.8 includes progressive Fishing Field Notes and co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.0.1 includes progressive Fishing Field Notes and co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

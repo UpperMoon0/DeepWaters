@@ -32,7 +32,7 @@ internal sealed partial class Voyage
                 Tile("Field log",()=>Go(View.Log));
                 Tile("Livewell",()=>Go(View.Tank),Has(2));
                 Tile("Specialize",()=>Go(View.Career),Rank>=20);
-                commands.Add(new(new(28,552,222,62),"Return to port",Ashore,ModEntry.AtHelm));
+                commands.Add(new(new(28,552,222,62),Departing?"Leave pier":"Return to port",Ashore,Departing||ModEntry.AtHelm));
                 commands.Add(new(new(450,552,250,62),ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
                     ModEntry.SteadyDeck=!ModEntry.SteadyDeck;
                     Actions();
@@ -40,9 +40,9 @@ internal sealed partial class Voyage
                 commands.Add(new(new(730,552,360,62),Departing?"Set course":"Fish on deck",Departing?OpenChart:FishFromDeck,true));
                 void Extra(string title,Action run)=>Add(730,433+(commands.Count-9)*53,360,title,run);
                 if(last>=0 && Count(last)>0)Extra("Release one",()=>Go(View.Release));
-                if(Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
+                if(Rank>=19 && Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
                 if(Rank>=20 && track<3 && index==track+1)
-                    Extra("Track wake",()=>{track++;ObserveRegion();Go(View.Deck,"Follow the next wake on the chart.");});
+                    Extra("Track wake",()=>{track++;Write("wakeTrip",ModEntry.Trip.Id);Write("wakeCount",track);ObserveRegion();Go(View.Deck,"Follow the next wake on the chart.");});
                 break;
             case View.Chart:
                 ChartActions();
@@ -124,7 +124,7 @@ internal sealed partial class Voyage
     private void Back()
     {
         if(view==View.Guide){Go(guideFrom);return;}
-        if(view==View.Deck&&Departing){OpenChart();return;}
+        if(view==View.Deck&&Departing){Ashore();return;}
         if (view==View.Deck) {exitThisMenu();if(Game1.currentLocation.Name=="Beach")Game1.warpFarmer(ModEntry.Boat,24,18,2);}
         else Go(View.Deck);
     }
@@ -187,7 +187,7 @@ internal sealed partial class Voyage
         if(view==View.Deck && p.X is >=28 and <700 && p.Y is >=438 and <534 && !Departing)
         {
             var entry=Pool[(p.X-28)*Pool.Length/672];
-            if(entry.Active&&entry.Depth<=MaxDepth){depth=entry.Depth;notice="";}
+            if(entry.Active&&entry.Depth<=MaxDepth){SelectDepth(entry.Depth);notice="";}
             else notice=entry.Active?"Beyond your line limit.":entry.Rule;
             return;
         }

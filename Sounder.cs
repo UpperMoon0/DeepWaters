@@ -10,7 +10,7 @@ internal sealed partial class Voyage
     private Texture2D? sounder;
     private bool draggingDepth;
     private int DepthY(float meters)=>SurfaceY+(int)Math.Round(meters*WaterHeight/Floor);
-    private void SetLine(int y)=>depth=Math.Clamp((y-SurfaceY)*Floor/(float)WaterHeight,0,MaxDepth);
+    private void SetLine(int y)=>SelectDepth((y-SurfaceY)*Floor/(float)WaterHeight);
 
     private void DrawSounder(SpriteBatch b)
     {

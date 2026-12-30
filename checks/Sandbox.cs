@@ -10,6 +10,66 @@ namespace DeepWaters;
 // Compiled only for the disposable test farm. Never include in distribution builds.
 public sealed partial class ModEntry
 {
+    // Exercise the real owner-side acknowledgement path with a deliberately
+    // full backpack. The host has already removed the cargo on its side.
+    private void VerifyDeferredReceipts(Farmer p)
+    {
+        var inventory=p.Items.ToArray();
+        var data=Game1.MasterPlayer.modData;
+        string replyKey=Reply+p.UniqueMultiplayerID;
+        string fareKey=FareKey+p.UniqueMultiplayerID;
+        string otherFareKey=FareKey+(p.UniqueMultiplayerID+1);
+        var saved=new Dictionary<string,string?>();
+        foreach(string key in new[]{Outbox,replyKey,fareKey,otherFareKey,PaidFare})
+            saved[key]=data.TryGetValue(key,out var old)?old:null;
+        float stamina=p.Stamina;
+        try
+        {
+            for(int n=0;n<p.Items.Count;n++)p.Items[n]=ItemRegistry.Create("(O)388",999);
+            string fish="(O)"+Sea.Id(0);
+            var order=new Order("withdraw","fixture",0,fish,2,3);
+            data[Outbox]=System.Text.Json.JsonSerializer.Serialize(new Transfer("withdraw-fixture",order,new()));
+            data[replyKey]="withdraw-fixture+";
+            SyncTransfers();
+            if(!TransferPending||p.Items.Any(i=>i?.QualifiedItemId==fish))
+                throw new Exception("Full backpack lost deferred withdrawal");
+            // Re-read the persisted ticket on the next tick, just as reconnect
+            // does, and ensure it pays out only once after space is available.
+            p.Items[0]=null;
+            SyncTransfers();SyncTransfers();
+            if(TransferPending||!p.Items.Any(i=>i?.QualifiedItemId==fish&&i.Quality==2&&i.Stack==3))
+                throw new Exception("Deferred withdrawal quantity or quality");
+            p.Items[0]=null;
+            var donation=new Order("donate","fixture");
+            data[Outbox]=System.Text.Json.JsonSerializer.Serialize(new Transfer("refund-fixture",donation,
+                new(){{"(O)335",2},{"(O)709",4}}));
+            data[replyKey]="refund-fixture-";
+            SyncTransfers();
+            if(!TransferPending||p.Items.Any(i=>i?.ItemId is "335" or "709"))
+                throw new Exception("Refund used one empty slot twice");
+            p.Items[1]=null;
+            SyncTransfers();SyncTransfers();
+            if(TransferPending||p.Items.CountId("(O)335")!=2||p.Items.CountId("(O)709")!=4)
+                throw new Exception("Deferred donation refund");
+
+            data[fareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/1",11));
+            data[otherFareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/2",23));
+            // A later captain's accepted leg must not replace the returning
+            // captain's earlier unacknowledged fare.
+            p.Stamina=100;data.Remove(PaidFare);
+            PayPassage();PayPassage();
+            if(p.Stamina!=89||data[PaidFare]!="fixture/1"||PendingFare(p.UniqueMultiplayerID+1)?.Energy!=23)
+                throw new Exception("Pending voyage fare lost or applied twice");
+        }
+        finally
+        {
+            for(int n=0;n<inventory.Length;n++)p.Items[n]=inventory[n];
+            p.Stamina=stamina;
+            foreach(var (key,value) in saved)
+                if(value==null)data.Remove(key);else data[key]=value;
+        }
+    }
+
     private static void VerifyWaters(Farmer p,string testDirectory)
     {
         foreach(var f in Rarity.All)
@@ -173,6 +233,19 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
                     step=305;wait=6;return;
                 }
+                if(step==307)
+                {
+                    if(capture!=null||!File.Exists(Path.Combine(Helper.DirectoryPath,"Careers.png")))
+                        throw new Exception("Career panel capture did not complete");
+                    File.WriteAllText(file,"PASS career panel capture");
+                    Game1.game1.Exit();return;
+                }
+                if(step==305&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-careers")))
+                {
+                    var menu=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
+                    Helper.Reflection.GetMethod(menu,"Select").Invoke(3,(int?)15);
+                    capture="Careers";step=307;wait=6;return;
+                }
                 if(step==305||step==306)
                 {
                     var book=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
@@ -268,6 +341,7 @@ public sealed partial class ModEntry
                     Deliver("No");
                     if(inventory.CountId("(O)388")!=42 || ReadBuild("(O)388")!=0) throw new Exception("Cancelled");
                     Deliver();
+                    if(!Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.build"))throw new Exception("Partial delivery note");
                     if(Pending || ReadBuild("(O)388")!=42 || inventory.CountId("(O)388")!=0) throw new Exception("Partial delivery");
                     Game1.player.Money=26000;
                     for(int index=0;index<Steps.Length;index++)
@@ -287,6 +361,16 @@ public sealed partial class ModEntry
                     Game1.player.experiencePoints[1]=xp;
                     UsePier();
                     trip=Active.Value ?? throw new Exception("Boarding");
+                    if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
+                    {
+                        Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
+                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        Game1.currentLocation.objects.Remove(obstacle);
+                        if(Trip.Crew.Count!=0)throw new Exception("Boarding cancellation");
+                        UsePier();
+                        trip=Active.Value ?? throw new Exception("Reboarding");
+                    }
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
@@ -626,6 +710,7 @@ public sealed partial class ModEntry
                         player.experiencePoints[1]=15000;
                         player.fishingLevel.Value=10;
                         player.mailReceived.Add("ccVault");
+                        VerifyDeferredReceipts(player);
                         VerifyWaters(player,Helper.DirectoryPath);
                         step=150;break;
                     case 150:
@@ -754,7 +839,17 @@ public sealed partial class ModEntry
                 var d=e.SpriteBatch.GraphicsDevice;
                 var rt=(RenderTarget2D)d.GetRenderTargets()[0].RenderTarget;
                 using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
-                rt.SaveAsPng(output,rt.Width,rt.Height);
+                // Capture only the lesson panel from the 1920x1080 test viewport.
+                if(capture is "Careers" or "Giant")
+                {
+                    var region=capture=="Careers"?new Rectangle(705,444,614,198):new Rectangle(350,455,879,363);
+                    var pixels=new Color[region.Width*region.Height];
+                    rt.GetData(0,region,pixels,0,pixels.Length);
+                    using var panel=new Texture2D(d,region.Width,region.Height);
+                    panel.SetData(pixels);
+                    panel.SaveAsPng(output,panel.Width,panel.Height);
+                }
+                else rt.SaveAsPng(output,rt.Width,rt.Height);
                 capture=null;
             }
             catch(Exception ex) { File.WriteAllText(file,ex.ToString()); Game1.game1.Exit(); }
@@ -775,6 +870,8 @@ internal sealed partial class Voyage
         var pos=R(pt.X,pt.Y,1,1);
         receiveLeftClick(pos.X,pos.Y);
     }
+    internal void TestSelectDepth(float value)=>SelectDepth(value);
+    internal float TestDepth=>depth;
     internal void ChartTrip(int area,int row)
     {
         if(view!=View.Chart)throw new Exception("Chart did not open");
@@ -855,11 +952,26 @@ internal sealed partial class Voyage
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare,"departure fare");
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        // Passive observation from the pier does not reveal an anchored
+        // region; the accepted captain crossing does.
+        if(!ModEntry.Aboard(Player.currentLocation.Name))
+        {
+            const string note="NsTut.ValleySkills/Notes/Fishing/tidefin.area4";
+            Player.modData.Remove(note);
+            ObserveRegion();
+            Check(!Player.modData.ContainsKey(note),"shore chart does not discover region");
+            ObserveRegion(true);
+            Check(Player.modData.ContainsKey(note),"captain crossing discovers region");
+        }
+        SelectDepth(285);
+        Check(new Voyage(api,helper).depth==285,"same-region depth on reconnect");
         Check(Bite(new FishingRod(1)).ItemId=="152","training rod respects the Abyss pool");
         Sail(Array.FindIndex(sites,s=>s.Wreck));
         Rescue(); Rescue();
         Check(Count(17)==1,"salvage");
+        last=0;releaseXp=10;
         Sail(0);
+        Check(last==-1&&releaseXp==0&&!commands.Any(c=>c.Label=="Release one"),"departure clears release entitlement");
         var coastal=Pool.Where(x=>x.Active).Select(x=>x.ItemId).ToHashSet();
         depth=12;
         bool anchovy=false;
@@ -890,11 +1002,29 @@ internal sealed partial class Voyage
         Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(0),1,2));
         Tank();
         Check(Read("pair")!="","stock");
+        Check(AfterNight(3,"Naturalist")==0&&AfterNight(0,"Naturalist")==0&&AfterNight(3,"Hunter")==2,"specialization while stocked");
         var predator=Predator()!;
         double Weight()=>Mix(rod).Single(p=>Fish(p.Lane)==predator.Id).Weight;
         double attracted=Weight();
         Write("chum","off");
         Check(Math.Abs(attracted-2*Weight())<.0001,"predator attraction");
+        // No empty slots: two partial matching stacks still accept two parents.
+        var savedItems=Player.Items.ToArray();
+        string savedQuality=Read("broodQuality"),savedNights=Read("nights"),savedChum=Read("chum");
+        int savedPair=Pair;
+        for(int slot=0;slot<Player.Items.Count;slot++)Player.Items[slot]=ItemRegistry.Create("(O)388",999);
+        Write("broodQuality","2,2");
+        for(int slot=0;slot<2;slot++)
+        {
+            var partial=ItemRegistry.Create("(O)"+Sea.Id(savedPair),1,2);
+            partial.Stack=partial.maximumStackSize()-1;
+            Player.Items[slot]=partial;
+        }
+        ReturnPair();
+        Check(Pair<0&&Player.Items[0].Stack==Player.Items[0].maximumStackSize()&&
+            Player.Items[1].Stack==Player.Items[1].maximumStackSize(),"livewell return across partial stacks");
+        for(int slot=0;slot<savedItems.Length;slot++)Player.Items[slot]=savedItems[slot];
+        Write("pair",savedPair);Write("broodQuality",savedQuality);Write("nights",savedNights);Write("chum",savedChum);
         ReturnPair();
         Check(Pair<0&&Player.Items.Any(it=>it?.ItemId==Sea.Id(0)&&it.Quality==2),"pair quality");
         Tank();
@@ -911,6 +1041,12 @@ internal sealed partial class Voyage
         }
         Sail(4);
         Check(Giant,"trail");
+        Check(new Voyage(api,helper).track==3,"wake progress on reconnect");
+        int oldXp=Player.experiencePoints[1];
+        Player.experiencePoints[1]=20000;
+        var guest=new Voyage(api,helper);
+        Check(guest.depth<=guest.MaxDepth&&!guest.commands.Any(c=>c.Label=="Salvage"),"novice guest at depth");
+        Player.experiencePoints[1]=oldXp;
         depth=285;
         Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");
         Give(Bait);

@@ -197,7 +197,7 @@ internal sealed partial class Voyage
             !ModEntry.AtHelm?"Captain sets course":"Set sail",
             ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.AtHelm));
         Button(new(496,552,204,62),"Ship menu",Back);
-        Button(new(28,552,222,62),"Return to port",Ashore,ModEntry.AtHelm);
+        Button(new(28,552,222,62),Departing?"Leave pier":"Return to port",Ashore,Departing||ModEntry.AtHelm);
         Button(new(730,24,56,52),"<",()=>StepRegion(-1));
         Button(new(1034,24,56,52),">",()=>StepRegion(1));
     }
@@ -216,7 +216,7 @@ internal sealed partial class Voyage
     {
         if(aim<0||index!=DestinationArea)return;
         var fish=Pool[aim];
-        if(fish.Active&&fish.Depth<=MaxDepth)depth=fish.Depth;
+        if(fish.Active&&fish.Depth<=MaxDepth)SelectDepth(fish.Depth);
     }
     private Texture2D? chartSymbols;
     private Texture2D[]? landmarkArt;
@@ -337,7 +337,7 @@ internal sealed partial class Voyage
                 if(k==6)Icon(3,r.X+13,r.Y+12,38);
                 Label(cmd.Label,r.X+(k==6?55:8),r.Y+(k<6?65:r.Height/2-13),r.Width-(k==6?58:16),k==8?ivory:cmd.Enabled?brown:rust,1,true);
             }
-            string info=hover switch {1 when Departing=>"Set depth once at sea.",4 when !Has(2)=>"Install the livewell at the shipyard.",5 when Rank<20=>"Requires Fishing 20.",6=>"Free return. Sell packed fish.",_=>notice};
+            string info=hover switch {1 when Departing=>"Set depth once at sea.",4 when !Has(2)=>"Install the livewell at the shipyard.",5 when Rank<20=>"Requires Fishing 20.",6 when Departing=>"Cancel boarding.",6=>"Free return. Sell packed fish.",_=>notice};
             if(!Departing&&new Rectangle(28,438,672,96).Contains(mouse))
             {
                 var entry=Pool[(mouse.X-28)*Pool.Length/672];
@@ -470,7 +470,7 @@ internal sealed partial class Voyage
         }
         if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
         if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";
-        if(hover==count+7)tip=ModEntry.AtHelm?"Free return. Sell packed fish.":"Only the captain can return the crew.";
+        if(hover==count+7)tip=Departing?"Cancel boarding.":ModEntry.AtHelm?"Free return. Sell packed fish.":"Only the captain can return the crew.";
         if(hover==count+5&&open&&destinationSite!=index&&ModEntry.AtHelm)tip=$"Passage costs {Energy(destinationSite)} energy.";
         if(Rank>=20&&Read("giant")!=day.ToString()&&new Rectangle(260,552,226,62).Contains(mouse))
             tip=track==3?$"Fish at 285 m. Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}":$"Choose Track wake in the ship menu.  {track}/3";

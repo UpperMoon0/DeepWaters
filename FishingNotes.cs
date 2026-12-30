@@ -26,7 +26,7 @@ public sealed partial class ModEntry
         if(IsPier()&&Near(Gangway))
         {
             Learn("pier");
-            if(Stage>0||Pending||Built)Learn("build");
+            if(Stage>0||Pending||Built||Steps[0].Parts.Any(p=>ReadBuild(p.Id)>0))Learn("build");
             if(Built)Learn("board");
         }
         if(rank>=15)Learn("branch");
@@ -95,7 +95,7 @@ public sealed partial class ModEntry
         Add(11,"sleep","Sleeping at sea",cabin,"Use the bed to sleep aboard. In co-op everyone must finish the day. Packed fish stay aboard overnight.",
             ("bed","Use the bunk on the left and confirm sleep."),("helm","Resume the trip from the cabin next morning."));
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
-            ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Open Crew cargo or press Z to undo a deposit."));
+            ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
         Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
             ("hold","Check the total before heading home."),("port","Finish fishing. The captain confirms return."),("report","Only crew see the report. Split wallets pay by owner."));
         Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",
@@ -112,8 +112,8 @@ public sealed partial class ModEntry
             ("+grow","Nights on land do not count."),("+ready","Take the young fish before removing the pair."),("+stock","Leave both parents to raise another."));
         Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The three bars show the most likely bites at this depth.",
             ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
-        Add(15,"branch","Fishing careers","Reach Fishing 15.","Pick a profession under Skills. It sets your permanent choices at Fishing 20.",
-            ("biology","Biologists gain 25% more research XP."),("angler","Anglers lose 25% less catch progress."));
+        Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
+            ("careers","Select Fishing 15 in Skills. Click twice to choose."));
         Add(16,"trawl","Trawl net",yard,"A trawl nets a Spray Minnow on the captain's first arrival in each region per day. Keep backpack space free.",
             ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
         Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the green bar by 12 pixels. It also reveals a deep school.",
@@ -145,9 +145,12 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    internal void ObserveRegion()
+    internal void ObserveRegion(bool acceptedCaptainCrossing=false)
     {
-        if(Departing)return;
+        // A late joiner may have an active chart while still at Willy's pier.
+        // Discover the region on physical arrival, or on the captain's
+        // accepted crossing that takes the boat there.
+        if(Departing||(!acceptedCaptainCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
         ModEntry.Learn("area"+index);
         if(Here.Wreck)ModEntry.Learn("wreck");
         if(Rank>=20&&index==1)ModEntry.Learn("wake");
@@ -173,7 +176,6 @@ internal sealed partial class Voyage
                 ModEntry.Learn("pair");
                 if(Pair>=0){ModEntry.Learn("lure");ModEntry.Learn("young");}
                 break;
-            case View.Log: ModEntry.Learn("log");break;
             case View.Release: ModEntry.Learn("release");break;
             case View.Career: ModEntry.Learn("career");break;
         }

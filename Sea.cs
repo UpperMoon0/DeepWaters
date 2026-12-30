@@ -38,7 +38,7 @@ internal static class Sea
         new("Sonar",14,4000,"Identify passing fish"),
         new("Trawl",16,6000,"Minnow per region daily"),
         new("Winch",17,7500,"160 m line, wider bar"),
-        new("Lights",18,8500,"Reduce deep drift")
+        new("Lights",18,8500,"Focus deep bites")
     };
 
     internal static Site[] Chart(long farm, int day)
