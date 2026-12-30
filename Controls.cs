@@ -32,6 +32,10 @@ internal sealed partial class Voyage
                     if (track<3 && index==(track+1)*3+Trail)
                         Add(576,445,165,"Track wake",()=>{track++;Go(View.Deck,"Follow the next wake on the chart.");});
                 }
+                Add(722,505,199,ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
+                    ModEntry.SteadyDeck=!ModEntry.SteadyDeck;
+                    Actions();
+                });
                 break;
             case View.Chart:
                 for (int i=0;i<5;i++)

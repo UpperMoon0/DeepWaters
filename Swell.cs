@@ -19,12 +19,21 @@ public sealed partial class ModEntry
     }
 
     internal static Color BoatTint=>Color.Lerp(Color.White,new Color(124,147,202),Dusk);
+    private const string StillKey=Sea.Key+"steadyDeck";
+    internal static bool SteadyDeck
+    {
+        get=>Game1.player.modData.ContainsKey(StillKey);
+        set
+        {
+            if(value)Game1.player.modData[StillKey]="1";
+            else Game1.player.modData.Remove(StillKey);
+        }
+    }
     internal static int Heave
     {
         get
         {
-            double phase=Game1.currentGameTime.TotalGameTime.TotalSeconds*Math.PI*.6;
-            return (int)Math.Round(6*Math.Sin(phase)+2*Math.Sin(phase*2+.7));
+            return SteadyDeck?0:(int)Math.Round(3*Math.Sin(Phase));
         }
     }
 
@@ -32,17 +41,10 @@ public sealed partial class ModEntry
     // so tools and held items follow the roll without moving collision boxes.
     private static double Cycle=>Game1.currentGameTime.TotalGameTime.TotalSeconds*.3;
     private static double Phase=>Cycle%1*Math.Tau;
-    private static float Strength=>1f+.055f*(Active.Value?.Region??0);
-    private static float Pitch=>(float)(-.084*Math.Cos(Phase)+.013*Math.Sin(2*Phase))*Strength;
-    private static int Rise
-    {
-        get
-        {
-            double p=Phase;
-            double kick=7*Math.Sin(42*p)*Math.Exp(-4*p);
-            return (int)Math.Round(Strength*(-36*Math.Sin(p)+5*Math.Sin(2*p+.4)+kick));
-        }
-    }
+    private static float Strength=>SteadyDeck?0f:1f+.025f*(Active.Value?.Region??0);
+    // Keep the crest timing but let the hull ease through both turning points.
+    private static float Pitch=>(float)(-.018*Math.Cos(Phase))*Strength;
+    private static int Rise=>(int)Math.Round(-9*Strength*Math.Sin(Phase));
     private static int DeckLift=>Rise+(int)Math.Round((Game1.player.GetBoundingBox().Center.X-1536)*Math.Tan(Pitch));
     // Other farmers may be at the opposite end of the pitching deck.
     private static void BeginCrewDraw(Farmer __instance,out int? __state)

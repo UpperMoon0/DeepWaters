@@ -86,7 +86,7 @@ internal sealed partial class Voyage
                 Text($"Current  {new[]{"Calm","Steady","Rough","Storm"}[Current]}   /   {MaxDepth} m line",45,92,Paper,200);
                 if (Giant) Box(392,80,530,35,Ink*.85f);
                 if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",406,86,Gold,500);
-                if (notice=="") Text($"{(ModEntry.AtHelm?"Captain":"Crew")}   /   {ModEntry.Trip.Crew.Count} aboard      Tab to select    Enter to use    Esc to close",38,519,Dim);
+                if (notice=="") Text($"{(ModEntry.AtHelm?"Captain":"Crew")}   /   {ModEntry.Trip.Crew.Count} aboard      Tab to select    Enter to use    Esc to close",38,519,Dim,656);
                 break;
             case View.Chart:
                 Text(Sea.Areas[region],326,80,Gold);
@@ -182,7 +182,7 @@ internal sealed partial class Voyage
         }
         void BackButtonHint() { if(notice=="") Text("Esc to return to deck",36,515,Dim); }
         if(view==View.Cast) Text("Choose a depth, then cast with your rod on the boat. Currents can bring other fish.",36,515,Paper);
-        if(notice!="") Text(notice,36,515,Gold,730);
+        if(notice!="") Text(notice,36,515,Gold,view==View.Deck?656:730);
         Point mouse=Local(Game1.getMouseX(),Game1.getMouseY());
         for(int i=0;i<commands.Count;i++)
         {

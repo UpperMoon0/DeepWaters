@@ -184,6 +184,10 @@ public sealed partial class ModEntry
                     trip=Active.Value ?? throw new Exception("Boarding");
                     Game1.activeClickableMenu=trip;
                     trip.Check(rod);
+                    trip.ToggleMotion();
+                    if(!SteadyDeck||Pitch!=0||Rise!=0||DeckLift!=0||Heave!=0)throw new Exception("Motion off");
+                    trip.ToggleMotion();
+                    if(SteadyDeck||Math.Abs(Pitch)>.02||Math.Abs(Rise)>10)throw new Exception("Motion low");
                 }
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
@@ -411,6 +415,11 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
+    internal void ToggleMotion()
+    {
+        Go(View.Deck);
+        commands.Single(c=>c.Label.StartsWith("Boat motion")).Run();
+    }
     internal void Launch()=>FishFromDeck();
     internal void Return()=>Ashore();
     internal void Check(FishingRod rod)
