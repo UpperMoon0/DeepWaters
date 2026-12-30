@@ -117,22 +117,6 @@ public sealed partial class ModEntry
         }
         var bow=offset+new Vector2(17*64,13*64+Heave);
         b.Draw(details,bow+new Vector2(-8,464-Heave/2),new Rectangle(0,0,228,50),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
-        for(int i=0;i<330;i++)
-        {
-            double cycle=time*(.29+.03*(i%6))+i*.618;
-            double life=cycle-Math.Floor(cycle);
-            if(life>.42)continue;
-            int seed=unchecked(i*99877+(int)cycle*3571);
-            int x=(seed&1023)%768, y=((seed*137>>8)&1023)%576;
-            if(x is >=270 and <=484 && y is >=336 and <=365)continue;
-            int radius=(int)(Math.Sin(life*7.48)*3);
-            if(radius<=0)continue;
-            var point=offset+new Vector2((x+(int)(life*9))*4,y*4);
-            var shine=tint*(radius==2?.64f:.33f);
-            b.Draw(Game1.staminaRect,point-new Vector2(radius*4,0),null,shine,0,Vector2.Zero,new Vector2(4+8*radius,4),SpriteEffects.None,0);
-            if(radius==2 && i%3==0)
-                b.Draw(Game1.staminaRect,point-new Vector2(0,4),null,shine,0,Vector2.Zero,new Vector2(4,12),SpriteEffects.None,0);
-        }
         // Buildings holds invisible collision tiles. Keep all artwork behind the rod and line.
         DrawVessel(b,bow,BoatTint);
     }
