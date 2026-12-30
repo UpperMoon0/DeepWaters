@@ -10,6 +10,66 @@ namespace DeepWaters;
 // Compiled only for the disposable test farm. Never include in distribution builds.
 public sealed partial class ModEntry
 {
+    // Exercise the real owner-side acknowledgement path with a deliberately
+    // full backpack. The host has already removed the cargo on its side.
+    private void VerifyDeferredReceipts(Farmer p)
+    {
+        var inventory=p.Items.ToArray();
+        var data=Game1.MasterPlayer.modData;
+        string replyKey=Reply+p.UniqueMultiplayerID;
+        string fareKey=FareKey+p.UniqueMultiplayerID;
+        string otherFareKey=FareKey+(p.UniqueMultiplayerID+1);
+        var saved=new Dictionary<string,string?>();
+        foreach(string key in new[]{Outbox,replyKey,fareKey,otherFareKey,PaidFare})
+            saved[key]=data.TryGetValue(key,out var old)?old:null;
+        float stamina=p.Stamina;
+        try
+        {
+            for(int n=0;n<p.Items.Count;n++)p.Items[n]=ItemRegistry.Create("(O)388",999);
+            string fish="(O)"+Sea.Id(0);
+            var order=new Order("withdraw","fixture",0,fish,2,3);
+            data[Outbox]=System.Text.Json.JsonSerializer.Serialize(new Transfer("withdraw-fixture",order,new()));
+            data[replyKey]="withdraw-fixture+";
+            SyncTransfers();
+            if(!TransferPending||p.Items.Any(i=>i?.QualifiedItemId==fish))
+                throw new Exception("Full backpack lost deferred withdrawal");
+            // Re-read the persisted ticket on the next tick, just as reconnect
+            // does, and ensure it pays out only once after space is available.
+            p.Items[0]=null;
+            SyncTransfers();SyncTransfers();
+            if(TransferPending||!p.Items.Any(i=>i?.QualifiedItemId==fish&&i.Quality==2&&i.Stack==3))
+                throw new Exception("Deferred withdrawal quantity or quality");
+            p.Items[0]=null;
+            var donation=new Order("donate","fixture");
+            data[Outbox]=System.Text.Json.JsonSerializer.Serialize(new Transfer("refund-fixture",donation,
+                new(){{"(O)335",2},{"(O)709",4}}));
+            data[replyKey]="refund-fixture-";
+            SyncTransfers();
+            if(!TransferPending||p.Items.Any(i=>i?.ItemId is "335" or "709"))
+                throw new Exception("Refund used one empty slot twice");
+            p.Items[1]=null;
+            SyncTransfers();SyncTransfers();
+            if(TransferPending||p.Items.CountId("(O)335")!=2||p.Items.CountId("(O)709")!=4)
+                throw new Exception("Deferred donation refund");
+
+            data[fareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/1",11));
+            data[otherFareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/2",23));
+            // A later captain's accepted leg must not replace the returning
+            // captain's earlier unacknowledged fare.
+            p.Stamina=100;data.Remove(PaidFare);
+            PayPassage();PayPassage();
+            if(p.Stamina!=89||data[PaidFare]!="fixture/1"||PendingFare(p.UniqueMultiplayerID+1)?.Energy!=23)
+                throw new Exception("Pending voyage fare lost or applied twice");
+        }
+        finally
+        {
+            for(int n=0;n<inventory.Length;n++)p.Items[n]=inventory[n];
+            p.Stamina=stamina;
+            foreach(var (key,value) in saved)
+                if(value==null)data.Remove(key);else data[key]=value;
+        }
+    }
+
     private static void VerifyWaters(Farmer p,string testDirectory)
     {
         foreach(var f in Rarity.All)
@@ -644,6 +704,7 @@ public sealed partial class ModEntry
                         player.experiencePoints[1]=15000;
                         player.fishingLevel.Value=10;
                         player.mailReceived.Add("ccVault");
+                        VerifyDeferredReceipts(player);
                         VerifyWaters(player,Helper.DirectoryPath);
                         step=150;break;
                     case 150:

@@ -14,6 +14,7 @@ public sealed partial class ModEntry
         int tick=0;
         bool boot=false,started=false,selected=false;
         int[] stage=new int[2],cash=new int[2];
+        int[] filled=Array.Empty<int>();
         bool seenDeck=false,seenCargo=false;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
@@ -99,7 +100,23 @@ public sealed partial class ModEntry
             {
                 var lot=Trip.LastPacked[p.UniqueMultiplayerID];
                 Send("withdraw",lot.Price,lot.Id,lot.Quality,lot.Count);
-                stage[i]=14;return;
+                if(i==1)
+                {
+                    // The host will process this on its next tick. Fill the
+                    // farmhand backpack after submission, before the reply.
+                    filled=Enumerable.Range(0,p.Items.Count).Where(j=>p.Items[j]==null).ToArray();
+                    foreach(int j in filled)p.Items[j]=ItemRegistry.Create("(O)388",999);
+                    stage[i]=24;
+                }
+                else stage[i]=14;
+                return;
+            }
+            if(stage[i]==24&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
+            {
+                if(!TransferPending||p.Items.Any(it=>it?.ItemId==Sea.Id(0)))
+                    throw new Exception("Full farmhand backpack did not retain accepted withdrawal");
+                foreach(int j in filled)p.Items[j]=null;
+                Log("deferred withdrawal retained");stage[i]=14;return;
             }
             if(stage[i]==14&&!TransferPending&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
             {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
 using StardewValley;
 
 namespace DeepWaters;
@@ -10,6 +11,7 @@ internal sealed record Transfer(string Token,Order Order,Dictionary<string,int> 
 public sealed partial class ModEntry
 {
     private const string Outbox=Sea.Key+"transfer",Reply=Sea.Key+"reply/";
+    private static readonly PerScreen<string> roomNotice=new(()=> "");
     private static void SubmitTransfer(Order order)
     {
         var f=Game1.player;
@@ -62,26 +64,58 @@ public sealed partial class ModEntry
         if(!player.modData.TryGetValue(Outbox,out var outgoing)||!data.TryGetValue(Reply+player.UniqueMultiplayerID,out var result))return;
         var pending=JsonSerializer.Deserialize<Transfer>(outgoing)!;
         if(!result.StartsWith(pending.Token,StringComparison.Ordinal))return;
-        player.modData.Remove(Outbox);
-        if(result.EndsWith("+"))
+        bool acknowledged=result.EndsWith("+",StringComparison.Ordinal);
+        bool withdrawal=pending.Order.Action is "undo" or "withdraw";
+        // The owning inventory may have filled since the host accepted the
+        // order. Keep the original durable ticket until every return fits.
+        // Never hand the only copy to a transient overflow menu.
+        var returns=acknowledged
+            ? withdrawal ? new[]{Shipment(pending.Order)} : Array.Empty<Item>()
+            : pending.Items.Select(pair=>ItemRegistry.Create(pair.Key,pair.Value,pending.Order.Quality)).ToArray();
+        if(!CanReturnItems(player,returns))
         {
-            if(pending.Order.Action is "undo" or "withdraw")ReturnShipment(player,pending.Order);
+            if(roomNotice.Value!=pending.Token)
+            {
+                roomNotice.Value=pending.Token;
+                Game1.showRedMessage("Make room in your backpack to finish the ship transfer.");
+            }
+            return;
+        }
+        foreach(var item in returns) player.addItemToInventoryBool(item);
+        player.modData.Remove(Outbox);
+        roomNotice.Value="";
+        if(acknowledged)
+        {
+            if(withdrawal)Game1.playSound("coin");
             if(pending.Order.Action=="deposit"){Learn("sale");Game1.playSound("Ship");}
             if(pending.Order.Action=="donate")Learn("build");
         }
-        else
-        {
-            foreach(var pair in pending.Items)
-                player.addItemByMenuIfNecessary(ItemRegistry.Create(pair.Key,pair.Value,pending.Order.Quality));
-            Game1.showRedMessage(pending.Order.Action is "undo" or "withdraw"?"That shipment is no longer available.":"The trip or order changed. Your items were returned.");
-        }
+        else Game1.showRedMessage(withdrawal?"That shipment is no longer available.":"The trip or order changed. Your items were returned.");
     }
     internal static bool TransferPending=>Game1.player.modData.ContainsKey(Outbox);
 
-    private static void ReturnShipment(Farmer f,Order cmd)
+    private static Item Shipment(Order cmd)=>ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality);
+
+    // Return lots are distinct item IDs (one withdrawal or the shipyard's
+    // distinct material requirements). Count shared empty slots once; do not
+    // individually accept two refunds that both require the same final slot.
+    private static bool CanReturnItems(Farmer f,IReadOnlyList<Item> items)
     {
-        f.addItemByMenuIfNecessary(ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality));
-        Game1.playSound("coin");
+        int slots=Math.Max(0,f.MaxItems-f.Items.Count)+f.Items.Take(f.MaxItems).Count(i=>i==null);
+        foreach(var item in items)
+        {
+            int remaining=item.Stack;
+            foreach(var existing in f.Items.Take(f.MaxItems))
+                if(existing!=null&&existing.canStackWith(item))
+                    remaining-=Math.Max(0,existing.maximumStackSize()-existing.Stack);
+            if(remaining>0)
+            {
+                int max=Math.Max(1,item.maximumStackSize());
+                slots-=(remaining+max-1)/max;
+                if(slots<0)return false;
+            }
+        }
+        return true;
     }
 
     // Use fisher + item + quality + sale price. A slot may have moved since the client clicked.

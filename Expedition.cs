@@ -26,12 +26,13 @@ internal sealed class Expedition
     public bool Separate {get;set;}
     public bool Includes(long id)=>Crew.Contains(id);
 }
+internal sealed record Fare(string Token,int Energy);
 internal sealed record Order(string Action,string Trip,int Arg=0,string Item="",int Quality=0,int Count=0,int Day=0);
 
 public sealed partial class ModEntry
 {
     internal const string Cabin=Boat+"_Cabin";
-    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/";
+    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/",FareKey=Sea.Key+"fare/",PaidFare=Sea.Key+"paidPassage";
     private static readonly PerScreen<string> rawTrip=new(()=>"");
     private static readonly PerScreen<Expedition> snapshot=new(()=>new());
     private static readonly PerScreen<bool> resume=new(()=>false);
@@ -55,16 +56,29 @@ public sealed partial class ModEntry
     {
         Game1.MasterPlayer.modData[TripKey]=JsonSerializer.Serialize(trip);
     }
+    private static Fare? PendingFare(long id)
+        =>Game1.MasterPlayer.modData.TryGetValue(FareKey+id,out var raw)?JsonSerializer.Deserialize<Fare>(raw):null;
+
+    private static bool FarePaid(Farmer farmer,Fare fare)
+        =>farmer.modData.TryGetValue(PaidFare,out var previous)&&previous==fare.Token;
+
+    // Migrate a development save with the former single latest-leg record.
+    // Every new accepted leg records its own per-owner ticket before publishing.
+    private static void PreserveLegacyFare(Expedition trip)
+    {
+        if(trip.Id!=""&&trip.Leg>0&&trip.Navigator!=0&&PendingFare(trip.Navigator)==null)
+            Game1.MasterPlayer.modData[FareKey+trip.Navigator]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,trip.Energy));
+    }
+
     internal static void PayPassage()
     {
-        var trip=Trip;
-        if(trip.Navigator!=Game1.player.UniqueMultiplayerID||trip.Leg==0)return;
-        const string key=Sea.Key+"paidPassage";
-        string token=trip.Id+"/"+trip.Leg;
-        if(Game1.player.modData.TryGetValue(key,out var previous)&&previous==token)return;
-        Game1.player.Stamina=Math.Max(0,Game1.player.Stamina-trip.Energy);
-        Game1.player.modData[key]=token;
+        var player=Game1.player;
+        var fare=PendingFare(player.UniqueMultiplayerID);
+        if(fare==null||FarePaid(player,fare))return;
+        player.Stamina=Math.Max(0,player.Stamina-fare.Energy);
+        player.modData[PaidFare]=fare.Token;
     }
+
     private static long Captain(Expedition trip)=>trip.Crew.FirstOrDefault(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id));
     internal static bool AtHelm=>Captain(Trip)==Game1.player.UniqueMultiplayerID;
     internal static void Send(string action,int arg=0,string item="",int quality=0,int count=0)
@@ -94,6 +108,8 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
             if(!Context.IsWorldReady||Game1.currentLocation==null||Game1.MasterPlayer==null||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp)return;
             SyncTransfers();
+            if(Context.IsMainPlayer)PreserveLegacyFare(Trip);
+            PayPassage();
             var player=Game1.player;
             long id=player.UniqueMultiplayerID;
             var trip=Trip;
@@ -117,7 +133,6 @@ public sealed partial class ModEntry
                         else Active.Value.OpenChart();
                     }
                 }
-                PayPassage();
                 Active.Value.SyncSite(trip.Area);
                 resume.Value=false;
                 return;
@@ -211,7 +226,12 @@ public sealed partial class ModEntry
         {
             case "withdraw":
             case "undo":
-                if(f==Game1.player&&Unpack(f,cmd))ReturnShipment(f,cmd);
+                if(f==Game1.player&&cmd.Count is >0 and <=999&&cmd.Quality is 0 or 1 or 2 or 4)
+                {
+                    var item=Shipment(cmd);
+                    if(!CanReturnItems(f,new[]{item})){Game1.showRedMessage("Make room in your backpack first.");return;}
+                    if(Unpack(f,cmd)){f.addItemToInventoryBool(item);Game1.playSound("coin");}
+                }
                 break;
             case "deposit":
                 if(f!=Game1.player||!AtBin(f)||cmd.Arg<0||cmd.Arg>=f.Items.Count
@@ -236,11 +256,15 @@ public sealed partial class ModEntry
                 if(Game1.getOnlineFarmers().Any(p=>trip.Includes(p.UniqueMultiplayerID)&&p.UsingTool)){Notice(f,"Wait for everyone to reel in.");return;}
                 if(Captain(trip)!=id||cmd.Arg<0||cmd.Arg>=Sea.Areas.Length||cmd.Arg==trip.Area||Level(f)<Sea.Gates[cmd.Arg])return;
                 int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
+                PreserveLegacyFare(trip);
+                var prior=PendingFare(id);
+                if(prior!=null&&!FarePaid(f,prior)){Notice(f,"Wait for your previous voyage fare to settle.");return;}
                 if(f.Stamina<=cost)return;
                 trip.Leg++;
                 trip.Navigator=id;
                 trip.Energy=cost;
                 trip.Region=cmd.Arg;
+                data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost));
                 Publish(trip);
                 if(f==Game1.player){PayPassage();Active.Value?.SyncSite(cmd.Arg);}
                 break;
