@@ -19,6 +19,16 @@ public sealed partial class ModEntry
     private Texture2D? flag;
     private static bool Built => Game1.MasterPlayer.modData.ContainsKey(BuiltKey);
 
+    private Texture2D? hudMarks;
+    private void ShipHint(SpriteBatch b,int symbol,string text)
+    {
+        hudMarks??=Helper.ModContent.Load<Texture2D>("assets/map-symbols.png");
+        int width=Math.Min((int)Game1.smallFont.MeasureString(text).X+102,Game1.uiViewport.Width-32);
+        IClickableMenu.drawTextureBox(b,16,90,width,76,Color.White);
+        b.Draw(hudMarks,new Rectangle(35,108,40,40),new Rectangle(symbol*16,0,16,16),Color.White);
+        b.DrawString(Game1.smallFont,text,new Vector2(84,115),Game1.textColor,0,Vector2.Zero,
+            Math.Min(1,(width-90)/Game1.smallFont.MeasureString(text).X),SpriteEffects.None,1);
+    }
     private void InstallDock(IModHelper helper)
     {
         helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{
@@ -62,8 +72,11 @@ public sealed partial class ModEntry
             if(!Context.IsPlayerFree||Game1.currentLocation==null) return;
             string? text=null;
             if(Game1.currentLocation.Name==Boat)
-                text=Near(Wheelhouse)?"Enter the cabin":
-                    "Cabin door for bed, fish hold and chart   |   "+Active.Value?.Status;
+            {
+                bool cabin=Near(Wheelhouse);
+                ShipHint(e.SpriteBatch,cabin?3:2,cabin?"Enter cabin":Active.Value?.Status??"Tidefin");
+                return;
+            }
             else if(IsPier() && Near(Gangway) && api.GetLevel("Fishing")>=10)
                 text=!ClearBerth(Game1.currentLocation)?"Berth blocked. Clear the water east of the pier.":
                     !Built ? (Pending ? $"{Steps[Stage].Name} ready tomorrow" : $"Anchor sign: {Steps[Stage].Name} ({Stage+1}/4)") :

@@ -157,8 +157,8 @@ public sealed partial class ModEntry
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin)return;
-            string? hint=Near(Helm)?"Model ship   /   Navigation and return":AtBin(Game1.player)?"Ship Bin   /   Sell fish on return":null;
-            if(hint!=null)IClickableMenu.drawHoverText(e.SpriteBatch,hint,Game1.smallFont,overrideX:12,overrideY:90);
+            if(Near(Helm))ShipHint(e.SpriteBatch,4,"Navigation");
+            else if(AtBin(Game1.player))ShipHint(e.SpriteBatch,5,"Ship Bin");
         };
     }
 }
@@ -167,7 +167,8 @@ internal sealed class Ledger : IClickableMenu
 {
     private readonly Expedition? report;
     private int page;
-    private const int Rows=6;
+    private const int Rows=5;
+    private int Height=>274+Math.Max(1,Math.Min(rows.Count,Rows))*68;
     private readonly List<Lot> rows=new();
     private float scale;
     private int left,top;
@@ -185,15 +186,16 @@ internal sealed class Ledger : IClickableMenu
     {
         scale=Math.Min(1.2f,Math.Min(Game1.uiViewport.Width/840f,Game1.uiViewport.Height/610f));
         left=(Game1.uiViewport.Width-(int)(820*scale))/2;
-        top=(Game1.uiViewport.Height-(int)(590*scale))/2;
+
         rows.Clear();
         rows.AddRange(Trip.Cargo);
+        top=(Game1.uiViewport.Height-(int)(Height*scale))/2;
         page=Math.Clamp(page,0,Math.Max(0,(rows.Count-1)/Rows));
     }
     public override void receiveLeftClick(int x,int y,bool playSound=true)
     {
         int u=(int)((x-left)/scale),v=(int)((y-top)/scale);
-        if(v>=508&&v<566)
+        if(v>=Height-82&&v<Height-24)
         {
             if(u>=654&&u<=794)exitThisMenu();
             else if(u>=30&&u<=222&&report==null){Game1.activeClickableMenu=new ShipBinMenu();return;}
@@ -201,6 +203,16 @@ internal sealed class Ledger : IClickableMenu
             else if(u>=462&&u<528)page++;
             Refresh();
             return;
+        }
+    }
+    public override void receiveGamePadButton(Buttons button)
+    {
+        switch(button)
+        {
+            case Buttons.B: case Buttons.A: exitThisMenu();break;
+            case Buttons.X when report==null: Game1.activeClickableMenu=new ShipBinMenu();break;
+            case Buttons.LeftShoulder: case Buttons.DPadLeft: page--;Refresh();break;
+            case Buttons.RightShoulder: case Buttons.DPadRight: page++;Refresh();break;
         }
     }
     public override void receiveScrollWheelAction(int direction){page-=Math.Sign(direction);Refresh();}
@@ -222,46 +234,49 @@ internal sealed class Ledger : IClickableMenu
         }
         void Button(string s,int x,int w)
         {
-            var box=R(x,510,w,48);
+            var box=R(x,Height-80,w,48);
             drawTextureBox(b,box.X,box.Y,box.Width,box.Height,Color.Wheat);
-            Text(s,x+14,520,w-28);
+            Text(s,x+14,Height-70,w-28);
         }
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.63f);
-        var panel=R(0,0,820,590);
+        var panel=R(0,0,820,Height);
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
         var trip=Trip;
         int total=trip.Cargo.Sum(l=>l.Count*l.Price);
         int days=report?.Days??Math.Max(1,Game1.Date.TotalDays-trip.Started+1);
         int mine=trip.Cargo.Where(l=>l.Owner==Game1.player.UniqueMultiplayerID).Sum(l=>l.Count*l.Price);
-        Text(report!=null?"Tidefin   /   Expedition earnings":"Fish hold   /   Crew cargo",42,30,540,1.32f);
-        Text($"{days} day{(days==1?"":"s")}   /   {trip.Crew.Count} crew",610,34,170);
-        Text("Catch",43,77,735);
+        var art=ItemRegistry.GetDataOrErrorItem("(F)NsTut_DeepWaters_ShipBin");
+        b.Draw(art.GetTexture(),R(38,13,64,64),art.GetSourceRect(),Color.White);
+        Text(report!=null?"Expedition earnings":"Crew cargo",114,30,394,1.26f);
+        Text($"{days} {(days==1?"day":"days")}    {trip.Crew.Count} crew    {trip.Cargo.Sum(l=>l.Count)} fish",505,34,272);
+        if(rows.Count==0)Text("The hold is empty.",276,126,360,1.1f);
+        else
         {
-            Text("Quality",304,77,90);
-            Text("Fisher",405,77,130);
-            Text("Qty",549,77,68);
-            Text(report==null?"Value at port":"Sale price",638,77,142);
+            Text("Catch",45,81,262);
+            Text("Fisher",337,81,174);
+            Text("Quantity",523,81,120);
+            Text(report==null?"At port":"Sale",663,81,115);
         }
-        if(rows.Count==0)Text("The hold is empty.",60,220,680,1.1f);
         for(int j=0;j<Rows&&page*Rows+j<rows.Count;j++)
         {
             var lot=rows[page*Rows+j];
-            int y=118+j*54;
-            var rect=R(35,y,750,52);
-            b.Draw(Game1.staminaRect,rect,Color.SaddleBrown*(j%2==0?.11f:.05f));
+            int y=112+j*68;
+            b.Draw(Game1.staminaRect,R(35,y,750,64),new Color(255,231,177));
             if(!icons.TryGetValue((lot.Id,lot.Quality),out var item))
                 icons[(lot.Id,lot.Quality)]=item=ItemRegistry.Create(lot.Id,1,lot.Quality);
-            item.drawInMenu(b,R(43,y+1,0,0).Location.ToVector2(),.76f*scale,1,1,StackDrawType.Hide,Color.White,false);
-            Text(item.DisplayName,104,y+10,193);
-            Text(lot.Quality switch {1=>"Silver",2=>"Gold",4=>"Iridium",_=>"Normal"},304,y+10,90);
-            Text(Game1.getAllFarmers().FirstOrDefault(p=>p.UniqueMultiplayerID==lot.Owner)?.Name??"Crew",405,y+10,132);
-            Text($"x{lot.Count}",549,y+10,76);
-            Text($"{lot.Price*lot.Count:N0}g",638,y+10,142);
+            item.drawInMenu(b,R(43,y+2,0,0).Location.ToVector2(),.94f*scale,1,1,StackDrawType.Draw,Color.White,false);
+            Text(item.DisplayName,117,y+18,208);
+            var fisher=Game1.getAllFarmers().FirstOrDefault(p=>p.UniqueMultiplayerID==lot.Owner);
+            fisher?.FarmerRenderer.drawMiniPortrat(b,R(340,y+13,0,0).Location.ToVector2(),.00011f,scale*2.2f,2,fisher,1);
+            Text(fisher?.Name??"Crew",387,y+18,130);
+            Text($"x{lot.Count}",537,y+18,95);
+            Text($"{lot.Price*lot.Count:N0}g",660,y+18,118,1,Color.DarkGreen);
         }
-        Text($"Total   {total:N0}g",45,455,355,1.25f,Color.DarkGreen);
-        Text((report?.Separate??Game1.player.useSeparateWallets)?$"Your share   {mine:N0}g":$"Shared wallet   /   {trip.Cargo.Sum(l=>l.Count)} fish",432,457,350);
+        b.Draw(Game1.staminaRect,R(35,Height-147,750,3),Color.Peru);
+        Text($"Total   {total:N0}g",45,Height-132,355,1.25f,Color.DarkGreen);
+        Text((report?.Separate??Game1.player.useSeparateWallets)?$"Your share   {mine:N0}g":"Shared wallet",494,Height-129,284);
         if(report==null)Button("Backpack",34,186);
-        if(rows.Count>Rows){Button("<",298,60);Text($"{page+1} / {(rows.Count+Rows-1)/Rows}",370,520,85);Button(">",465,60);}
+        if(rows.Count>Rows){Button("<",298,60);Text($"{page+1} / {(rows.Count+Rows-1)/Rows}",370,Height-70,85);Button(">",465,60);}
         Button(report==null?"Close":"Done",655,130);
         drawMouse(b);
     }

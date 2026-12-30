@@ -90,7 +90,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
-Equipment is purchased once per farm in the shipyard. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
+In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
 
 ### Level 20
 
@@ -106,4 +106,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.7 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.8 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

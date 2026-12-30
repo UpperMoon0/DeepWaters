@@ -216,7 +216,7 @@ internal sealed partial class Voyage
         var pale=new Color(255,231,177);
         var ivory=new Color(255,246,204);
         int hover=view==View.Chart?ChartHit(mouse):commands.FindIndex(c=>c.Rect.Contains(mouse));
-        bool Hot(int n)=>commands[n].Enabled&&(n==selected||hover==n);
+        bool Hot(int n)=>commands[n].Enabled&&n==(hover>=0?hover:selected);
         void Inset(Rectangle r,Color border,Color face)
         {
             Fill(r.X,r.Y,r.Width,r.Height,border);
@@ -245,7 +245,14 @@ internal sealed partial class Voyage
                     if(Has(id)) b.Draw(equipment,R(x-116,y+56+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);
                 }
                 Fixture(0,161,256,54);
-                Fixture(1,452,305,42);
+                // A fitted keel reads as a riveted strake between the two portlights.
+                if(Has(1))
+                {
+                    Fill(295,381+bob,71,12,new Color(48,35,61));
+                    Fill(297,383+bob,67,7,new Color(83,98,131));
+                    Fill(297,383+bob,67,2,new Color(128,155,177));
+                    for(int x=301;x<361;x+=19)Fill(x,385+bob,3,3,new Color(255,212,103));
+                }
                 Fixture(2,552,174,56);
                 Fixture(3,377,164,62);
                 Fixture(4,660,252,55);
@@ -286,8 +293,10 @@ internal sealed partial class Voyage
                 var cmd=commands[k];var r=cmd.Rect;
                 Inset(r,Hot(k)?brown:edge,k==8?green:Hot(k)?ivory:cmd.Enabled?pale:new Color(220,177,123));
                 if(k<2)Icon(k==0?4:2,r.Center.X-26,r.Y+9,52);
+                else if(k==2||k==4)
+                    b.Draw(equipment,R(r.Center.X-30,r.Y+4,60,60),new Rectangle((k==2?0:2)*24,0,24,24),cmd.Enabled?Color.White:Color.White*.6f);
                 else if(k<6){
-                    var item=ItemRegistry.GetDataOrErrorItem("(O)"+(k switch{2=>709,3=>102,4=>128,_=>74}));
+                    var item=ItemRegistry.GetDataOrErrorItem("(O)"+(k==3?102:74));
                     b.Draw(item.GetTexture(),R(r.Center.X-24,r.Y+10,48,48),item.GetSourceRect(),cmd.Enabled?Color.White:Color.White*.53f);
                 }
                 if(k==6)Icon(3,r.X+13,r.Y+12,38);

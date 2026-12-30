@@ -9,6 +9,8 @@ internal sealed partial class Voyage
     private record Command(Rectangle Rect, string Label, Action Run, bool Enabled);
     private readonly List<Command> commands=new();
 
+    private int fitting=-1;
+    private static Rectangle YardSlot(int i)=>new(32+i%4*226,82+i/4*201,216,188);
     private void Actions()
     {
         if(view is View.Chart or View.Deck)menuState=MenuState();
@@ -50,13 +52,15 @@ internal sealed partial class Voyage
                 {
                     int part=i;
                     var gear=Sea.Parts[i];
-                    Add(727,73+i*56,185,Has(i)?"Installed":Rank<gear.Rank?"Fishing "+gear.Rank:gear.Cost+"g",
-                        ()=>Buy(part),!Has(i) && Rank>=gear.Rank);
+                    commands.Add(new(YardSlot(i),gear.Name,()=>{fitting=part;selected=7;Actions();},!Has(i)&&Rank>=gear.Rank&&Player.Money>=gear.Cost));
                 }
+                if(fitting>=0&&commands[fitting].Enabled)
+                    Add(374,505,368,$"Install {Sea.Parts[fitting].Name}   {Sea.Parts[fitting].Cost:N0}g",()=>Buy(fitting));
+                else fitting=-1;
                 BackButton();
                 break;
             case View.Log:
-                Add(36,505,196,page==0?"Next page":"Previous page",()=>page=1-page);
+                Add(36,505,196,page==0?"Next page  >":"<  Previous",()=>page=1-page);
                 BackButton();
                 break;
             case View.Cast:
@@ -93,13 +97,14 @@ internal sealed partial class Voyage
                     for (int i=0;i<2;i++)
                     {
                         string choice=names[i];
-                        Add(95+i*410,330,355,choice,()=>{Write("specialty",choice);Go(View.Career);});
+                        commands.Add(new(new(62+i*430,132,406,280),choice,()=>{Write("specialty",choice);Go(View.Career);},true));
                     }
                 }
                 BackButton();
                 break;
         }
-        if (commands.Count>selected && !commands[selected].Enabled) Move(1);
+        selected=Math.Min(selected,commands.Count-1);
+        if(selected>=0&&!commands[selected].Enabled)Move(1);
     }
 
     private void Back()
@@ -115,6 +120,27 @@ internal sealed partial class Voyage
             selected=(selected+commands.Count+dir)%commands.Count;
             if (commands[selected].Enabled) break;
         }
+    }
+    private bool Navigate(int dx,int dy)
+    {
+        if(view is not (View.Deck or View.Yard))return false;
+        var origin=commands[selected].Rect.Center;
+        int best=int.MaxValue,next=selected;
+        for(int i=0;i<commands.Count;i++)
+        {
+            if(!commands[i].Enabled)continue;
+            var delta=commands[i].Rect.Center-origin;
+            int along=delta.X*dx+delta.Y*dy;
+            int across=Math.Abs(delta.Y*dx-delta.X*dy);
+            if(along<=0||along+across*2>=best)continue;
+            next=i;
+            best=along+across*2;
+        }
+        selected=next;
+        var r=commands[next].Rect;
+        var pt=R(r.X+10,r.Y+10,1,1).Location;
+        Game1.setMousePosition(pt.X,pt.Y);
+        return true;
     }
     private void Accept()
     {
@@ -162,6 +188,8 @@ internal sealed partial class Voyage
                 case Keys.Enter: case Keys.Space: ConfirmCourse();return;
             }
         }
+        if(key==Keys.Left&&Navigate(-1,0)||key==Keys.Right&&Navigate(1,0)
+            ||key==Keys.Up&&Navigate(0,-1)||key==Keys.Down&&Navigate(0,1))return;
         if (key==Keys.Escape) Back();
         else if (key is Keys.Enter or Keys.Space) Accept();
         else if (key==Keys.Tab || (view!=View.Cast && key==Keys.Down) || key==Keys.Right) Move(1);
@@ -181,6 +209,8 @@ internal sealed partial class Voyage
                 case Buttons.Y: Ashore();return;
             }
         }
+        if(button==Buttons.DPadLeft&&Navigate(-1,0)||button==Buttons.DPadRight&&Navigate(1,0)
+            ||button==Buttons.DPadUp&&Navigate(0,-1)||button==Buttons.DPadDown&&Navigate(0,1))return;
         switch (button)
         {
             case Buttons.B: Back(); break;

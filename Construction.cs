@@ -20,25 +20,7 @@ public sealed partial class ModEntry
     private static int Held(Part p)=>p.Id=="g"?Game1.player.Money:Game1.player.Items.CountId(p.Id);
     private static int Remaining(Part p)=>Math.Clamp(p.Count-ReadBuild(p.Id),0,p.Count);
 
-    private void OfferDelivery()
-    {
-        int stage=Stage;
-        var step=Steps[stage];
-        if(Pending) { Game1.drawObjectDialogue($"{step.Name} will be ready tomorrow.");return; }
-        var offers=step.Parts.Where(p=>Remaining(p)>0)
-            .Select(p=>(Part:p,Give:Math.Min(Remaining(p),Held(p)))).ToArray();
-        string list=string.Join(", ",offers.Select(o=>$"{o.Give}/{Remaining(o.Part)} {o.Part.Label} ({Held(o.Part)} held)"));
-        string info=$"Tidefin {stage+1}/4 - {step.Name}#Delivery / still needed: {list}.";
-        if(offers.All(o=>o.Give==0)) { Game1.drawObjectDialogue(info);return; }
-        var map=Game1.currentLocation;
-        map.createQuestionDialogue(info+"#Donate these amounts? Ready the morning after full payment.",
-            map.createYesNoResponses(),(who,choice)=>{
-                if(choice!="Yes" || who!=Game1.player || Built || Stage!=stage || Pending || !IsPier()
-                    || !Near(Gangway) || api.GetLevel("Fishing")<10 || !ClearBerth(map)) return;
-                if(offers.Any(o=>o.Give>Held(o.Part) || o.Give>Remaining(o.Part))) return;
-                Send("donate",stage,string.Join(",",offers.Select(o=>o.Give)));
-            });
-    }
+    private void OfferDelivery()=>Game1.activeClickableMenu=new BuildMenu(this);
 
     private bool DeliverParts(Farmer who,string amounts,Dictionary<string,int>? paid=null)
     {

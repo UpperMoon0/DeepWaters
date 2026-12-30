@@ -103,8 +103,10 @@ internal sealed class ShipBinMenu : IClickableMenu
         b.Draw(Game1.staminaRect,new Rectangle(0,0,screenW,screenH),Color.Black*.58f);
         drawTextureBox(b,frame.X,frame.Y,frame.Width,frame.Height,Color.White);
         int section=frame.Width/2-100;
-        Text("Ship Bin",frame.X+26,frame.Y+42,section,Game1.textColor,1.45f);
-        Text("Sold on return",frame.X+26,frame.Y+87,section,Color.SaddleBrown);
+        var bin=ItemRegistry.GetDataOrErrorItem("(F)NsTut_DeepWaters_ShipBin");
+        b.Draw(bin.GetTexture(),new Rectangle(frame.X+section/2-62,frame.Y+26,64,64),bin.GetSourceRect(),Color.White);
+        Text("Ship Bin",frame.X+section/2,frame.Y+39,section/2+18,Game1.textColor,1.25f);
+        Text("Sold on return",frame.X+26,frame.Y+97,section,Color.SaddleBrown);
         Text($"{trip.Cargo.Sum(l=>l.Count*l.Price):N0}g",undo.Right+26,frame.Y+42,section,Color.DarkGreen,1.45f);
         Text($"{trip.Cargo.Sum(l=>l.Count)} fish aboard",undo.Right+26,frame.Y+87,section,Game1.textColor);
         b.Draw(Game1.mouseCursors,undo,new Rectangle(293,360,24,24),Color.White);

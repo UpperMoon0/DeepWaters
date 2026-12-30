@@ -36,9 +36,9 @@ internal static class Sea
         new("Hull",12,2400,"Calm rough currents"),
         new("Livewell",13,3200,"Keep a breeding pair"),
         new("Sonar",14,4000,"Identify passing fish"),
-        new("Trawl",16,6000,"Net a minnow per region daily"),
-        new("Winch",17,7500,"160 m line and larger fishing bar"),
-        new("Lights",18,8500,"Less school drift in deep waters")
+        new("Trawl",16,6000,"Minnow per region daily"),
+        new("Winch",17,7500,"160 m line, wider bar"),
+        new("Lights",18,8500,"Reduce deep drift")
     };
 
     internal static Site[] Chart(long farm, int day)

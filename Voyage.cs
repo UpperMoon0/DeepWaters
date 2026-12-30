@@ -69,6 +69,7 @@ internal sealed partial class Voyage : IClickableMenu
     private void Go(View target,string message="")
     {
         if(target==View.Chart){destinationSite=Here.Area;aim=-1;}
+        fitting=-1;
         view=target;
         Layout();
         selected=0;
@@ -165,13 +166,13 @@ internal sealed partial class Voyage : IClickableMenu
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
         if((view is View.Chart or View.Deck)&&MenuState()!=menuState)Actions();
-        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>Has(i)&&c.Label!="Installed").Any())Actions();
+        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&Rank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));
         if (view==View.Deck)
         {
-            int dir=(Held(SButton.D,SButton.Right,SButton.DPadRight)?1:0)-(Held(SButton.A,SButton.Left,SButton.DPadLeft)?1:0);
+            int dir=(Held(SButton.D)?1:0)-(Held(SButton.A)?1:0);
             deckX=Math.Clamp(deckX+dir*dt*200,385,637);
             pose=dir<0?3:dir>0?1:2;
         }

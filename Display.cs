@@ -47,106 +47,200 @@ internal sealed partial class Voyage
         }
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.62f);
         if(view is View.Chart or View.Deck){DrawChart(b,Water);drawMouse(b);return;}
+        var mouse=Local(Game1.getMouseX(),Game1.getMouseY());
+        var edge=new Color(190,122,61);
+        var pale=new Color(255,246,204);
+        chartSymbols??=helper.ModContent.Load<Texture2D>("assets/map-symbols.png");
+        void Mark(int id,int x,int y,int size)=>b.Draw(chartSymbols,R(x,y,size,size),new Rectangle(id*16,0,16,16),Color.White);
+        void Gear(int id,int x,int y,int size)=>b.Draw(equipment,R(x,y,size,size),new Rectangle(id*24,0,24,24),Color.White);
+        void Center(string label,int mid,int y,int width,Color c,float z=1)
+        {
+            int n=(int)Math.Min(width,Game1.smallFont.MeasureString(label).X*z);
+            Text(label,mid-n/2,y,c,width,z);
+        }
+        void Card(Rectangle r,bool focus=false)
+        {
+            Box(r.X,r.Y,r.Width,r.Height,focus?Aqua:edge);
+            Box(r.X+3,r.Y+3,r.Width-6,r.Height-6,focus?pale:Panel);
+            Box(r.X+3,r.Y+3,r.Width-6,3,Color.White*.38f);
+            Box(r.X+3,r.Bottom-7,r.Width-6,4,Gold*.18f);
+        }
+        void Gauge(int x,int y,int w,float progress)
+        {
+            Box(x,y,w,14,Gold);
+            Box(x+2,y+2,w-4,10,edge);
+            int filled=(int)((w-4)*Math.Clamp(progress,0,1));
+            Box(x+2,y+2,filled,10,Aqua);
+            Box(x+2,y+2,filled,3,Color.LightGreen*.7f);
+        }
         var panel=R(-6,-5,972,580);
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
-        Box(26,60,908,3,new Color(190,122,61));
+        Box(26,67,908,3,edge);
         string title=view switch {
-            View.Deck=>"Tidefin",View.Yard=>"Shipyard",View.Log=>"Field log",View.Chart=>"Sea chart",
-            View.Cast=>"Set line depth",View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
+            View.Yard=>"Shipyard",View.Log=>"Field log",View.Cast=>"Line depth",
+            View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
         };
-        Text(title,32,15,Gold,258,1.28f);
-        Text(Departing?"Stardew Valley":Sea.Areas[Here.Area],310,20,Paper,285);
-        Text($"Fishing {Rank}     {Math.Floor(Player.Stamina)} energy     {Player.Money}g",610,20,Aqua,315);
+        if(view==View.Yard)Gear(0,32,12,50);
+        else if(view==View.Tank)Gear(2,32,12,50);
+        else if(view==View.Log)Icon(102,36,15,42);
+        else if(view==View.Career)Icon(74,36,15,42);
+        else Mark(view==View.Cast?2:5,34,15,44);
+        Text(title,93,20,Paper,316,1.28f);
+        if(view==View.Yard)
+        {
+            Icon(0,496,16,40);
+            Text($"Fishing {Rank}",544,23,Aqua,150);
+            Center($"{Player.Money:N0}g",824,20,202,Gold,1.2f);
+        }
+        else
+        {
+            ModEntry.DrawVessel(b,boat,pennant,R(585,12,92,48),Color.White);
+            Center(Departing?"Stardew Valley":Sea.Areas[Here.Area],802,23,234,Paper);
+        }
+        string? tip=null;
+        int hover=commands.FindIndex(c=>c.Rect.Contains(mouse));
+        int focusIndex=hover>=0?hover:selected;
         switch(view)
         {
             case View.Yard:
                 for(int i=0;i<Sea.Parts.Length;i++)
                 {
                     var part=Sea.Parts[i];
-                    Box(36,70+56*i,888,48,Panel);
-                    b.Draw(equipment,R(45,73+56*i,42,42),new Rectangle(i*24,0,24,24),Color.White);
-                    Text(part.Name,98,81+56*i,Gold,130);
-                    Text(part.Effect,235,81+56*i,Paper,465);
+                    var slot=YardSlot(i);
+                    int x=slot.X,y=slot.Y,mid=slot.Center.X;
+                    bool installed=Has(i),locked=Rank<part.Rank;
+                    bool focus=fitting==i||focusIndex==i&&commands[i].Enabled;
+                    Card(slot,focus);
+                    Gear(i,mid-46,y+4,92);
+                    if(installed)Mark(8,x+167,y+11,36);
+                    else if(locked)Mark(7,x+168,y+11,34);
+                    Center(part.Name,mid,y+93,192,Paper,1.12f);
+                    Center(part.Effect,mid,y+123,196,Dim,.87f);
+                    if(!installed)Center(locked?$"Fishing {part.Rank}":$"{part.Cost:N0}g",mid,y+149,186,commands[i].Enabled?Aqua:Color.Firebrick,.94f);
+                    if(slot.Contains(mouse)&&!installed&&fitting<0)tip=locked?$"Unlock at Fishing {part.Rank}":commands[i].Enabled?$"Select {part.Name}":$"Need {part.Cost-Player.Money:N0}g more";
                 }
-                if(notice=="") Text("Select a price to install permanent equipment.",36,513,Dim,695);
+                var summary=YardSlot(7);
+                Card(summary);
+                ModEntry.DrawVessel(b,boat,pennant,R(summary.X+22,summary.Y+14,172,102),Color.White);
+                int fitted=Enumerable.Range(0,7).Count(Has);
+                Center($"{fitted} / 7 installed",summary.Center.X,summary.Y+120,194,Aqua);
+                Gauge(summary.X+24,summary.Y+155,168,fitted/7f);
+                if(notice=="")Text(fitting>=0?"Confirm installation":tip??(fitted==7?"Fully equipped":"Choose an upgrade"),36,514,Aqua,605);
+                tip=null;
                 break;
             case View.Log:
                 for(int i=0;i<9;i++)
                 {
-                    int id=page*9+i,x=36+300*(i%3),y=87+130*(i/3);
+                    int id=page*9+i,x=34+300*(i%3),y=83+137*(i/3);
                     bool seen=Read("seen"+id)!="";
-                    Box(x,y,286,115,Panel);
-                    Icon(id,x+10,y+17,70,seen?Color.White:Ink);
-                    Text(seen?Sea.Species[id].Name:"???",x+85,y+16,Gold,190);
-                    Text(id<15?Sea.Areas[id/3]:id==17?"Wreck":"Migration",x+85,y+48,Paper,190);
-                    Text(id<15?Sea.Depth(id/3,id%3)+" m":id==17?"Salvage":id==15?"Spring / Summer":"Fall / Winter",x+85,y+77,Aqua,190);
+                    var rect=new Rectangle(x,y,290,127);
+                    Card(rect,rect.Contains(mouse));
+                    Icon(id,x+7,y+23,80,seen?Color.White:Ink*.84f);
+                    Text(seen?Sea.Species[id].Name:"???",x+99,y+17,Paper,179,1.07f);
+                    Text(id<15?Sea.Areas[id/3]:id==17?"Wreck":"Migration",x+99,y+50,Dim,180,.88f);
+                    Mark(id<15?2:6,x+96,y+80,30);
+                    Text(id<15?Sea.Depth(id/3,id%3)+" m":id==17?"Salvage":id==15?"Spring / Summer":"Fall / Winter",x+132,y+82,Aqua,149,.88f);
+                    if(rect.Contains(mouse))tip=id<15?FishingPools.Areas[id/3][id%3].Rule:seen?Sea.Species[id].Note:null;
                 }
-                Text($"{Enumerable.Range(0,18).Count(i=>Read("seen"+i)!="")}/18 recorded",400,514,Dim);
+                int found=Enumerable.Range(0,18).Count(i=>Read("seen"+i)!="");
+                Gauge(310,519,190,found/18f);
+                Text($"{found}/18 recorded",518,514,Aqua,218);
                 break;
             case View.Cast:
+                Box(31,91,646,396,Gold);
                 Water(34,94,640,390);
                 for (int i=0;i<=4;i++)
                 {
                     int y=109+i*350/4;
-                    Box(34,y,640,1,Color.White*.4f);
-                    Text($"{Floor*i/4}m",40,y,Color.White);
+                    Box(34,y,640,1,Color.White*.35f);
+                    Text($"{Floor*i/4}m",40,y-9,Color.White);
                 }
                 int hookY=109+(int)(depth*350/Floor);
                 int target=Nearest(true);
+                Box(354,94,2,hookY-94,Color.White);
+                Box(267,hookY-20,174,40,Color.Gold*.24f);
                 for(int i=0;i<9;i++)
                 {
-                    if(!Visible(i)) continue;
+                    if(!Visible(i))continue;
                     int x=(int)Swim(i),y=109+(int)(LaneDepth(i)*350/Floor);
-                    int size=i==3?88:48;
-                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.24f:i==target?Color.Gold:Has(3)?Color.White:Ink*.87f);
+                    int size=i==3?78:48;
+                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==target?Color.Gold:Has(3)?Color.White:Ink*.87f);
                 }
-                int range=85;
-                Box(354-range,hookY-26,range*2,52,(target>=0?Color.Gold:Aqua)*.28f);
-                Box(353,94,2,hookY-94,Color.White);
-                Box(349,hookY-5,10,10,Color.Gold);
-                Text($"{(int)depth} / {MaxDepth} m",709,97,Gold,200,1.35f);
-                Text("Click water or use",709,162,Paper,212);
-                Text("W / S to set depth.",709,191,Paper,212);
-                Text("Gold marks target",709,236,Paper);
-                if (MaxDepth<Floor) Text("40 m at Fishing 12",709,264,Gold,210);
-                Text(Has(3)?ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(target)<18?Sea.Id(Fish(target)):Fish(target).ToString())).DisplayName:"School selected",709,308,Aqua,210);
+                Mark(2,337,hookY-20,36);
+                Card(new(694,92,232,280));
+                Center($"{(int)depth} / {MaxDepth} m",810,112,196,Paper,1.25f);
+                Gauge(722,158,176,depth/MaxDepth);
+                Icon(Fish(target),764,186,92,Has(3)?Color.White:Ink);
+                Center(Has(3)?ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(target)<18?Sea.Id(Fish(target)):Fish(target).ToString())).DisplayName:"Unknown fish",810,284,203,Aqua);
+                Center($"Target   {(int)LaneDepth(target)} m",810,320,200,Dim,.9f);
+                if(notice=="")Text("Click the water or use W / S to move the line.",38,515,Paper,696);
                 break;
             case View.Release:
-                Icon(last,410,100,140);
-                Text($"Release one {Sea.Species[last].Name} from your pack for {releaseXp} Fishing XP?",180,265,Paper,635);
+                Water(196,94,568,190);
+                Icon(last,412,116,136);
+                Center(Sea.Species[last].Name,480,294,540,Paper,1.15f);
+                Center($"Release one for +{releaseXp} Fishing XP",480,326,550,Aqua);
                 break;
             case View.Career:
-                Text("Permanent specialization",95,125,Gold,700,1.3f);
-                if (Spec!="") Text("Chosen: "+Spec,95,200,Aqua);
-                else if (Career==null) Text("Choose a Fishing 15 profession in the Skills tab first.",95,200,Paper);
-                else
+                if(Career==null&&Spec=="")
                 {
-                    Text(Career=="biology"?"Breed every morning":"Giants require no bait",95,250,Paper,360);
-                    Text(Career=="biology"?"Find a hidden bonus school":"Double trawl yield",505,250,Paper,355);
+                    Icon(74,408,140,144);
+                    Center("Choose a Fishing 15 profession in Skills first.",480,326,652,Paper);
+                    break;
                 }
-                BackButtonHint();
+                bool bio=Career=="biology"||Spec is "Naturalist" or "Oceanographer";
+                Center(Spec==""?"Choose one permanent specialty":"Your specialty",480,87,520,Gold);
+                for(int j=0;j<2;j++)
+                {
+                    string name=bio?(j==0?"Naturalist":"Oceanographer"):(j==0?"Hunter":"Captain");
+                    var r=new Rectangle(62+j*430,132,406,280);
+                    int mid=r.Center.X;
+                    Card(r,Spec==name||Spec==""&&focusIndex==j);
+                    if(bio&&j==0)Gear(2,mid-70,155,140);
+                    else if(bio)Gear(3,mid-70,155,140);
+                    else if(j==0)Icon(Boss,mid-70,155,140);
+                    else ModEntry.DrawVessel(b,boat,pennant,R(mid-112,160,224,128),Color.White);
+                    if(Spec==name)Mark(8,r.Right-59,r.Y+16,44);
+                    Center(name,mid,311,350,Paper,1.28f);
+                    Center(bio?(j==0?"Breed every morning":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
+                }
                 break;
             case View.Tank:
-                int stock=int.TryParse(Read("pair"),out int fish)?fish:SelectedPair;
-                if(stock>=0) Icon(stock,395,90,165);
-                Text(stock<0?"Bring two matching offshore fish.":Read("pair")==""?$"Stock 2 x {Sea.Species[stock].Name} from your backpack.":
-                    $"{Sea.Species[stock].Name} pair   /   Next offspring in {Math.Max(0,int.Parse(Read("spawn"))-day)} day(s)",210,286,Paper,610);
-                BackButtonHint();
+                bool stocked=int.TryParse(Read("pair"),out int fish);
+                int stock=stocked?fish:SelectedPair;
+                Box(147,89,666,218,Gold);
+                Water(150,92,660,212);
+                int swim=(int)(Math.Sin(clock*1.25f)*20);
+                Icon(Math.Max(0,stock),291+swim,121,125,stock<0?Ink*.74f:Color.White);
+                Icon(Math.Max(0,stock),501-swim,154,116,stock<0?Ink*.74f:Color.White);
+                if(stocked)
+                {
+                    int days=Math.Max(0,int.Parse(Read("spawn"))-day);
+                    Gauge(312,274,336,1-days/(Spec=="Naturalist"?1f:3f));
+                    if(days==0)Icon(stock,429,110,69);
+                    Center(Sea.Species[stock].Name+(days==0?"   /   Ready to collect":$"   /   {days} {(days==1?"day":"days")} left"),480,320,660,Aqua,1.1f);
+                }
+                else Center(stock<0?"Bring two matching offshore fish":$"2 x {Sea.Species[stock].Name}",480,320,680,Paper,1.1f);
                 break;
         }
-        void BackButtonHint() { if(notice=="") Text("Esc to return to deck",36,515,Dim); }
-        if(view==View.Cast&&notice=="") Text("Choose a depth, then cast with your rod on the boat. Currents can bring other fish.",36,515,Paper);
-        if(notice!="") Text(notice,36,515,Gold,view==View.Deck?656:730);
-        Point mouse=Local(Game1.getMouseX(),Game1.getMouseY());
+        if(notice!="")Text(notice,36,515,Gold,726);
         for(int i=0;i<commands.Count;i++)
         {
             var cmd=commands[i];
+            if(view==View.Yard&&i<7||view==View.Career&&cmd.Label!="Back")continue;
             var r=cmd.Rect;
-            bool hot=cmd.Enabled && (i==selected || r.Contains(mouse));
-            Box(r.X,r.Y,r.Width,r.Height,hot?Aqua:new Color(190,122,61));
-            Box(r.X+2,r.Y+2,r.Width-4,r.Height-4,hot?new Color(255,246,204):cmd.Enabled?Panel:new Color(220,177,123));
-            Text(cmd.Label,r.X+14,r.Y+9,hot?Gold:cmd.Enabled?Paper:Dim,r.Width-26);
+            bool hot=cmd.Enabled&&i==focusIndex;
+            if(view==View.Yard&&fitting>=0&&i==7)
+            {
+                Box(r.X,r.Y,r.Width,r.Height,new Color(21,68,52));
+                Box(r.X+3,r.Y+3,r.Width-6,r.Height-6,hot?new Color(49,133,95):Aqua);
+                Center(cmd.Label,r.Center.X,r.Y+9,r.Width-22,pale);
+                continue;
+            }
+            Card(r,hot);
+            Center(cmd.Label,r.Center.X,r.Y+9,r.Width-22,hot?Aqua:cmd.Enabled?Paper:Dim);
         }
+        if(tip!=null)drawHoverText(b,tip,Game1.smallFont);
         drawMouse(b);
     }
 }

@@ -122,6 +122,20 @@ public sealed partial class ModEntry
                 Game1.saveOnNewDay=false;
                 if (step==0) { Game1.warpFarmer("Beach",43,35,1); wait=55; step++; return; }
                 if (wait-->0) return;
+                if(step==1&&Game1.player.fishingLevel.Value!=10)
+                {
+                    Game1.player.fishingLevel.Value=10;
+                    Game1.player.experiencePoints[1]=15000;
+                    Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)388",42));
+                    OfferDelivery();
+                    capture="Build";step=101;wait=5;return;
+                }
+                if(step==101)
+                {
+                    Game1.exitActiveMenu();
+                    Game1.player.Items.ReduceId("(O)388",42);
+                    step=1;
+                }
                 if (step==1)
                 {
                     Game1.player.fishingLevel.Value=10;
@@ -153,9 +167,9 @@ public sealed partial class ModEntry
                     void Deliver(string answer="Yes")
                     {
                         UsePier();
-                        if(Game1.activeClickableMenu is not DialogueBox prompt) throw new Exception("No delivery prompt");
-                        Game1.currentLocation.answerDialogue(prompt.responses.Single(r=>r.responseKey==answer));
-                        prompt.closeDialogue();
+                        if(Game1.activeClickableMenu is not BuildMenu prompt) throw new Exception("No delivery prompt");
+                        if(answer=="Yes")prompt.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadRight);
+                        prompt.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.A);
                     }
                     var inventory=Game1.player.Items;
                     Game1.player.experiencePoints[1]=15000;
@@ -183,6 +197,15 @@ public sealed partial class ModEntry
                     UsePier();
                     trip=Active.Value ?? throw new Exception("Boarding");
                     Game1.activeClickableMenu=trip;
+                    Game1.player.Money=50000;
+                    Game1.player.experiencePoints[1]=40000;
+                    trip.PreviewFitting();
+                    capture="Fitting";wait=4;step=102;return;
+                }
+                if(step==102)
+                {
+                    step=1;
+                    trip!.OpenChart();
                     trip.Check(rod);
                     trip.ToggleMotion();
                     if(!SteadyDeck||Pitch!=0||Rise!=0||DeckLift!=0||Heave!=0)throw new Exception("Motion off");
@@ -191,6 +214,8 @@ public sealed partial class ModEntry
                 }
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
+                if(step==8){capture=trip!.Screen(8);step=108;wait=5;return;}
+                if(step==108)step=8;
                 var player=Game1.player;
                 var location=Game1.currentLocation;
                 switch(step)
@@ -538,7 +563,12 @@ internal sealed partial class Voyage
         for(int i=0;i<7;i++)
         {
             int cash=Player.Money;
-            Buy(i); Buy(i);
+            Go(View.Yard);
+            selected=i;
+            Accept();
+            Check(Player.Money==cash&&commands[selected].Label.StartsWith("Install "),"preview before spending");
+            Accept();
+            Buy(i);
             Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
         }
         Go(View.Deck);
@@ -602,6 +632,14 @@ internal sealed partial class Voyage
         clock=0;
         depth=8;
 
+    }
+    internal void PreviewFitting()
+    {
+        Go(View.Yard);
+        receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadRight);
+        if(selected!=1)throw new Exception("Shipyard directional navigation");
+        Game1.setMousePosition(12,12);
+        Accept();
     }
     internal string? Screen(int i)
     {
