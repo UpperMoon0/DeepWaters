@@ -37,6 +37,20 @@ internal sealed partial class Voyage
         return Pool.FirstOrDefault(p=>p.Id==preferred&&Eligible(p))??Pool.FirstOrDefault(p=>p.Id==alternate&&Eligible(p));
     }
 
+    private string AttractionOdds(PoolFish target)
+    {
+        var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();
+        if(Nearest(rod?.UpgradeLevel!=1)==3&&(BaitCost==0||Count(Bait)>0))return "Giant on the line";
+        double total=0,weight=0;
+        foreach(var pick in Mix(rod,false))
+        {
+            total+=pick.Weight;
+            if(Fish(pick.Lane)==target.Id)weight+=pick.Weight;
+        }
+        if(weight==0)return "Check your rod";
+        return $"{weight/total*100:0.#}% to {2*weight/(total+weight)*100:0.#}% with lure";
+    }
+
     private void Tank()
     {
         if(!Has(2))return;
@@ -57,7 +71,7 @@ internal sealed partial class Voyage
             Write("pair",id);
             Write("chum","on");
             Write("nights",Cycle);
-            Go(View.Tank,"Pair stocked. Livewell fish stay aboard.");
+            Go(View.Tank,"Both fish stay aboard until you take them back.");
         }
         else if(NightsLeft==0)
         {

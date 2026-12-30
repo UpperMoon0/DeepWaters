@@ -1,0 +1,90 @@
+# Tidefin sale prices
+
+Each cell shows **ordinary shipping / Ship Bin** in gold per fish at 100% farm profit margin. The Ship Bin adds 25% to the normal sale value, rounded down per fish. This applies equally to shippable raw fish from any source. A smoked fish is an artisan good and cannot go into the bin.
+
+## Comparing fishing grounds
+
+Estimated Ship Bin gold per successful catch at normal quality with no profession, including vanilla visitors.
+
+| Coastal 35 m | Reef 35 m | Ocean 71 m | Midnight 142 m | Abyss 267 m |
+|---:|---:|---:|---:|---:|
+| 123 | 194 | 257 | 304 | 540 |
+
+These are model estimates using the regular depth weights at Fishing 20, with neutral current, no lights, no specialty, no lure or targeted bait and no giants. Each region averages all ten possible school positions at 8 am, 1 pm, 5 pm and 9 pm in all four seasons, dry and rainy except dry only in winter. Conditions are equally weighted, not calendar frequencies. These are gross values per landed fish. Travel, failed catches, processing and time per catch affect profit per day.
+
+For comparison, ordinary shipping pays 100g for Tuna, 200g for Sturgeon, 250g for Super Cucumber, 500g for Blobfish and 700g for Lava Eel. A smoker consumes coal and doubles the base fish value while keeping quality. The Ship Bin trades that additional processing income for immediate payment at port.
+
+## No profession
+
+| Species | Normal | Silver | Gold | Iridium |
+|---|---:|---:|---:|---:|
+| Spray Minnow | 100 / 125 | 125 / 156 | 150 / 187 | 200 / 250 |
+| Copper Mullet | 140 / 175 | 175 / 218 | 210 / 262 | 280 / 350 |
+| Bell Crab | 180 / 225 | 225 / 281 | 270 / 337 | 360 / 450 |
+| Sunstripe | 160 / 200 | 200 / 250 | 240 / 300 | 320 / 400 |
+| Rose Seahorse | 200 / 250 | 250 / 312 | 300 / 375 | 400 / 500 |
+| Mosaic Ray | 240 / 300 | 300 / 375 | 360 / 450 | 480 / 600 |
+| Skipfin | 240 / 300 | 300 / 375 | 360 / 450 | 480 / 600 |
+| Lance Marlin | 300 / 375 | 375 / 468 | 450 / 562 | 600 / 750 |
+| Crown Tuna | 360 / 450 | 450 / 562 | 540 / 675 | 720 / 900 |
+| Moon Jelly | 320 / 400 | 400 / 500 | 480 / 600 | 640 / 800 |
+| Beacon Squid | 380 / 475 | 475 / 593 | 570 / 712 | 760 / 950 |
+| Starjaw | 440 / 550 | 550 / 687 | 660 / 825 | 880 / 1,100 |
+| Ghost Ribbon | 400 / 500 | 500 / 625 | 600 / 750 | 800 / 1,000 |
+| Ember Nautilus | 480 / 600 | 600 / 750 | 720 / 900 | 960 / 1,200 |
+| Vault Lobster | 560 / 700 | 700 / 875 | 840 / 1,050 | 1,120 / 1,400 |
+| Tidekeeper | 1,800 / 2,250 | 2,250 / 2,812 | 2,700 / 3,375 | 3,600 / 4,500 |
+| Frost Maw | 2,000 / 2,500 | 2,500 / 3,125 | 3,000 / 3,750 | 4,000 / 5,000 |
+| Mirage Veil | 3,200 / 4,000 | 4,000 / 5,000 | 4,800 / 6,000 | 6,400 / 8,000 |
+| Bramble Pike | 2,650 / 3,312 | 3,312 / 4,140 | 3,975 / 4,968 | 5,300 / 6,625 |
+| Wickfin | 3,800 / 4,750 | 4,750 / 5,937 | 5,700 / 7,125 | 7,600 / 9,500 |
+
+## Fisher
+
+| Species | Normal | Silver | Gold | Iridium |
+|---|---:|---:|---:|---:|
+| Spray Minnow | 125 / 156 | 156 / 195 | 187 / 233 | 250 / 312 |
+| Copper Mullet | 175 / 218 | 218 / 272 | 262 / 327 | 350 / 437 |
+| Bell Crab | 225 / 281 | 281 / 351 | 337 / 421 | 450 / 562 |
+| Sunstripe | 200 / 250 | 250 / 312 | 300 / 375 | 400 / 500 |
+| Rose Seahorse | 250 / 312 | 312 / 390 | 375 / 468 | 500 / 625 |
+| Mosaic Ray | 300 / 375 | 375 / 468 | 450 / 562 | 600 / 750 |
+| Skipfin | 300 / 375 | 375 / 468 | 450 / 562 | 600 / 750 |
+| Lance Marlin | 375 / 468 | 468 / 585 | 562 / 702 | 750 / 937 |
+| Crown Tuna | 450 / 562 | 562 / 702 | 675 / 843 | 900 / 1,125 |
+| Moon Jelly | 400 / 500 | 500 / 625 | 600 / 750 | 800 / 1,000 |
+| Beacon Squid | 475 / 593 | 593 / 741 | 712 / 890 | 950 / 1,187 |
+| Starjaw | 550 / 687 | 687 / 858 | 825 / 1,031 | 1,100 / 1,375 |
+| Ghost Ribbon | 500 / 625 | 625 / 781 | 750 / 937 | 1,000 / 1,250 |
+| Ember Nautilus | 600 / 750 | 750 / 937 | 900 / 1,125 | 1,200 / 1,500 |
+| Vault Lobster | 700 / 875 | 875 / 1,093 | 1,050 / 1,312 | 1,400 / 1,750 |
+| Tidekeeper | 2,250 / 2,812 | 2,812 / 3,515 | 3,375 / 4,218 | 4,500 / 5,625 |
+| Frost Maw | 2,500 / 3,125 | 3,125 / 3,906 | 3,750 / 4,687 | 5,000 / 6,250 |
+| Mirage Veil | 4,000 / 5,000 | 5,000 / 6,250 | 6,000 / 7,500 | 8,000 / 10,000 |
+| Bramble Pike | 3,312 / 4,140 | 4,140 / 5,175 | 4,968 / 6,210 | 6,625 / 8,281 |
+| Wickfin | 4,750 / 5,937 | 5,937 / 7,421 | 7,125 / 8,906 | 9,500 / 11,875 |
+
+## Angler
+
+| Species | Normal | Silver | Gold | Iridium |
+|---|---:|---:|---:|---:|
+| Spray Minnow | 150 / 187 | 187 / 233 | 225 / 281 | 300 / 375 |
+| Copper Mullet | 210 / 262 | 262 / 327 | 315 / 393 | 420 / 525 |
+| Bell Crab | 270 / 337 | 337 / 421 | 405 / 506 | 540 / 675 |
+| Sunstripe | 240 / 300 | 300 / 375 | 360 / 450 | 480 / 600 |
+| Rose Seahorse | 300 / 375 | 375 / 468 | 450 / 562 | 600 / 750 |
+| Mosaic Ray | 360 / 450 | 450 / 562 | 540 / 675 | 720 / 900 |
+| Skipfin | 360 / 450 | 450 / 562 | 540 / 675 | 720 / 900 |
+| Lance Marlin | 450 / 562 | 562 / 702 | 675 / 843 | 900 / 1,125 |
+| Crown Tuna | 540 / 675 | 675 / 843 | 810 / 1,012 | 1,080 / 1,350 |
+| Moon Jelly | 480 / 600 | 600 / 750 | 720 / 900 | 960 / 1,200 |
+| Beacon Squid | 570 / 712 | 712 / 890 | 855 / 1,068 | 1,140 / 1,425 |
+| Starjaw | 660 / 825 | 825 / 1,031 | 990 / 1,237 | 1,320 / 1,650 |
+| Ghost Ribbon | 600 / 750 | 750 / 937 | 900 / 1,125 | 1,200 / 1,500 |
+| Ember Nautilus | 720 / 900 | 900 / 1,125 | 1,080 / 1,350 | 1,440 / 1,800 |
+| Vault Lobster | 840 / 1,050 | 1,050 / 1,312 | 1,260 / 1,575 | 1,680 / 2,100 |
+| Tidekeeper | 2,700 / 3,375 | 3,375 / 4,218 | 4,050 / 5,062 | 5,400 / 6,750 |
+| Frost Maw | 3,000 / 3,750 | 3,750 / 4,687 | 4,500 / 5,625 | 6,000 / 7,500 |
+| Mirage Veil | 4,800 / 6,000 | 6,000 / 7,500 | 7,200 / 9,000 | 9,600 / 12,000 |
+| Bramble Pike | 3,975 / 4,968 | 4,968 / 6,210 | 5,962 / 7,452 | 7,950 / 9,937 |
+| Wickfin | 5,700 / 7,125 | 7,125 / 8,906 | 8,550 / 10,687 | 11,400 / 14,250 |

@@ -58,7 +58,28 @@ public sealed partial class ModEntry
             if(bar.bobberBarHeight!=height) throw new Exception("Restore");
         }
         var results=new List<string>();
-        p.professions.Add(6);p.professions.Add(8);
+        void Quotes(string label)
+        {
+            foreach(var key in Enumerable.Range(0,17).Select(Sea.Id).Concat(new[]{"128","129","130","131","147","149","150","151","154","155","162","267","698","699","701","705","708","798","799","800","SmokedFish"}).Concat(Rarity.All.Select(r=>r.ItemId)))
+            {
+                var quotes=new List<string>();
+                foreach(int grade in new[]{0,1,2,4})
+                {
+                    var obj=(StardewValley.Object)ItemRegistry.Create("(O)"+key,1,grade);
+                    int sale=obj.sellToStorePrice(p.UniqueMultiplayerID);
+                    int port=PortPrice(obj,p.UniqueMultiplayerID);
+                    if(port!=(key!="SmokedFish"?sale*5/4:sale))
+                        throw new Exception("Port price "+key);
+                    quotes.Add($"{sale}/{port}");
+                }
+                results.Add($"{label} {key} {string.Join(" ",quotes)}");
+            }
+        }
+        Quotes("Base");
+        p.professions.Add(6);
+        Quotes("Fisher");
+        p.professions.Add(8);
+        Quotes("Angler");
         foreach(var fish in Rarity.All)
             results.Add(fish.Name+" "+string.Join(", ",new[]{0,1,2,4}.Select(q=>ItemRegistry.Create("(O)"+fish.ItemId,1,q).sellToStorePrice())));
         for(int attempt=0;attempt<12;attempt++)
@@ -214,7 +235,9 @@ public sealed partial class ModEntry
                 }
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
-                if(step==8){capture=trip!.Screen(8);step=108;wait=5;return;}
+                if(step==8){trip!.CheckTank(0);capture="Young";wait=5;step=121;return;}
+                if(step==121){trip!.CheckTank(1);capture="Pairs";wait=5;step=122;return;}
+                if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
                 if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
                 if(step==109){capture=trip!.CheckDrag(false);step=110;wait=5;return;}
                 if(step==110)step=8;
@@ -394,10 +417,10 @@ public sealed partial class ModEntry
                         Game1.exitActiveMenu();
                         int slot=player.Items.ToList().FindIndex(i=>i?.ItemId==caught);
                         var item=(StardewValley.Object)player.Items[slot];
-                        expected=player.Money+item.Stack*item.sellToStorePrice(player.UniqueMultiplayerID);
+                        expected=player.Money+item.Stack*PortPrice(item,player.UniqueMultiplayerID);
                         Send("deposit",slot,item.QualifiedItemId,item.Quality,item.Stack);
                         Send("deposit",slot,item.QualifiedItemId,item.Quality,item.Stack);
-                        if(Trip.Cargo.Count!=1||player.Items[slot]!=null)throw new Exception("Hold deposit");
+                        if(Trip.Cargo.Count!=1||player.Items[slot]!=null||Trip.Cargo[0].Price*item.Stack!=expected-player.Money)throw new Exception("Hold deposit");
                         player.setTileLocation(new Vector2(4,6));
                         Interact(Bunk);
                         if(!location.furniture.OfType<StardewValley.Objects.BedFurniture>().Any()||location.lastQuestionKey!="Sleep")throw new Exception("Sleep");
@@ -771,6 +794,12 @@ internal sealed partial class Voyage
         if(selected!=1)throw new Exception("Shipyard directional navigation");
         Game1.setMousePosition(12,12);
         Accept();
+    }
+    internal void CheckTank(int stage)
+    {
+        if(stage==0){Write("nights",0);Go(View.Tank);}
+        if(stage==1){Write("nights",Cycle);ReturnPair();}
+        if(stage==2){Tank();if(Pair!=0)throw new Exception("Restock");}
     }
     internal string? Screen(int i)
     {

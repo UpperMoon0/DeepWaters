@@ -107,11 +107,17 @@ public sealed partial class ModEntry
         return true;
     }
 
+    internal static int PortPrice(StardewValley.Object fish,long owner)
+    {
+        int sale=fish.sellToStorePrice(owner);
+        return Ledger.Sellable(fish)?sale+sale/4:sale;
+    }
+
     private bool Pack(Farmer f,StardewValley.Object fish,int count)
     {
         var trip=Trip;
         long id=f.UniqueMultiplayerID;
-        int price=fish.sellToStorePrice(id);
+        int price=PortPrice(fish,id);
         if(price<=0||fish.Stack<=0)return false;
         var lot=new Lot(id,fish.QualifiedItemId,fish.Quality,count,price);
         int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==price&&l.Quality==lot.Quality);

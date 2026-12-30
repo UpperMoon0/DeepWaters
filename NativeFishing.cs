@@ -117,12 +117,12 @@ internal sealed partial class Voyage
     // Every eligible species gets a baseline chance plus a smooth peak around its
     // preferred depth. Current widens that peak. The daily school adds a small bonus.
     private double DepthSpread=>Math.Max(1,Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0)));
-    private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod)
+    private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod,bool? attract=null)
     {
         int nearest=Nearest(false);
         string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
         double spread=DepthSpread;
-        int? predator=Attracting?Predator()?.Id:null;
+        int? predator=(attract??Attracting)?Predator()?.Id:null;
         for(int i=0;i<Pool.Length+4;i++)
         {
             if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;

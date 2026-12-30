@@ -102,7 +102,7 @@ public sealed partial class ModEntry
             }
             if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}
             if(stage[i]==10&&Game1.activeClickableMenu is Ledger)
-            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?112:224))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
+            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?187:374))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
             if(i==0&&stage.All(s=>s==8)){Log("PASS");Game1.game1.Exit();}
         }catch(Exception ex){Log(ex.ToString());Game1.game1.Exit();}
         };

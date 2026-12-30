@@ -74,17 +74,23 @@ internal sealed partial class Voyage
             case View.Tank:
                 if(Pair>=0)
                 {
-                    Add(129,382,216,"Collect young",Tank,NightsLeft==0);
-                    Add(362,382,232,Attracting?"Lure predators: On":"Lure predators: Off",()=>{
+                    Add(559,222,314,Attracting?"Stop attracting":"Start attracting",()=>{
                         Write("chum",Attracting?"off":"on");
-                        Go(View.Tank);
-                    });
-                    Add(611,382,216,"Return pair",ReturnPair);
+                        notice="";
+                        Actions();
+                    },Predator()!=null);
+                    Add(559,422,314,"Take young fish",Tank,NightsLeft==0);
+                    Add(90,422,316,"Take both parents",ReturnPair,NightsLeft!=0);
                 }
                 else
                 {
-                    Add(230,382,235,"Stock pair",Tank,SelectedPair>=0);
-                    Add(495,382,235,"Next pair",()=>pairIndex=(pairIndex+1)%Pairs.Length,Pairs.Length>1);
+                    for(int i=0;i<15;i++)
+                    {
+                        int species=i;
+                        commands.Add(new(new Rectangle(532+i%5*74,166+i/5*74,68,68),Sea.Species[i].Name,
+                            ()=>{pairIndex=Array.IndexOf(Pairs,species);notice="";},Count(i)>=2));
+                    }
+                    Add(90,422,316,"Put 2 in livewell",Tank,SelectedPair>=0);
                 }
                 BackButton();
                 break;
@@ -121,7 +127,7 @@ internal sealed partial class Voyage
     }
     private bool Navigate(int dx,int dy)
     {
-        if(view is not (View.Deck or View.Yard))return false;
+        if(view is not (View.Deck or View.Yard or View.Tank))return false;
         var origin=commands[selected].Rect.Center;
         int best=int.MaxValue,next=selected;
         for(int i=0;i<commands.Count;i++)
