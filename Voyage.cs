@@ -96,6 +96,9 @@ internal sealed partial class Voyage : IClickableMenu
         if(index==destination||destination<0)return;
         var site=sites[destination];
         index=destination;
+        // The release bonus belongs to the last catch in the departed region.
+        last=-1;
+        releaseXp=0;
         ObserveRegion();
         depth=Math.Min(Pool[0].Depth,MaxDepth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";

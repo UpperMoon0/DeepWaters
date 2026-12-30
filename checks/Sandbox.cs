@@ -233,7 +233,13 @@ public sealed partial class ModEntry
                     Game1.activeClickableMenu=new GameMenu(GameMenu.skillsTab);
                     step=305;wait=6;return;
                 }
-                if(step==307){Game1.game1.Exit();return;}
+                if(step==307)
+                {
+                    if(capture!=null||!File.Exists(Path.Combine(Helper.DirectoryPath,"Careers.png")))
+                        throw new Exception("Career panel capture did not complete");
+                    File.WriteAllText(file,"PASS career panel capture");
+                    Game1.game1.Exit();return;
+                }
                 if(step==305&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-careers")))
                 {
                     var menu=((GameMenu)Game1.activeClickableMenu).GetCurrentPage();
@@ -948,7 +954,9 @@ internal sealed partial class Voyage
         Sail(Array.FindIndex(sites,s=>s.Wreck));
         Rescue(); Rescue();
         Check(Count(17)==1,"salvage");
+        last=0;releaseXp=10;
         Sail(0);
+        Check(last==-1&&releaseXp==0&&!commands.Any(c=>c.Label=="Release one"),"departure clears release entitlement");
         var coastal=Pool.Where(x=>x.Active).Select(x=>x.ItemId).ToHashSet();
         depth=12;
         bool anchovy=false;
