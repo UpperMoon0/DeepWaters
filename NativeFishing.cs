@@ -57,7 +57,6 @@ internal sealed partial class Voyage
     internal static string FishData(int id) =>
         $"{Sea.Species[id].Name}/{Difficulty[id]}/{Motion[id]}/{5+id*2}/{14+id*4}/600 2600/spring summer fall winter/both/1 .1 2 .1/0/.1/.1/0";
 
-    internal string Status => $"{Sea.Areas[Here.Area]}   {(int)depth} m   {Flow(Here,Current)}";
     internal void OpenDeck()
     {
         Go(View.Deck);

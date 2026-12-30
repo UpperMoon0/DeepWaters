@@ -298,10 +298,20 @@ public sealed partial class ModEntry
                         rod.DoFunction(location,0,0,0,player);
                         if(!rod.isFishing) throw new Exception("Cast failed");
                         trip!.VerifyDrift(rod);
+                        trip.ShowDrift(rod,-1);
+                        capture="West";step=130;break;
+                    case 130:
+                        trip!.ShowDrift(rod,1);
+                        capture="East";step=131;break;
+                    case 131:
+                        trip!.ShowDrift(rod,0);
+                        capture="Centered";step=132;break;
+                    case 132:
+                        trip!.EndDriftCheck(rod);
                         rod.isNibbling=true;
                         rod.fishingNibbleAccumulator=20;
                         rod.DoFunction(location,0,0,0,player);
-                        step++;break;
+                        step=10;break;
                     case 10:
                         if(Game1.activeClickableMenu is not BobberBar bar) return;
                         caught=bar.whichFish;
@@ -491,6 +501,10 @@ public sealed partial class ModEntry
                         for(int row=0;row<3;row++)journal.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Down);
                         foreach(var key in new[]{Microsoft.Xna.Framework.Input.Keys.Enter,Microsoft.Xna.Framework.Input.Keys.N})
                             journal.receiveKeyPress(key);
+                        if(!player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.current"))throw new Exception("Current note missing");
+                        capture="CurrentNote";step=133;wait=6;break;
+                    case 133:
+                        ((GameMenu)Game1.activeClickableMenu).GetCurrentPage().receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Down);
                         capture="Notes";step=127;wait=6;break;
                     case 127:
                         ((GameMenu)Game1.activeClickableMenu).GetCurrentPage().receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Down);
@@ -581,6 +595,15 @@ public sealed partial class ModEntry
             }
             catch(Exception ex) {File.WriteAllText(file,ex.ToString());Game1.game1.Exit();}
         };
+        Helper.Events.GameLoop.GameLaunched+=(_,_)=>Helper.Events.Display.RenderedHud+=(_,e)=>{
+            if(capture is not ("West" or "East" or "Centered"))return;
+            e.SpriteBatch.End();
+            e.SpriteBatch.Begin(SpriteSortMode.Deferred,BlendState.AlphaBlend,SamplerState.PointClamp);
+            var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
+            using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
+            rt.SaveAsPng(output,rt.Width,rt.Height);
+            capture=null;
+        };
         Helper.Events.Display.Rendered+=(_,e)=>{
             if(capture==null || (capture!="Room" && capture!="Native" && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
@@ -589,7 +612,7 @@ public sealed partial class ModEntry
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture=="Room" || capture=="Native" || capture.StartsWith("Rare") || --wait>2) return;
+            if(capture==null || capture is "West" or "East" or "Centered" or "Room" or "Native" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();
@@ -780,6 +803,33 @@ internal sealed partial class Voyage
         clock=0;
         depth=8;
 
+    }
+    private Site? savedSite;
+    private float savedDepth;
+    internal void ShowDrift(FishingRod rod,int sign)
+    {
+        if(savedSite==null){savedSite=Here;savedDepth=depth;}
+        depth=66;
+        sites[index]=Here with {Current=2+(Has(1)?1:0),Phase=sign<0?1:0};
+        if(sign!=0)
+        {
+            if(drifting!=null)rod.bobber.Set(splash);
+            drifting=null;
+            for(int i=0;i<80;i++)MoveFloat(rod,2,sign,false,.05f);
+            if(sign*pull<70)throw new Exception("Directional drift");
+        }
+        else
+        {
+            for(int i=0;i<40;i++)MoveFloat(rod,2,1,true,.05f);
+            if(pull!=0||WorkingDepth!=depth)throw new Exception("Recenter");
+        }
+    }
+    internal void EndDriftCheck(FishingRod rod)
+    {
+        sites[index]=savedSite!;
+        depth=savedDepth;
+        rod.bobber.Set(splash);
+        drifting=null;pull=0;
     }
     internal void VerifyDrift(FishingRod rod)
     {

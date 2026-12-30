@@ -69,20 +69,16 @@ public sealed partial class ModEntry
             b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
         }
         helper.Events.Display.RenderedHud+=(_,e)=>{
-            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.activeClickableMenu==null&&Active.Value?.DriftHint is {} flow)
+            if(!Context.IsWorldReady||!Game1.displayHUD||Game1.game1.takingMapScreenshot||Game1.activeClickableMenu!=null)return;
+            if(Game1.currentLocation?.Name==Boat)
             {
-                ShipHint(e.SpriteBatch,1,flow);
+                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,"Enter cabin");
+                else Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
-            if(!Context.IsPlayerFree||Game1.currentLocation==null) return;
+            if(!Context.IsPlayerFree||Game1.currentLocation==null)return;
             string? text=null;
-            if(Game1.currentLocation.Name==Boat)
-            {
-                bool cabin=Near(Wheelhouse);
-                ShipHint(e.SpriteBatch,cabin?3:2,cabin?"Enter cabin":Active.Value?.Status??"Tidefin");
-                return;
-            }
-            else if(IsPier() && Near(Gangway) && api.GetLevel("Fishing")>=10)
+            if(IsPier() && Near(Gangway) && api.GetLevel("Fishing")>=10)
                 text=!ClearBerth(Game1.currentLocation)?"Berth blocked. Clear the water east of the pier.":
                     !Built ? (Pending ? $"{Steps[Stage].Name} ready tomorrow" : $"Anchor sign: {Steps[Stage].Name} ({Stage+1}/4)") :
                     api.GetLevel("Fishing")<11?"Sail at Fishing level 11":Trip.Crew.Count>0?"Join the Tidefin crew":"Use the gangplank to board the Tidefin";

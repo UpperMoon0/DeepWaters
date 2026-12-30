@@ -10,14 +10,12 @@ internal sealed partial class Voyage
     private FishingRod? drifting;
     private Vector2 splash;
     private float pull;
+    private bool learnedCurrent;
     private static int Direction(Site site)=>site.Phase%2==0?1:-1;
     private static string Flow(Site site,int current)=>current==0?"Calm":
-        (current==1?"Steady":current==2?"Rough":"Storm")+(Direction(site)>0?" east":" west");
+        (current==1?"Steady":current==2?"Strong":"Storm")+(Direction(site)>0?" right":" left");
     // The line rises as horizontal tension builds. The selected depth is never overwritten.
     private float WorkingDepth=>depth*(1-.12f*Math.Min(1,Math.Abs(pull)/112f));
-    internal string? DriftHint=>drifting==null||Current==0?null:
-        $"{Flow(Here,Current)}   {WorkingDepth:0.#} m   {(Direction(Here)>0?"Hold left":"Hold right")} to mend";
-
     internal void UpdateDrift()
     {
         if(Player.CurrentTool is not FishingRod rod||!rod.isFishing||rod.bobber.Value==Vector2.Zero||
@@ -39,6 +37,7 @@ internal sealed partial class Voyage
         {
             drifting=rod;splash=pos;pull=0;
         }
+        if(strength>0&&!learnedCurrent){ModEntry.LearnCurrent();learnedCurrent=true;}
         float limit=strength*36;
         float speed=mend?56:strength*9;
         float offset=Math.Clamp(Math.Abs(pull)+(mend?-1:1)*speed*Math.Clamp(dt,0,.05f),0,limit);

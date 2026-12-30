@@ -20,6 +20,8 @@ public sealed partial class ModEntry
         notes.DiscoverFieldNote("Fishing","tidefin.lure");
         notes.DiscoverFieldNote("Fishing","tidefin.young");
     }
+    internal static void LearnCurrent()=>ocean?.journal?.DiscoverFieldNote("Fishing","tidefin.current");
+
     private void RegisterNotes()
     {
         const string provider="NsTut.ValleySkills";
@@ -38,10 +40,14 @@ public sealed partial class ModEntry
             return new {Caption=caption,Sprites=new[]{Fish(stock,0,0,2),Fish(stock,1,2,2),Fish(target,4,0,4)}};
         }
         object Entry(string key,string title,int icon,string text,params object[] frames)=>new {
-            Id="tidefin."+key,Title=title,Icon="(O)"+Sea.Id(icon),Level=13,Text=text,Frames=frames,
-            Hidden=true,Hint="Open the livewell aboard the Tidefin."
+            Id="tidefin."+key,Title=title,Icon="(O)"+Sea.Id(icon),Level=key=="current"?11:13,Text=text,Frames=frames,
+            Hidden=true,Hint=key=="current"?"Cast into moving water at sea.":"Open the livewell aboard the Tidefin."
         };
         notes.RegisterFieldNotes("Fishing",JsonSerializer.Serialize(new[]{
+            Entry("current","Ocean currents",6,"A current pulls your float sideways and lifts the lure. Follow the lower arrow while waiting for a bite.",
+                Photo("west","Pulled left? Hold D or right on the D-pad."),
+                Photo("east","Pulled right? Hold A or left on the D-pad."),
+                Photo("center","Keep the float inside the green stripe.")),
             Entry("pair","Stock a pair",0,"Install a livewell. Pick two matching offshore fish from your backpack.",
                 Photo("pairs","Choose a bright slot with at least two fish."),
                 Photo("put","Check the species and put both fish in."),
