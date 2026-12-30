@@ -42,10 +42,10 @@ internal sealed partial class Voyage
             b.Draw(waves,R(x,y,w,h),frame,Color.White*(view==View.Deck ? .5f : .2f));
         }
         b.Draw(Game1.staminaRect,new Rectangle(0,0,Game1.uiViewport.Width,Game1.uiViewport.Height),Color.Black*.62f);
+        if(view==View.Chart){DrawChart(b);drawMouse(b);return;}
         Box(-5,-5,970,580,Ink);
         Box(-2,-2,964,574,Gold);
         Box(0,0,960,570,Ink);
-        if(view==View.Chart){DrawChart(b);drawMouse(b);return;}
         Box(5,5,950,55,Panel);
         string title=view switch {
             View.Deck=>"Tidefin",View.Yard=>"Shipyard",View.Log=>"Field log",View.Chart=>"Sea chart",

@@ -47,14 +47,14 @@ The cabin uses the same interior tiles, walls, flooring and furniture system as 
 
 ## Sea chart
 
-Board at the pier or use the model ship in the cabin to open the chart. Pick a region, compare its three sites, then confirm the crossing. The first passage to Coastal Waters A is free. The captain sets the shared course. Crew members can inspect the map and board at the current site. Select the home port to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
+Board at the pier or use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region, compare its three sites, then confirm the crossing. The first passage to Coastal Waters A is free. The captain sets the shared course. Crew members can inspect the map and board at the current site. Select the home port to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
 
 ### Editing the chart
 
-Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a 672 × 448 canvas with its origin at the top left.
+Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a 672 by 444 canvas with its origin at the top left.
 
-- Each character in **Water** selects a color from **Palette**, starting at 0. Keep all rows the same length. The renderer blends the boundaries and overlays the animated sea.
-- **Landmarks** are drawn in list order. Add a transparent square PNG named `assets/map-<sprite>.png` and a row with its sprite name, top-left X and Y, size and area. Multiple landmarks can link to one area. Use area -1 for the return port.
+- Each character in **Water** selects a color from **Palette**, starting at 0. Keep all rows the same length. The renderer blends the boundaries and adds pixel-scale ripples.
+- **Landmarks** are drawn in list order. Add a transparent PNG named `assets/map-<sprite>.png` and a row with its sprite name, top-left X and Y, Width, Height and Area. One sprite pixel spans three layout units. The original sprite definitions are in [tools/chart-art.cjs](tools/chart-art.cjs). To rebuild them, run `node tools/chart-art.cjs` with pngjs installed. Multiple landmarks can link to one area. Use area -1 for the return port.
 - **Regions** sets one pin center per area. **Port** sets the pier route origin. Labels, route dots, player position and hitboxes follow these coordinates. IDs 0 through 4 follow the order in Sea.cs. Adding a new playable region also requires its gameplay data, unlock and sites.
 
 ## Overnight expeditions and co-op
@@ -98,4 +98,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.4 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.5 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
