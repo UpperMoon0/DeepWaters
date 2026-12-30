@@ -73,14 +73,14 @@ public sealed partial class ModEntry
             if(stage[i]==4&&Trip.Cargo.Count==2&&p.Items[1]==null&&!TransferPending)
             {
                 var lot=Trip.LastPacked[p.UniqueMultiplayerID];
-                Send("undo",item:lot.Id,quality:lot.Quality,count:lot.Count);
+                Send("withdraw",lot.Price,lot.Id,lot.Quality,lot.Count);
                 stage[i]=14;return;
             }
             if(stage[i]==14&&!TransferPending&&!Trip.LastPacked.ContainsKey(p.UniqueMultiplayerID))
             {
                 int slot=p.Items.ToList().FindIndex(it=>it?.ItemId==Sea.Id(0));
-                if(slot<0||p.Items[slot].Stack!=i+1||p.Items[slot].Quality!=2)throw new Exception("Undo quantity or quality");
-                Log("undo OK");Send("deposit",slot,p.Items[slot].QualifiedItemId,2,i+1);stage[i]=15;return;
+                if(slot<0||p.Items[slot].Stack!=i+1||p.Items[slot].Quality!=2)throw new Exception("Withdrawal quantity or quality");
+                Log("withdraw OK");Send("deposit",slot,p.Items[slot].QualifiedItemId,2,i+1);stage[i]=15;return;
             }
             if(stage[i]==15&&Trip.Cargo.Count==2&&!TransferPending)
             {Log("sync "+Trip.Crew.Count);if(i==0)Send("sail",1);stage[i]=5;return;}

@@ -42,9 +42,13 @@ There is one Tidefin per farm. Everyone contributes to the same construction sta
 
 Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
 
+### Current and line drift
+
+The chart shows the current strength and direction. While waiting for a bite, watch the bobber move east or west. The line lifts as it trails behind the current, up to about 12% shallower at storm strength. Hold the opposite horizontal direction (A/D, arrow keys or D-pad) to mend the line. Your selected depth stays set for the next cast. Calm water has no drift. Keel plates reduce current by one step. The bobber stops drifting at a nibble, and reeling uses the usual fishing bar.
+
 ### How depth affects a bite
 
-Each eligible fish has a preferred depth. Its chance rises smoothly as the line approaches that depth, with a small bonus for the nearest species. Current broadens the range. Every active fish within your line limit retains a chance, even at a different setting. Time, weather, season and rod restrictions still apply. Targeted bait multiplies the matching species� weight by six before the odds are calculated. A prepared leviathan encounter at 285 m still takes priority.
+Each eligible fish has a preferred depth. Its chance rises smoothly as the line approaches that depth, with a small bonus for the nearest species. Current broadens the range. Every active fish within your line limit retains a chance, even at a different setting. Time, weather, season and rod restrictions still apply. Targeted bait multiplies the matching species’ weight by six before the odds are calculated. A prepared leviathan encounter at 285 m still takes priority.
 
 | Region | Examples of returning ocean species |
 | --- | --- |
@@ -82,7 +86,8 @@ Edit [assets/chart.json](assets/chart.json) and restart the game. The map uses a
 Install matching versions of Deep Waters and Valley Skills on the host and each client. Fishing 11 and a rod are required to board. The first player aboard captains the trip. While the ship is out, the sign by Willy’s pier lets another qualified player join the same crew. The first connected crew member in boarding order controls travel and return. Each player keeps their fishing depth, field log, professions and livewell stock.
 
 * Sleep in the bed to spend the night offshore. Normal farm sleep rules apply to everyone, including players on shore. The crew wakes in the cabin with the same region and cargo. Schools and currents refresh daily.
-* Open the Ship Bin and click a fish stack to ship it, or right-click to ship one. Click the last shipment above the backpack to retrieve it. Each crew member has one undo slot. The hold records the depositor, quality and game sale price at packing time. Packed stacks stay aboard until the trip ends. Crew cargo shows the combined manifest.
+* The Ship Bin shows your cargo above your backpack. Click to transfer a stack in either direction, or right-click to move one. Use the wheel, Page Up/Down or the scrollbar. Each fisher starts with 120 cargo slots, with extra rows added as needed. Crew cargo shows everyone's deposits. You can retrieve your own stacks in any order. **Only fish still in the Ship Bin sell on return.** The sale price is recorded when packed.
+* Controller controls use the D-pad for slots, A for a stack, X for one, shoulders to scroll and Y to undo the last deposit. Keyboard Z also undoes the last deposit.
 * At the chart table the captain can choose **Return to port** and confirm to sell the cargo once. Finish casting and leave the sleep prompt first. The shared wallet receives one combined payment. With separate wallets each fisher receives their own sales. Only crew members see the report. A disconnected crew member can read their report after reconnecting.
 
 ## Progression
@@ -102,11 +107,21 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
-Construction includes the working engine and hull. A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
+### Livewell
+
+Stock two matching regular Deep Waters fish in the ship menu. If several grades are available, the lowest grades go in first. A stocked pair can lure a local predator without consuming either parent. Toggle the lure to double that species’ relative weight when it is available at your location and within line reach. The sounder includes this bonus in its predictions.
+
+After three nights at sea (one for a Naturalist), use **Collect young** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Return pair** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs stocked before 0.9.0 return at normal quality.
+
+The pair and any uncollected young remain in the livewell between trips. Nights ashore do not advance breeding. To sell any of them, retrieve them and place them in the Ship Bin.
+
+### Fittings
+
+Construction includes the working engine and hull. A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a personal livewell once the farm buys the upgrade. A trawl nets a minnow on the first successful arrival at each region each day.
 
 ### Level 20
 
-Choose a permanent specialization on deck. Marine Biologists can become a Naturalist (daily offspring) or Oceanographer (extra school). Deep Sea Anglers can become a Hunter (free giant bait) or Captain (double trawl yield).
+Choose a permanent specialization on deck. Marine Biologists can become a Naturalist (offspring each night at sea) or Oceanographer (extra school). Deep Sea Anglers can become a Hunter (free giant bait) or Captain (double trawl yield).
 
 Find **Wake** on the chart. Sail there and use **Track wake** on deck. Follow all three clues in one trip, then sail to the Abyss. Set the lure to 285 m. The Tidekeeper takes a Lance Marlin in spring or summer. The Frost Maw takes a Beacon Squid in fall or winter. Hooking consumes the bait. Follow three movement patterns in one continuous catch and keep or release the giant. Each farmer can record one giant per day.
 
@@ -118,4 +133,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.10 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.9.0 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

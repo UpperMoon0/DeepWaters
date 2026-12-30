@@ -52,7 +52,7 @@ public sealed partial class ModEntry
                 &&ticket.Items.GetValueOrDefault(cmd.Item)==cmd.Count
                 &&ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality) is StardewValley.Object fish&&Ledger.Sellable(fish))
                 accepted=Pack(f,fish,cmd.Count);
-            if(cmd.Action=="undo"&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID))
+            if((cmd.Action is "undo" or "withdraw")&&Trip.Id==cmd.Trip&&Trip.Includes(f.UniqueMultiplayerID))
                 accepted=Unpack(f,cmd);
             if(cmd.Action=="donate"&&!Built&&!Pending&&Stage==cmd.Arg&&Level(f)>=10)
                 accepted=DeliverParts(f,cmd.Item,ticket.Items);
@@ -65,14 +65,14 @@ public sealed partial class ModEntry
         player.modData.Remove(Outbox);
         if(result.EndsWith("+"))
         {
-            if(pending.Order.Action=="undo")ReturnShipment(player,pending.Order);
+            if(pending.Order.Action is "undo" or "withdraw")ReturnShipment(player,pending.Order);
             if(pending.Order.Action=="deposit")Game1.playSound("Ship");
         }
         else
         {
             foreach(var pair in pending.Items)
                 player.addItemByMenuIfNecessary(ItemRegistry.Create(pair.Key,pair.Value,pending.Order.Quality));
-            Game1.showRedMessage(pending.Order.Action=="undo"?"That shipment is no longer available.":"The trip or order changed. Your items were returned.");
+            Game1.showRedMessage(pending.Order.Action is "undo" or "withdraw"?"That shipment is no longer available.":"The trip or order changed. Your items were returned.");
         }
     }
     internal static bool TransferPending=>Game1.player.modData.ContainsKey(Outbox);
@@ -83,19 +83,26 @@ public sealed partial class ModEntry
         Game1.playSound("coin");
     }
 
-    // Undo consumes only the last contribution by this fisher, even when stacks were merged.
+    // Use fisher + item + quality + sale price. A slot may have moved since the client clicked.
     private static bool Unpack(Farmer f,Order cmd)
     {
         var trip=Trip;
         long id=f.UniqueMultiplayerID;
-        if(!AtBin(f)||!trip.LastPacked.TryGetValue(id,out var lot)||lot.Owner!=id||
-            lot.Id!=cmd.Item||lot.Count!=cmd.Count||lot.Quality!=cmd.Quality)return false;
-        int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==lot.Price&&l.Quality==lot.Quality);
-        if(n<0||trip.Cargo[n].Count<lot.Count)return false;
-        int left=trip.Cargo[n].Count-lot.Count;
-        if(left==0)trip.Cargo.RemoveAt(n);
-        else trip.Cargo[n]=lot with {Count=left};
-        trip.LastPacked.Remove(id);
+        if(!AtBin(f)||cmd.Count is <1 or >999)return false;
+        var last=trip.LastPacked.GetValueOrDefault(id);
+        int price=cmd.Arg;
+        if(cmd.Action=="undo")
+        {
+            if(last==null||last.Owner!=id||last.Id!=cmd.Item||last.Count!=cmd.Count||last.Quality!=cmd.Quality)return false;
+            price=last.Price;
+        }
+        int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==cmd.Item&&l.Price==price&&l.Quality==cmd.Quality);
+        if(n<0)return false;
+        var lot=trip.Cargo[n];
+        if(lot.Count<cmd.Count)return false;
+        if(lot.Count==cmd.Count)trip.Cargo.RemoveAt(n);
+        else trip.Cargo[n]=lot with {Count=lot.Count-cmd.Count};
+        if(last?.Id==lot.Id&&last.Price==price&&last.Quality==lot.Quality)trip.LastPacked.Remove(id);
         Publish(trip);
         return true;
     }

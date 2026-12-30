@@ -69,6 +69,11 @@ public sealed partial class ModEntry
             b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
         }
         helper.Events.Display.RenderedHud+=(_,e)=>{
+            if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.activeClickableMenu==null&&Active.Value?.DriftHint is {} flow)
+            {
+                ShipHint(e.SpriteBatch,1,flow);
+                return;
+            }
             if(!Context.IsPlayerFree||Game1.currentLocation==null) return;
             string? text=null;
             if(Game1.currentLocation.Name==Boat)

@@ -257,6 +257,7 @@ public sealed partial class ModEntry
                         rod.bobber.Set(new Vector2(24,24)*64);
                         rod.DoFunction(location,0,0,0,player);
                         if(!rod.isFishing) throw new Exception("Cast failed");
+                        trip!.VerifyDrift(rod);
                         rod.isNibbling=true;
                         rod.fishingNibbleAccumulator=20;
                         rod.DoFunction(location,0,0,0,player);
@@ -344,12 +345,36 @@ public sealed partial class ModEntry
                         var click=binMenu.Slot(testSlot);
                         binMenu.receiveLeftClick(click.X,click.Y);
                         if(Trip.Cargo.Count!=1||player.Items[testSlot]!=null)throw new Exception("Grid shipment");
+                        var empty=Enumerable.Range(0,player.Items.Count).Where(i=>player.Items[i]==null).ToArray();
+                        foreach(int cell in empty)player.Items[cell]=ItemRegistry.Create("(O)388",999);
+                        var blocked=binMenu.Stored(0);
+                        binMenu.receiveLeftClick(blocked.X,blocked.Y);
+                        if(Trip.Cargo.Count!=1)throw new Exception("Full backpack lost shipment");
+                        foreach(int cell in empty)player.Items[cell]=null;
+                        player.MaxItems=36;
+                        while(player.Items.Count<36)player.Items.Add(null);
+                        foreach(int sample in new[]{4,3,12,13,14})
+                        {
+                            var stack=ItemRegistry.Create("(O)"+Sea.Id(sample),3,2);
+                            if(!player.addItemToInventoryBool(stack))throw new Exception("Sample backpack");
+                            int cell=player.Items.ToList().FindIndex(it=>it?.ItemId==Sea.Id(sample)&&it.Quality==2);
+                            var pt=binMenu.Slot(cell);
+                            binMenu.receiveLeftClick(pt.X,pt.Y);
+                        }
+                        if(Trip.Cargo.Count!=6)throw new Exception("Multiple shipments");
                         capture="Hold";step++;wait=8;break;
                     case 42:
                         var shipping=(ShipBinMenu)Game1.activeClickableMenu;
-                        shipping.receiveLeftClick(shipping.UndoPoint.X,shipping.UndoPoint.Y);
-                        shipping.receiveLeftClick(shipping.UndoPoint.X,shipping.UndoPoint.Y);
-                        if(Trip.Cargo.Count!=0||player.Items.CountId("(O)"+caught)!=baseCount+1)throw new Exception("Undo");
+                        shipping.receiveRightClick(shipping.Stored(2).X,shipping.Stored(2).Y);
+                        if(Trip.Cargo[2].Count!=2||!player.Items.Any(it=>it?.ItemId==Sea.Id(3)&&it.Quality==2&&it.Stack==1))
+                            throw new Exception("Partial withdrawal");
+                        shipping.receiveScrollWheelAction(-1);
+                        shipping.receiveLeftClick(shipping.Stored(0).X,shipping.Stored(0).Y);
+                        if(Trip.Cargo.Count!=6)throw new Exception("Scroll offset");
+                        shipping.receiveScrollWheelAction(1);
+                        for(int n=0;n<7;n++)shipping.receiveLeftClick(shipping.Stored(0).X,shipping.Stored(0).Y);
+                        if(!player.Items.Any(it=>it?.ItemId==Sea.Id(3)&&it.Quality==2&&it.Stack==3))throw new Exception("Stack restore");
+                        if(Trip.Cargo.Count!=0||player.Items.CountId("(O)"+caught)!=baseCount+1)throw new Exception($"Withdraw {caught} count={player.Items.CountId("(O)"+caught)} expected={baseCount+1} cargo={Trip.Cargo.Count}");
                         Game1.exitActiveMenu();
                         int slot=player.Items.ToList().FindIndex(i=>i?.ItemId==caught);
                         var item=(StardewValley.Object)player.Items[slot];
@@ -373,6 +398,7 @@ public sealed partial class ModEntry
                             if(e.IsMultipleOf(60))File.WriteAllText(file,$"Wake {location.Name} {Game1.Date.TotalDays} {Game1.activeClickableMenu} {Context.IsPlayerFree} {Game1.timeOfDay}");
                             return;
                         }
+                        if(player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell overnight");
                         if(Bins(location).Single()!=new Rectangle(9,9,2,1)||location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
                             throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
                         if(location.furniture.Count(f=>f.ItemId=="0")!=2||!location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair overnight");
@@ -392,6 +418,7 @@ public sealed partial class ModEntry
                     case 43:
                         if(player.Money!=expected||Trip.Crew.Count!=0||Game1.activeClickableMenu is not Ledger)
                             throw new Exception($"Return {player.Money}/{expected} {location.Name} {Game1.activeClickableMenu} free={Context.IsPlayerFree} tool={player.UsingTool} move={player.CanMove} dialogue={Game1.dialogueUp} crew={Trip.Crew.Count}");
+                        if(player.modData[Sea.Key+"pair"]!="0"||player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell sold");
                         capture="Report";step++;wait=8;break;
                     case 44:
                         Game1.activeClickableMenu.exitThisMenu();
@@ -627,10 +654,20 @@ internal sealed partial class Voyage
             }
             index=prior;
         }
-        Give(0);
+        Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(0),1,2));
         Tank();
         Check(Read("pair")!="","stock");
-        Write("spawn",day);
+        var predator=Predator()!;
+        double Weight()=>Mix(rod).Single(p=>Fish(p.Lane)==predator.Id).Weight;
+        double attracted=Weight();
+        Write("chum","off");
+        Check(Math.Abs(attracted-2*Weight())<.0001,"predator attraction");
+        ReturnPair();
+        Check(Pair<0&&Player.Items.Any(it=>it?.ItemId==Sea.Id(0)&&it.Quality==2),"pair quality");
+        Tank();
+        Write("nights",0);
+        ReturnPair();
+        Check(Pair>=0,"protect uncollected offspring");
         int before=Count(0);
         Tank();Tank();
         Check(Count(0)==before+1,"breed");
@@ -667,6 +704,17 @@ internal sealed partial class Voyage
         clock=0;
         depth=8;
 
+    }
+    internal void VerifyDrift(FishingRod rod)
+    {
+        var start=rod.bobber.Value;
+        for(int i=0;i<120;i++)MoveFloat(rod,3,1,false,.05f);
+        if(rod.bobber.X!=start.X+108||WorkingDepth>=depth)throw new Exception("Storm drift");
+        for(int i=0;i<60;i++)MoveFloat(rod,3,1,true,.05f);
+        if(rod.bobber.Value!=start||WorkingDepth!=depth)throw new Exception("Mending");
+        MoveFloat(rod,0,-1,false,.05f);
+        if(rod.bobber.Value!=start)throw new Exception("Calm drift");
+        drifting=null;
     }
     internal string CheckDrag(bool surface)
     {

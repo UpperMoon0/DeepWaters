@@ -214,12 +214,12 @@ internal sealed partial class Voyage
                     else ModEntry.DrawVessel(b,boat,pennant,R(mid-112,160,224,128),Color.White);
                     if(Spec==name)Mark(8,r.Right-59,r.Y+16,44);
                     Center(name,mid,311,350,Paper,1.28f);
-                    Center(bio?(j==0?"Breed every morning":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
+                    Center(bio?(j==0?"Breed each night at sea":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
                 }
                 break;
             case View.Tank:
-                bool stocked=int.TryParse(Read("pair"),out int fish);
-                int stock=stocked?fish:SelectedPair;
+                bool stocked=Pair>=0;
+                int stock=stocked?Pair:SelectedPair;
                 Box(147,89,666,218,Gold);
                 Water(150,92,660,212);
                 int swim=(int)(Math.Sin(clock*1.25f)*20);
@@ -227,12 +227,20 @@ internal sealed partial class Voyage
                 Icon(Math.Max(0,stock),501-swim,154,116,stock<0?Ink*.74f:Color.White);
                 if(stocked)
                 {
-                    int days=Math.Max(0,int.Parse(Read("spawn"))-day);
-                    Gauge(312,274,336,1-days/(Spec=="Naturalist"?1f:3f));
+                    int days=NightsLeft;
+                    Gauge(312,274,336,1-days/(float)Cycle);
                     if(days==0)Icon(stock,429,110,69);
-                    Center(Sea.Species[stock].Name+(days==0?"   /   Ready to collect":$"   /   {days} {(days==1?"day":"days")} left"),480,320,660,Aqua,1.1f);
+                    Center(Sea.Species[stock].Name+(days==0?"   /   Ready to collect":$"   /   {days} {(days==1?"night":"nights")} at sea left"),480,320,660,Aqua,1.1f);
                 }
                 else Center(stock<0?"Bring two matching offshore fish":$"2 x {Sea.Species[stock].Name}",480,320,680,Paper,1.1f);
+                var predator=Predator();
+                if(Attracting&&predator!=null)
+                {
+                    Icon(predator.Id,285,438,54);
+                    Text($"{predator.Name}   2x lure weight",352,450,Aqua,450);
+                }
+                else Center(Departing?"Choose a fishing region to see local predators.":!stocked?"A live pair attracts local predators.":!Attracting?"Predator lure off":"No local predator in reach.",480,451,714,Dim);
+                if(notice=="")Text("Only Ship Bin fish sell at port.",36,515,Dim,706);
                 break;
         }
         if(notice!="")Text(notice,36,515,Gold,726);

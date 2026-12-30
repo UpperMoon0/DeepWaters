@@ -23,6 +23,7 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>Active.ResetAllScreens();
         Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
             if (!Context.IsWorldReady || Game1.currentLocation?.Name!=Boat) return;
+            Active.Value?.UpdateDrift();
             if (Game1.activeClickableMenu is BobberBar bar) Active.Value?.Tune(bar);
         };
     }
@@ -56,7 +57,7 @@ internal sealed partial class Voyage
     internal static string FishData(int id) =>
         $"{Sea.Species[id].Name}/{Difficulty[id]}/{Motion[id]}/{5+id*2}/{14+id*4}/600 2600/spring summer fall winter/both/1 .1 2 .1/0/.1/.1/0";
 
-    internal string Status => $"{Sea.Areas[Here.Area]}   {(int)depth} m";
+    internal string Status => $"{Sea.Areas[Here.Area]}   {(int)depth} m   {Flow(Here,Current)}";
     internal void OpenDeck()
     {
         Go(View.Deck);
@@ -99,7 +100,8 @@ internal sealed partial class Voyage
         for(int lane=0;lane<Pool.Length+4;lane++)
         {
             if(!Visible(lane) || LaneDepth(lane)>MaxDepth || (lane==3 && (!includeGiant || Math.Abs(depth-285)>6))) continue;
-            float delta=Math.Abs(depth-LaneDepth(lane));
+            float delta=Math.Abs((lane==3?depth:WorkingDepth)-LaneDepth(lane));
+            if(lane==3)return 3;
             if(delta<distance) { best=lane;distance=delta; }
         }
         return best;
@@ -113,6 +115,7 @@ internal sealed partial class Voyage
         int nearest=Nearest(false);
         string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
         double spread=DepthSpread;
+        int? predator=Attracting?Predator()?.Id:null;
         for(int i=0;i<Pool.Length+4;i++)
         {
             if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
@@ -124,10 +127,11 @@ internal sealed partial class Voyage
                 else if(!Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(key,out var data)
                     ||!int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)||difficulty>=50)continue;
             }
-            double gap=(depth-LaneDepth(i))/spread;
+            double gap=(WorkingDepth-LaneDepth(i))/spread;
             double w=.10+1/(1+gap*gap);
             if(i==FishingPools.Lane(Here.School))w*=1.22;
             if(i==nearest)w*=1.28;
+            if(id==predator)w*=2;
             if(bait==key)w*=6;
             yield return (i,w);
         }

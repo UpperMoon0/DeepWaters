@@ -395,7 +395,6 @@ internal sealed partial class Voyage
         int area=DestinationArea;
         Label(Sea.Areas[area],791,35,238,brown,1.2f,true);
         int lineLimit=Sea.Limit(Rank,Has(5));
-        string[] currents={"Calm","Steady","Rough","Storm"};
         bool open=Rank>=Sea.Gates[area];
         string? tip=null;
         for(int dir=0;dir<2;dir++)
@@ -408,7 +407,7 @@ internal sealed partial class Voyage
         if(open)
         {
             Icon(1,733,96,33);
-            Label(currents[CurrentAt(sites[area])]+" current",772,99,162,brown,.93f);
+            Label(Flow(sites[area],CurrentAt(sites[area])),772,99,162,brown,.93f);
             Icon(2,944,95,35);
             Label($"{(area==2&&Has(5)?160:Sea.Floors[area])} m",984,98,106,brown);
         }

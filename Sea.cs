@@ -34,7 +34,7 @@ internal static class Sea
     internal static readonly Gear[] Parts = {
         new("Bronze propeller",11,1800,"Half travel energy"),
         new("Keel plates",12,2400,"Reduce current by 1"),
-        new("Livewell",13,3200,"Keep a breeding pair"),
+        new("Livewell",13,3200,"Attract predators"),
         new("Sonar",14,4000,"Identify passing fish"),
         new("Trawl",16,6000,"Minnow per region daily"),
         new("Winch",17,7500,"160 m line, wider bar"),

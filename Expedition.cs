@@ -71,7 +71,7 @@ public sealed partial class ModEntry
     {
         var order=new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays);
         if(Context.IsMainPlayer) ocean!.Execute(Game1.player,order);
-        else if(action is "deposit" or "donate" or "undo")SubmitTransfer(order);
+        else if(action is "deposit" or "donate" or "undo" or "withdraw")SubmitTransfer(order);
         else ocean!.Helper.Multiplayer.SendMessage(order,"crew",new[]{ocean.ModManifest.UniqueID},new[]{Game1.MasterPlayer.UniqueMultiplayerID});
     }
     private ChartLayout routes=null!;
@@ -90,7 +90,7 @@ public sealed partial class ModEntry
             rawTrip.Value="";snapshot.Value=new();
         };
         Helper.Events.GameLoop.SaveLoaded+=(_,_)=>resume.Value=true;
-        Helper.Events.GameLoop.DayStarted+=(_,_)=>{Active.Value=null;resume.Value=true;};
+        Helper.Events.GameLoop.DayStarted+=(_,_)=>{Voyage.LivewellMorning();Active.Value=null;resume.Value=true;};
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
             if(!Context.IsWorldReady||Game1.currentLocation==null||Game1.MasterPlayer==null||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp)return;
             SyncTransfers();
@@ -192,6 +192,7 @@ public sealed partial class ModEntry
         if(trip.Id!=cmd.Trip||!trip.Includes(id)||(!pier&&!Aboard(map.Name)))return;
         switch(cmd.Action)
         {
+            case "withdraw":
             case "undo":
                 if(f==Game1.player&&Unpack(f,cmd))ReturnShipment(f,cmd);
                 break;

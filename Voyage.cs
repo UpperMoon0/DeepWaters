@@ -123,26 +123,6 @@ internal sealed partial class Voyage : IClickableMenu
     private int[] Pairs => Enumerable.Range(0,15).Where(i=>Count(i)>=2).ToArray();
     private int SelectedPair => Pairs.Length==0 ? -1 : Pairs[pairIndex%Pairs.Length];
 
-    private void Tank()
-    {
-        if (!Has(2)) return;
-        if (!int.TryParse(Read("pair"),out int id))
-        {
-            id=SelectedPair;
-            if (id<0) { notice="Bring two matching offshore fish."; return; }
-            Consume(id,2);
-            Write("pair",id);
-            Write("spawn",day+(Spec=="Naturalist"?1:3));
-            Go(View.Tank,"Pair settled in.");
-        }
-        else if (day>=int.Parse(Read("spawn")))
-        {
-            if (!Give(id)) { notice="Backpack full."; return; }
-            Write("spawn",day+(Spec=="Naturalist"?1:3));
-            Go(View.Tank,"Collected one offspring.");
-        }
-    }
-
     private void Rescue()
     {
         if (!Here.Wreck || Rank<19 || Read("salvage")==day.ToString()) return;

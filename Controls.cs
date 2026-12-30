@@ -72,21 +72,19 @@ internal sealed partial class Voyage
                 Add(495,360,215,"Release",Release);
                 break;
             case View.Tank:
-                if (int.TryParse(Read("pair"),out int pair))
+                if(Pair>=0)
                 {
-                    Add(265,370,200,"Collect",Tank,day>=int.Parse(Read("spawn")));
-                    Add(495,370,200,"Return pair",()=>{
-                        var item=ItemRegistry.Create("(O)"+Sea.Id(pair),2);
-                        if (!Player.couldInventoryAcceptThisItem(item)) {notice="Make room for two fish.";return;}
-                        Player.addItemToInventoryBool(item);
-                        Write("pair","");
-                        Go(View.Tank,"Pair returned.");
+                    Add(129,382,216,"Collect young",Tank,NightsLeft==0);
+                    Add(362,382,232,Attracting?"Lure predators: On":"Lure predators: Off",()=>{
+                        Write("chum",Attracting?"off":"on");
+                        Go(View.Tank);
                     });
+                    Add(611,382,216,"Return pair",ReturnPair);
                 }
                 else
                 {
-                    Add(230,370,235,"Stock pair",Tank,SelectedPair>=0);
-                    Add(495,370,235,"Next pair",()=>pairIndex=(pairIndex+1)%Pairs.Length,Pairs.Length>1);
+                    Add(230,382,235,"Stock pair",Tank,SelectedPair>=0);
+                    Add(495,382,235,"Next pair",()=>pairIndex=(pairIndex+1)%Pairs.Length,Pairs.Length>1);
                 }
                 BackButton();
                 break;
