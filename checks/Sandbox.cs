@@ -145,23 +145,36 @@ public sealed partial class ModEntry
                     Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
                     if(ClearBerth(Game1.currentLocation)) throw new Exception("Berth overlap");
                     Game1.currentLocation.objects.Remove(obstacle);
-                    UsePier();
-                    if(Game1.activeClickableMenu is not DialogueBox prompt) throw new Exception("No build confirmation");
-                    Game1.currentLocation.answerDialogue(prompt.responses.Single(r=>r.responseKey=="No"));
-                    prompt.closeDialogue();
-                    if(Built) throw new Exception("Cancelled construction charged");
+                    void Deliver(string answer="Yes")
+                    {
+                        UsePier();
+                        if(Game1.activeClickableMenu is not DialogueBox prompt) throw new Exception("No delivery prompt");
+                        Game1.currentLocation.answerDialogue(prompt.responses.Single(r=>r.responseKey==answer));
+                        prompt.closeDialogue();
+                    }
                     var inventory=Game1.player.Items;
-                    foreach(var part in Supplies.Take(2)) Game1.player.addItemToInventoryBool(ItemRegistry.Create(part.Id,part.Amount));
-                    BuildAtPier();
-                    if(Built || inventory.CountId("(O)388")!=150) throw new Exception("Partial payment");
-                    Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)335",10));
+                    Game1.player.experiencePoints[1]=15000;
+                    Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)388",42));
+                    Deliver("No");
+                    if(inventory.CountId("(O)388")!=42 || ReadBuild("(O)388")!=0) throw new Exception("Cancelled");
+                    Deliver();
+                    if(Pending || ReadBuild("(O)388")!=42 || inventory.CountId("(O)388")!=0) throw new Exception("Partial delivery");
+                    Game1.player.Money=26000;
+                    for(int index=0;index<Steps.Length;index++)
+                    {
+                        if(Stage!=index || Built || Pending) throw new Exception("Wrong stage");
+                        foreach(var part in Steps[index].Parts)
+                            if(part.Id!="g") Game1.player.addItemToInventoryBool(ItemRegistry.Create(part.Id,Remaining(part)));
+                        Deliver();
+                        AdvanceBuild(Game1.Date.TotalDays);
+                        if(!Pending || Stage!=index || Built) throw new Exception("Did not wait for morning");
+                        AdvanceBuild(Game1.Date.TotalDays+1);
+                        AdvanceBuild(Game1.Date.TotalDays+1);
+                    }
+                    if(!Built || Game1.player.Money!=1000 || inventory.CountId("(O)388")!=0) throw new Exception("Construction");
                     UsePier();
-                    var confirm=(DialogueBox)Game1.activeClickableMenu;
-                    Game1.currentLocation.answerDialogue(confirm.responses.Single(r=>r.responseKey=="Yes"));
-                    confirm.closeDialogue();
-                    BuildAtPier();
-                    if(!Built || inventory.CountId("(O)335")!=5 || inventory.CountId("(O)388")!=0 || inventory.CountId("(O)709")!=0)
-                        throw new Exception("Construction");
+                    if(Active.Value!=null) throw new Exception("Early boarding");
+                    Game1.player.experiencePoints[1]=xp;
                     UsePier();
                     trip=Active.Value ?? throw new Exception("Boarding");
                     Game1.activeClickableMenu=trip;

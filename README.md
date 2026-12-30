@@ -20,7 +20,16 @@ All three appear in every season at permanent Fishing 10 or above. The base spaw
 
 ## First trip
 
-Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At Fishing 11, walk east on the pier outside Willy's Fish Shop. Use the anchor sign beside the lamp and confirm construction with **150 Wood, 15 Hardwood and 5 Iron Bars**. The Tidefin docks immediately. Bring any fishing rod and use the gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
+Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At permanent Fishing 10, walk east on the pier outside Willy's Fish Shop. Use the anchor sign beside the lamp to see the current stage and confirm a delivery. Each payment takes up to the amount still needed from your backpack or wallet. Partial payments carry over. The work float holds plans and lumber until the first stage is ready.
+
+| Stage | Delivery | Visible the next morning after full payment |
+| --- | --- | --- |
+| Hull | 200 Wood, 50 Hardwood, 10 Iron Bars | Unpainted hull with exposed framing |
+| Cabin | 100 Wood, 10 Refined Quartz, 5 Gold Bars | Wheelhouse with a green roof |
+| Engine | 5 Battery Packs, 10 Iron Bars, 1 Iridium Bar | Smokestack, painted hull and portholes |
+| Final assembly | 25,000g | Flag, life rings and boarding plank |
+
+At permanent Fishing 11 or higher, bring any fishing rod and use the completed gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
 
 Construction is saved per farmer. Existing farmers with recorded offshore catches, equipment or other boat progress keep their boat. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
