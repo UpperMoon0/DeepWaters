@@ -69,6 +69,7 @@ internal sealed partial class Voyage : IClickableMenu
     {
         if(target==View.Chart)destinationSite=index;
         view=target;
+        Layout();
         selected=0;
         notice=message;
         Actions();

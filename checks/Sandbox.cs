@@ -510,6 +510,13 @@ internal sealed partial class Voyage
         Check(view==View.Chart&&Departing,"boarding chart");
         ClickMap(1);
         Check(!commands[chart!.Regions.Length+3].Enabled,"locked route");
+        receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadLeft);
+        receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadDown);
+        Check(destinationSite==1&&index==0,"controller site preview");
+        receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.A);
+        Check(selected==chart.Regions.Length+3&&index==0,"controller confirmation");
+        receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Up);
+        Check(destinationSite==0,"keyboard selection");
         Sail(3); Buy(1);
         Check(index==0 && !Has(1),"rank gates");
         Player.experiencePoints[1]=87500;

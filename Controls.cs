@@ -137,6 +137,17 @@ internal sealed partial class Voyage
     }
     public override void receiveKeyPress(Keys key)
     {
+        if(view==View.Chart)
+        {
+            switch(key)
+            {
+                case Keys.Left: StepRegion(-1);return;
+                case Keys.Right: StepRegion(1);return;
+                case Keys.Up: StepSite(-1);return;
+                case Keys.Down: StepSite(1);return;
+                case Keys.Enter: case Keys.Space: ConfirmCourse();return;
+            }
+        }
         if (key==Keys.Escape) Back();
         else if (key is Keys.Enter or Keys.Space) Accept();
         else if (key==Keys.Tab || (view!=View.Cast && key==Keys.Down) || key==Keys.Right) Move(1);
@@ -144,6 +155,18 @@ internal sealed partial class Voyage
     }
     public override void receiveGamePadButton(Buttons button)
     {
+        if(view==View.Chart)
+        {
+            switch(button)
+            {
+                case Buttons.DPadLeft: case Buttons.LeftShoulder: StepRegion(-1);return;
+                case Buttons.DPadRight: case Buttons.RightShoulder: StepRegion(1);return;
+                case Buttons.DPadUp: StepSite(-1);return;
+                case Buttons.DPadDown: StepSite(1);return;
+                case Buttons.A: ConfirmCourse();return;
+                case Buttons.Y: Ashore();return;
+            }
+        }
         switch (button)
         {
             case Buttons.B: Back(); break;

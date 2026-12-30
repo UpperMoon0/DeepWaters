@@ -13,9 +13,10 @@ internal sealed partial class Voyage
     private int left,top;
     private void Layout()
     {
-        scale=Math.Min(1.35f,Math.Min(Game1.uiViewport.Width/980f,Game1.uiViewport.Height/590f));
-        left=(int)((Game1.uiViewport.Width-960*scale)/2);
-        top=(int)((Game1.uiViewport.Height-570*scale)/2);
+        int w=view==View.Chart?1120:960,h=view==View.Chart?640:570;
+        scale=Math.Min(1.35f,Math.Min(Game1.uiViewport.Width/(w+20f),Game1.uiViewport.Height/(h+20f)));
+        left=(int)((Game1.uiViewport.Width-w*scale)/2);
+        top=(int)((Game1.uiViewport.Height-h*scale)/2);
     }
     private Point Local(int x,int y) => new((int)((x-left)/scale),(int)((y-top)/scale));
     private Rectangle R(int x,int y,int w,int h) => new(left+(int)(x*scale),top+(int)(y*scale),(int)Math.Ceiling(w*scale),(int)Math.Ceiling(h*scale));
