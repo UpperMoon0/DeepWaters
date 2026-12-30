@@ -189,15 +189,19 @@ public sealed partial class ModEntry
             }
             return;
         }
-        if(trip.Id!=cmd.Trip||!trip.Includes(id)||(!pier&&!Aboard(map.Name)))return;
+        if(trip.Id!=cmd.Trip||!trip.Includes(id))return;
+        // A passenger may have reconnected at home or the berth may now be
+        // obstructed. They can still relinquish their own unlaunched seat.
+        if(cmd.Action=="cancelBoarding")
+        {
+            if(trip.Area>=0||trip.Cargo.Count!=0)return;
+            trip.Crew.Remove(id);
+            Publish(trip.Crew.Count==0?new():trip);
+            return;
+        }
+        if(!pier&&!Aboard(map.Name))return;
         switch(cmd.Action)
         {
-            case "cancelBoarding":
-                // Never disembark or discard a shipment if the captain sailed meanwhile.
-                if(trip.Area>=0||map.Name!="Beach"||trip.Cargo.Count!=0)return;
-                trip.Crew.Remove(id);
-                Publish(trip.Crew.Count==0?new():trip);
-                break;
             case "withdraw":
             case "undo":
                 if(f==Game1.player&&Unpack(f,cmd))ReturnShipment(f,cmd);

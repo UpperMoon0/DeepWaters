@@ -290,8 +290,10 @@ public sealed partial class ModEntry
                     trip=Active.Value ?? throw new Exception("Boarding");
                     if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
                     {
+                        Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
                         trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
                         trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        Game1.currentLocation.objects.Remove(obstacle);
                         if(Trip.Crew.Count!=0)throw new Exception("Boarding cancellation");
                         UsePier();
                         trip=Active.Value ?? throw new Exception("Reboarding");
