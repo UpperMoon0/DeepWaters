@@ -20,11 +20,13 @@ All three appear in every season at permanent Fishing 10 or above. The base spaw
 
 ## First trip
 
-Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. Bring any fishing rod to the Beach at Fishing 11 and press **B**. Change BoardKey in config.json to rebind it.
+Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. At Fishing 11, walk east on the pier outside Willy's Fish Shop. Use the anchor sign beside the lamp and confirm construction with **150 Wood, 15 Hardwood and 5 Iron Bars**. The Tidefin docks immediately. Bring any fishing rod and use the gangplank to board. Right-click or use the normal action button while facing the sign or gangplank.
+
+Construction is saved per farmer. Existing farmers with recorded offshore catches, equipment or other boat progress keep their boat. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
 1. Choose **Depth**. Click the depth sounder or use W/S. Start at 8 m. Gold marks the target. A current can bring another fish from the local school. Matching targeted bait prevents that drift.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
-3. Stay on deck and cast again, or press **B** between casts for navigation, equipment and depth controls. Select **Go ashore** to return to your original Beach tile. Tab cycles menu controls, Enter activates and Esc backs out.
+3. Stay on deck and cast again, or walk to the door under the cabin lantern on the left and use the action button for navigation, equipment and depth controls. Select **Go ashore** to return to your original Beach tile. Tab cycles menu controls, Enter activates and Esc backs out.
 4. Each landed species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
 Each farm gets 15 sites with new currents, schools and a wreck each day. Rain strengthens currents. Travel costs energy. The game clock runs on the fishing deck as it does outdoors. You can always return to shore for free. Training rods are limited to easier fish. Equip another rod for deep species and leviathans.
@@ -34,7 +36,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 | Fishing | Reward |
 | --- | --- |
-| 11 | Coastal Waters, 15 m line, engine |
+| 11 | Tidefin construction, Coastal Waters, 15 m line, engine |
 | 12 | 40 m sinker, reinforced hull |
 | 13 | Coral Reefs, livewell |
 | 14 | Sonar identifies fish and school species |

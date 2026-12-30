@@ -17,7 +17,7 @@ public interface IValleySkills
 public sealed class Settings
 {
     public SButton GuideKey { get; set; } = SButton.G;
-    public SButton BoardKey { get; set; } = SButton.B;
+
 }
 
 public sealed partial class ModEntry : Mod
@@ -37,43 +37,8 @@ public sealed partial class ModEntry : Mod
             api = helper.ModRegistry.GetApi<IValleySkills>("NsTut.ValleySkills")!;
             api.RegisterSkill(File.ReadAllText(Path.Combine(helper.DirectoryPath,"skills.json")), ModManifest.Name);
         };
-        helper.Events.GameLoop.DayStarted += (_, _) => Invite();
-        helper.Events.GameLoop.OneSecondUpdateTicked += (_, _) =>
-        {
-            if (Context.IsPlayerFree) Invite();
-        };
-        helper.Events.Input.ButtonPressed += (_, e) =>
-        {
-            if (!Context.IsPlayerFree || (Game1.currentLocation.Name != "Beach" && Game1.currentLocation.Name!=Boat) ||
-                e.Button != settings.BoardKey || helper.Input.IsSuppressed(e.Button)) return;
-            helper.Input.Suppress(e.Button);
-            if(Game1.currentLocation.Name==Boat)
-            {
-                if(Active.Value is { } voyage) voyage.OpenDeck();
-                else Game1.warpFarmer("Beach",27,33,2);
-            }
-            else if (api.GetLevel("Fishing") < 11) Game1.showRedMessage("Offshore trips unlock at Fishing 11.");
-            else if (!Game1.player.Items.Any(i => i is FishingRod)) Game1.showRedMessage("Bring a fishing rod to board.");
-            else (Active.Value = new Voyage(api, helper)).OpenDeck();
-        };
-        helper.Events.Display.RenderedHud += (_, e) =>
-        {
-            if (Context.IsPlayerFree && Game1.currentLocation.Name==Boat)
-                StardewValley.Menus.IClickableMenu.drawHoverText(e.SpriteBatch, $"{settings.BoardKey}  Deck    {Active.Value?.Status}",
-                    Game1.smallFont,overrideX:12,overrideY:90);
-            else if (Context.IsPlayerFree && Game1.currentLocation.Name == "Beach" && api.GetLevel("Fishing") >= 11)
-                StardewValley.Menus.IClickableMenu.drawHoverText(e.SpriteBatch, $"{settings.BoardKey}  Board the Tidefin",
-                    Game1.smallFont, overrideX: 12, overrideY: 90);
-        };
+        InstallDock(helper);
     }
-
-    private void Invite()
-    {
-        if (!Context.IsWorldReady || Game1.player.modData.ContainsKey(Sea.Key+"invite") || api.GetLevel("Fishing") < 11) return;
-        Game1.player.modData[Sea.Key+"invite"] = "1";
-        Game1.addHUDMessage(new HUDMessage($"Willy: Bring a rod to the Beach and press {settings.BoardKey} to sail!", 2));
-    }
-
     private void Assets(object? sender, AssetRequestedEventArgs e)
     {
         if(e.NameWithoutLocale.IsEquivalentTo("Data/Locations"))

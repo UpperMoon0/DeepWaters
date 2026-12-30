@@ -83,7 +83,7 @@ internal sealed partial class Voyage
         Go(View.Deck);
         exitThisMenu();
         if (Game1.currentLocation.Name!=ModEntry.Boat)
-            Game1.warpFarmer(ModEntry.Boat,24,19,2);
+            Game1.warpFarmer(ModEntry.Boat,24,18,2);
     }
 
     private void Ashore()

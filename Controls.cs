@@ -128,12 +128,12 @@ internal sealed partial class Voyage
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
         if (view==View.Cast && p.X is >38 and <675)
             depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
-        if (view==View.Deck && p.Y is >185 and <345)
+        if (view==View.Deck && p.Y is >132 and <285)
         {
-            if (p.X is >=160 and <=315) { region=Here.Area; Go(View.Chart); }
-            else if (Has(2) && p.X is >=581 and <=659) Go(View.Tank);
-            else if (Has(5) && p.X is >=681 and <=765) Cast();
-            else deckX=Math.Clamp(p.X,280,690);
+            if (p.X is >=196 and <=375) { region=Here.Area; Go(View.Chart); }
+            else if (Has(2) && p.X is >=552 and <=608) Go(View.Tank);
+            else if (Has(5) && p.X is >=610 and <=666) Cast();
+            else deckX=Math.Clamp(p.X,385,637);
         }
     }
     public override void receiveKeyPress(Keys key)

@@ -18,7 +18,7 @@ internal sealed partial class Voyage : IClickableMenu
     private readonly int day;
     private int pairIndex;
     private int index, selected, region, page, track, pose=2;
-    private float clock, depth=8, deckX=430;
+    private float clock, depth=8, deckX=487;
     private string notice = "";
 
     private Farmer Player => Game1.player;
@@ -149,7 +149,7 @@ internal sealed partial class Voyage : IClickableMenu
         if (view==View.Deck)
         {
             int dir=(Held(SButton.D,SButton.Right,SButton.DPadRight)?1:0)-(Held(SButton.A,SButton.Left,SButton.DPadLeft)?1:0);
-            deckX=Math.Clamp(deckX+dir*dt*200,280,690);
+            deckX=Math.Clamp(deckX+dir*dt*200,385,637);
             pose=dir<0?3:dir>0?1:2;
         }
         if (view==View.Cast)

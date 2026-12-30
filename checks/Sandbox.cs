@@ -115,7 +115,7 @@ public sealed partial class ModEntry
                 }
                 if (!boot || !Context.IsWorldReady || e.Ticks<260 || Game1.fadeToBlack || Game1.locationRequest!=null || capture!=null) return;
                 Game1.saveOnNewDay=false;
-                if (step==0) { Game1.warpFarmer("Beach",27,33,2); wait=55; step++; return; }
+                if (step==0) { Game1.warpFarmer("Beach",43,35,1); wait=55; step++; return; }
                 if (wait-->0) return;
                 if (step==1)
                 {
@@ -140,7 +140,30 @@ public sealed partial class ModEntry
                     Game1.player.CurrentToolIndex=0;
                     rod.attachments[0]=(StardewValley.Object)ItemRegistry.Create("(O)DeluxeBait",10);
                     rod.attachments[1]=(StardewValley.Object)ItemRegistry.Create("(O)695");
-                    trip=Active.Value=new Voyage(api,Helper);
+                    if(!ClearBerth(Game1.currentLocation) || !Near(Gangway)) throw new Exception("Pier layout");
+                    var obstacle=new Vector2(Berth.X+3,Berth.Y+5);
+                    Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
+                    if(ClearBerth(Game1.currentLocation)) throw new Exception("Berth overlap");
+                    Game1.currentLocation.objects.Remove(obstacle);
+                    UsePier();
+                    if(Game1.activeClickableMenu is not DialogueBox prompt) throw new Exception("No build confirmation");
+                    Game1.currentLocation.answerDialogue(prompt.responses.Single(r=>r.responseKey=="No"));
+                    prompt.closeDialogue();
+                    if(Built) throw new Exception("Cancelled construction charged");
+                    var inventory=Game1.player.Items;
+                    foreach(var part in Supplies.Take(2)) Game1.player.addItemToInventoryBool(ItemRegistry.Create(part.Id,part.Amount));
+                    BuildAtPier();
+                    if(Built || inventory.CountId("(O)388")!=150) throw new Exception("Partial payment");
+                    Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)335",10));
+                    UsePier();
+                    var confirm=(DialogueBox)Game1.activeClickableMenu;
+                    Game1.currentLocation.answerDialogue(confirm.responses.Single(r=>r.responseKey=="Yes"));
+                    confirm.closeDialogue();
+                    BuildAtPier();
+                    if(!Built || inventory.CountId("(O)335")!=5 || inventory.CountId("(O)388")!=0 || inventory.CountId("(O)709")!=0)
+                        throw new Exception("Construction");
+                    UsePier();
+                    trip=Active.Value ?? throw new Exception("Boarding");
                     Game1.activeClickableMenu=trip;
                     trip.Check(rod);
                 }
@@ -187,10 +210,15 @@ public sealed partial class ModEntry
                     case 14:
                         if(player.Items.CountId("(O)"+caught)!=baseCount+1 || rod.GetBait()?.Stack!=9)
                             throw new Exception("Inventory or bait "+rod.GetBait()?.Stack+" count="+player.Items.CountId("(O)"+caught));
-                        trip!.OpenDeck();
-                        trip.Return();step++;wait=30;break;
+                        player.Position=new Vector2(19,18)*64;
+                        player.faceDirection(0);
+                        if(!location.isTilePassable(player.Tile) || !Wheelhouse.Contains(player.GetGrabTile().ToPoint()))
+                            throw new Exception("Cabin inaccessible");
+                        UseCabin();
+                        if(Game1.activeClickableMenu!=trip) throw new Exception("Cabin action failed");
+                        trip!.Return();step++;wait=30;break;
                     case 15:
-                        if(location.Name!="Beach") throw new Exception("Return failed");
+                        if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         player.experiencePoints[1]=15000;
                         VerifyWaters(player,Helper.DirectoryPath);
                         Game1.activeClickableMenu=new RareGuide(Helper);

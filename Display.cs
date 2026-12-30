@@ -51,32 +51,32 @@ internal sealed partial class Voyage
                 Water(20,72,920,295);
                 int bob=(int)(Math.Sin(clock*2)*3);
                 for(int i=0;i<3;i++) Icon(Here.Area*3+i,(int)Swim(i)+120,305+14*i,34,Color.White*.55f);
-                b.Draw(boat,R(60,72+bob,840,316),Color.White);
+                b.Draw(boat,R(196,64+bob,568,306),Color.White);
                 void Fixture(int id,int x,int y,int size)
                 {
                     if(Has(id)) b.Draw(equipment,R(x,y+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);
                 }
-                Fixture(0,68,239,84);
-                Fixture(1,456,280,66);
-                Fixture(2,581,200,78);
-                Fixture(3,335,191,84);
-                Fixture(4,783,244,87);
-                Fixture(5,681,192,84);
-                Fixture(6,740,104,60);
+                Fixture(0,161,256,54);
+                Fixture(1,452,305,42);
+                Fixture(2,552,174,56);
+                Fixture(3,377,164,62);
+                Fixture(4,660,252,55);
+                Fixture(5,610,173,56);
+                Fixture(6,580,108,46);
                 bool was=FarmerRenderer.isDrawingForUI;
                 try
                 {
                     FarmerRenderer.isDrawingForUI=true;
                     int frame=pose==2?0:6+(int)(clock*8)%4;
                     Player.FarmerRenderer.draw(b,new FarmerSprite.AnimationFrame(frame,0,false,pose==3),frame,
-                        new Rectangle(frame%6*16,frame/6*32,16,32),new Vector2(left+(deckX-31)*scale,top+(148+bob)*scale),
-                        Vector2.Zero,.8f,pose,Color.White,0,scale,Player);
+                        new Rectangle(frame%6*16,frame/6*32,16,32),new Vector2(left+(deckX-26)*scale,top+(169+bob)*scale),
+                        Vector2.Zero,.8f,pose,Color.White,0,scale*.82f,Player);
                 }
                 finally {FarmerRenderer.isDrawingForUI=was;}
-                Box(34,85,282,36,Ink*.85f);
-                Text($"Current  {new[]{"Calm","Steady","Rough","Storm"}[Current]}   /   {MaxDepth} m line",45,92,Paper,260);
-                if (Giant) Box(376,85,550,36,Ink*.85f);
-                if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",390,92,Gold,510);
+                Box(34,85,219,36,Ink*.85f);
+                Text($"Current  {new[]{"Calm","Steady","Rough","Storm"}[Current]}   /   {MaxDepth} m line",45,92,Paper,200);
+                if (Giant) Box(392,80,530,35,Ink*.85f);
+                if (Giant) Text($"Giant at 285 m   /   Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}",406,86,Gold,500);
                 if (notice=="") Text("A / D to walk    Tab to select    Enter to use    Esc to disembark",38,519,Dim);
                 break;
             case View.Chart:

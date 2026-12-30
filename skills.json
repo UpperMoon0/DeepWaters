@@ -5,7 +5,7 @@
     "16": 7500, "17": 8000, "18": 8500, "19": 9000, "20": 9500
   },
   "Rewards": {
-    "11": { "Name": "Coastal Waters", "Description": "Bring a fishing rod to the Beach and press B to board." },
+    "11": { "Name": "Coastal Waters", "Description": "Build the Tidefin at the anchor sign east of Willy's shop." },
     "12": { "Name": "Sliding sinker", "Description": "Fish down to 40 m." },
     "13": { "Name": "Coral Reefs", "Description": "Visit the reef and fit a livewell.", "Icon": "(O)NsTut.DeepWaters_4" },
     "14": { "Name": "Sonar", "Description": "Fit sonar to identify schools before hooking." },
