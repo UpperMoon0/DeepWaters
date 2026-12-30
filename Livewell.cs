@@ -115,9 +115,7 @@ internal sealed partial class Voyage
         // Older saves stored only a species, so their pair has normal quality.
         if(grades.Length!=2)grades=new[]{0,0};
         var stacks=grades.GroupBy(q=>q).Select(g=>ItemRegistry.Create("(O)"+Sea.Id(Pair),g.Count(),g.Key)).ToArray();
-        int needed=stacks.Count(stack=>!Player.Items.Any(existing=>existing!=null&&existing.canStackWith(stack)
-            &&existing.maximumStackSize()-existing.Stack>=stack.Stack));
-        if(Player.Items.Count(i=>i==null)<needed){notice="Make room for both fish first.";return;}
+        if(!ModEntry.CanReturnItems(Player,stacks)){notice="Make room for both fish first.";return;}
         foreach(var stack in stacks)Player.addItemToInventoryBool(stack);
         Write("pair","");Write("broodQuality","");Write("spawn","");Write("nights","");
         Go(View.Tank,"Both fish moved to backpack.");

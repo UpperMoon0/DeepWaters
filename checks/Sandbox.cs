@@ -870,6 +870,8 @@ internal sealed partial class Voyage
         var pos=R(pt.X,pt.Y,1,1);
         receiveLeftClick(pos.X,pos.Y);
     }
+    internal void TestSelectDepth(float value)=>SelectDepth(value);
+    internal float TestDepth=>depth;
     internal void ChartTrip(int area,int row)
     {
         if(view!=View.Chart)throw new Exception("Chart did not open");
@@ -950,6 +952,8 @@ internal sealed partial class Voyage
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare,"departure fare");
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        SelectDepth(285);
+        Check(new Voyage(api,helper).depth==285,"same-region depth on reconnect");
         Check(Bite(new FishingRod(1)).ItemId=="152","training rod respects the Abyss pool");
         Sail(Array.FindIndex(sites,s=>s.Wreck));
         Rescue(); Rescue();
@@ -993,6 +997,23 @@ internal sealed partial class Voyage
         double attracted=Weight();
         Write("chum","off");
         Check(Math.Abs(attracted-2*Weight())<.0001,"predator attraction");
+        // No empty slots: two partial matching stacks still accept two parents.
+        var savedItems=Player.Items.ToArray();
+        string savedQuality=Read("broodQuality"),savedNights=Read("nights"),savedChum=Read("chum");
+        int savedPair=Pair;
+        for(int slot=0;slot<Player.Items.Count;slot++)Player.Items[slot]=ItemRegistry.Create("(O)388",999);
+        Write("broodQuality","2,2");
+        for(int slot=0;slot<2;slot++)
+        {
+            var partial=ItemRegistry.Create("(O)"+Sea.Id(savedPair),1,2);
+            partial.Stack=partial.maximumStackSize()-1;
+            Player.Items[slot]=partial;
+        }
+        ReturnPair();
+        Check(Pair<0&&Player.Items[0].Stack==Player.Items[0].maximumStackSize()&&
+            Player.Items[1].Stack==Player.Items[1].maximumStackSize(),"livewell return across partial stacks");
+        for(int slot=0;slot<savedItems.Length;slot++)Player.Items[slot]=savedItems[slot];
+        Write("pair",savedPair);Write("broodQuality",savedQuality);Write("nights",savedNights);Write("chum",savedChum);
         ReturnPair();
         Check(Pair<0&&Player.Items.Any(it=>it?.ItemId==Sea.Id(0)&&it.Quality==2),"pair quality");
         Tank();

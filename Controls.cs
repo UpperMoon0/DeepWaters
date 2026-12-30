@@ -187,7 +187,7 @@ internal sealed partial class Voyage
         if(view==View.Deck && p.X is >=28 and <700 && p.Y is >=438 and <534 && !Departing)
         {
             var entry=Pool[(p.X-28)*Pool.Length/672];
-            if(entry.Active&&entry.Depth<=MaxDepth){depth=entry.Depth;notice="";}
+            if(entry.Active&&entry.Depth<=MaxDepth){SelectDepth(entry.Depth);notice="";}
             else notice=entry.Active?"Beyond your line limit.":entry.Rule;
             return;
         }

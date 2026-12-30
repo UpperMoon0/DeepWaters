@@ -96,10 +96,10 @@ public sealed partial class ModEntry
 
     private static Item Shipment(Order cmd)=>ItemRegistry.Create(cmd.Item,cmd.Count,cmd.Quality);
 
-    // Return lots are distinct item IDs (one withdrawal or the shipyard's
-    // distinct material requirements). Count shared empty slots once; do not
+    // Return lots have distinct stack identities (one withdrawal, distinct
+    // shipyard materials, or different parent grades). Count shared empty slots once; do not
     // individually accept two refunds that both require the same final slot.
-    private static bool CanReturnItems(Farmer f,IReadOnlyList<Item> items)
+    internal static bool CanReturnItems(Farmer f,IReadOnlyList<Item> items)
     {
         int slots=Math.Max(0,f.MaxItems-f.Items.Count)+f.Items.Take(f.MaxItems).Count(i=>i==null);
         foreach(var item in items)

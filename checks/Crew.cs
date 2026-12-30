@@ -136,6 +136,7 @@ public sealed partial class ModEntry
             if(stage[i]==16&&seenDeck){Game1.activeClickableMenu=new Ledger(null);stage[i]=17;return;}
             if(stage[i]==17&&seenCargo){Game1.exitActiveMenu();stage[i]=6;return;}
             if(stage[i]==6&&stage.All(x=>x>=6&&x<14)&&e.IsMultipleOf(30)){
+                Active.Value!.TestSelectDepth(i==0?12:25);
                 Log("ready to sleep "+p.Stamina);
                 p.setTileLocation(new Vector2(4,6));
                 Interact(Bunk);
@@ -146,7 +147,8 @@ public sealed partial class ModEntry
                 return;
             }
             if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
-                Log("awake in cabin");
+                if(Active.Value.TestDepth!=(i==0?12:25))throw new Exception("Personal depth lost overnight");
+                Log("awake in cabin at saved depth "+Active.Value.TestDepth);
                 stage[i]=9;
             }
             if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}
