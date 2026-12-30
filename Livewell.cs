@@ -79,7 +79,7 @@ internal sealed partial class Voyage
 
     private void Tank()
     {
-        if(!Has(2))return;
+        if(Departing||!ModEntry.AtSea(Player)||!Has(2))return;
         int id=Pair;
         if(id<0)
         {
@@ -109,7 +109,7 @@ internal sealed partial class Voyage
 
     private void ReturnPair()
     {
-        if(Pair<0)return;
+        if(Departing||!ModEntry.AtSea(Player)||Pair<0)return;
         if(NightsLeft==0){notice="Collect the young fish first.";return;}
         var grades=Read("broodQuality").Split(',').Select(s=>int.TryParse(s,out int q)?q:0).ToArray();
         // Older saves stored only a species, so their pair has normal quality.

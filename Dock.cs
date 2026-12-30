@@ -30,17 +30,18 @@ public sealed partial class ModEntry
     }
     private void InstallDock(IModHelper helper)
     {
-        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); AdvanceBuild(Game1.Date.TotalDays);};
-        helper.Events.GameLoop.DayStarted+=(_,_)=>AdvanceBuild(Game1.Date.TotalDays);
+        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
+        helper.Events.GameLoop.DayStarted+=(_,_)=>{RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
+        helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
         helper.Events.Display.RenderedWorld+=DrawMooring;
         void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
         {
             if(!Context.IsWorldReady) return;
-            if(!IsPier() || api.GetLevel("Fishing")<10) return;
+            if(!IsPier() || !ConstructionUnlocked) return;
             mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
             var b=e.SpriteBatch;
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
-            if(!ClearBerth(Game1.currentLocation)||Trip.Crew.Count>0)
+            if(!ClearBerth(Game1.currentLocation)||(Trip.Crew.Count>0&&Trip.Area>=0))
             {
                 b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
                 return;
@@ -62,15 +63,15 @@ public sealed partial class ModEntry
             if(!Context.IsWorldReady||!Game1.displayHUD||Game1.game1.takingMapScreenshot||Game1.activeClickableMenu!=null)return;
             if(Game1.currentLocation?.Name==Boat)
             {
-                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,"Enter cabin");
-                else Active.Value?.DrawCurrent(e.SpriteBatch);
+                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,AtSea(Game1.player)?"Enter cabin":"Ship menu");
+                else if(AtSea(Game1.player))Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
         };
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;
             bool offshore=Game1.currentLocation?.Name==Boat;
-            if(!offshore && (!IsPier() || api.GetLevel("Fishing")<10)) return;
+            if(!offshore && (!IsPier() || !ConstructionUnlocked)) return;
             var target=offshore?Wheelhouse:Gangway;
             if(!Near(target)) return;
             if(!target.Contains(e.Cursor.GrabTile.ToPoint()) && !target.Contains(e.Cursor.Tile.ToPoint())
@@ -85,21 +86,24 @@ public sealed partial class ModEntry
     {
         if(!Context.IsMainPlayer)return;
         var data=Game1.MasterPlayer.modData;
-        foreach(var farmer in Game1.getAllFarmers())
+        var farmers=Game1.getAllFarmers().ToArray();
+        foreach(var farmer in farmers)
         {
-            foreach(var key in farmer.modData.Keys.Where(k=>k==BuiltKey||k.StartsWith(Sea.Key+"part")).ToArray())
-                data[key]=farmer.modData[key];
+            foreach(var key in farmer.modData.Keys.Where(k=>k.StartsWith(Sea.Key+"part")).ToArray())
+                if(farmer.modData[key]=="1")data[key]="1";
         }
-        // Old saves retain boats with evidence of use. An invitation alone is not a voyage.
-        if(!Built && data.Keys.Any(k=>k.StartsWith(Sea.Key+"part") || k.StartsWith(Sea.Key+"seen")
-            || k.StartsWith(Sea.Key+"net") || k==Sea.Key+"specialty" || k==Sea.Key+"pair"))
+        // Old saves retain boats with evidence of use from ANY farmer,
+        // including offline/non-host fishers. An invitation alone is not a voyage.
+        if(!Built && farmers.Any(f=>f.modData.Keys.Any(k=>k==BuiltKey||k.StartsWith(Sea.Key+"part")
+            ||k.StartsWith(Sea.Key+"seen")||k.StartsWith(Sea.Key+"net")||k==Sea.Key+"specialty"||k==Sea.Key+"pair")))
             data[BuiltKey]="1";
     }
 
     private static void UseCabin()
     {
         if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)) return;
-        if(Active.Value!=null) Game1.warpFarmer(Cabin,7,9,0);
+        if(Active.Value!=null&&AtSea(Game1.player))Game1.warpFarmer(Cabin,7,9,0);
+        else if(Active.Value!=null&&Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value.OpenChart();
         else Game1.warpFarmer("Beach",43,35,1);
     }
 
@@ -124,13 +128,16 @@ public sealed partial class ModEntry
 
     private void UsePier()
     {
-        if(!IsPier() || !Near(Gangway) || api.GetLevel("Fishing")<10) return;
+        if(!IsPier() || !Near(Gangway) || !ConstructionUnlocked) return;
         if(!ClearBerth(Game1.currentLocation)) { Game1.showRedMessage("Clear the water east of the pier first.");return; }
         Learn("pier");
         if(!Built) { OfferDelivery(); return; }
         Learn("board");
-        if(api.GetLevel("Fishing")<11) { Game1.showRedMessage("Reach Fishing level 11 to sail.");return; }
-        if(!Game1.player.Items.Any(i=>i is FishingRod)) { Game1.showRedMessage("Bring a fishing rod to board.");return; }
+        if(Trip.Area>=0)
+        {
+            Game1.showRedMessage("The Tidefin is at sea. Wait for it to return.");
+            return;
+        }
         if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
         else Send("join");
     }

@@ -62,15 +62,15 @@ public sealed partial class ModEntry
             tank="Inspect the livewell.", line="Open Depth on the ship menu.";
         Add(10,"shore","Fishing letters","Read Willy's fishing letter.","Anglers write to you as you discover new waters. Check the mailbox for clues about where and when to cast. Reread old letters in Collections.",
             ("letter1","Check the time and location in the letter."),("pier","Willy also points you to the anchor sign."));
-        Add(10,"pier","Willy's pier",pier,"Use the anchor sign east of the shop. Everyone can contribute to the same boat.",
+        Add(10,"pier","Willy's pier",pier,"Use the anchor sign east of the shop. Any farmer reaching Fishing 10 unlocks construction for the entire farm. Everyone can contribute to the same boat.",
             ("pier","Face the sign beside the lamp."),("donate","Donate what you have. Partial payments stay."),("materials","The green amount shows what you can add."));
         Add(10,"build","Building Tidefin","Contribute materials or visit a working berth.","Finish each delivery and sleep. The next stage appears in the morning.",
             ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin next. Bring wood, refined quartz and gold."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay 25,000g for final assembly."));
-        Add(11,"board","Boarding","Visit the completed ship.","Bring a rod at Fishing 11. Keep the berth clear. The pier closes during festivals and the Night Market.",
+        Add(11,"board","Boarding","Visit the completed ship.","Once the boat is built, any player can board and travel. Bring a rod only if you want to fish. Keep the berth clear. The pier closes during festivals and the Night Market.",
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
         Add(11,"chart","Sea chart",helm,"Choose a region, then a fish. The captain spends energy based on distance. Returning is free.",
             ("map","Pick a flag or use the left and right keys."),("aim","Select a fish to set the depth on arrival."),("sail","Check the bolt for energy cost, then sail."));
-        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join at the pier. The first connected crew member leads the trip.",
+        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. The first active crew member leads the trip; the ship returns automatically when no crew remains.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
             ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
