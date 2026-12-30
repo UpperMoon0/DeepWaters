@@ -90,7 +90,14 @@ internal sealed partial class Voyage
         exitThisMenu();
         var map=Game1.currentLocation;
         map.createQuestionDialogue("Return everyone to port and sell all packed fish?",map.createYesNoResponses(),
-            (_,answer)=>{if(answer=="Yes")ModEntry.Send("return");else OpenDeck();});
+            (_,answer)=>{
+                if(answer=="Yes"){ModEntry.Send("return");return;}
+                // Replacing the question inside answerDialogue skips Stardew's movement cleanup.
+                Game1.afterDialogues+=()=>{
+                    if(Game1.currentLocation==map && Game1.activeClickableMenu==null &&
+                        ModEntry.Trip.Includes(Player.UniqueMultiplayerID)) OpenDeck();
+                };
+            });
     }
 
     private int Nearest(bool includeGiant)

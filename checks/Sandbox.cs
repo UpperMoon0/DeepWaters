@@ -222,7 +222,23 @@ public sealed partial class ModEntry
                 var location=Game1.currentLocation;
                 switch(step)
                 {
-                    case 8: trip!.Launch();step++;wait=30;break;
+                    case 8: trip!.Launch();step=111;wait=30;break;
+                    case 111:
+                        if(!Context.IsPlayerFree||!player.CanMove)throw new Exception("Deck arrival locked");
+                        trip!.PromptReturn();
+                        step=112;wait=45;break;
+                    case 112:
+                        if(Game1.activeClickableMenu is not DialogueBox confirm)throw new Exception("Missing return question");
+                        confirm.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        step=113;wait=40;break;
+                    case 113:
+                        if(Game1.activeClickableMenu!=trip)throw new Exception("Cancel did not reopen ship menu");
+                        trip!.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
+                        step=114;wait=5;break;
+                    case 114:
+                        if(!Context.IsPlayerFree||!player.CanMove||Game1.dialogueUp||Game1.activeClickableMenu!=null||location.Name!=Boat)
+                            throw new Exception($"Cancel return locked controls free={Context.IsPlayerFree} move={player.CanMove} dialogue={Game1.dialogueUp} menu={Game1.activeClickableMenu}");
+                        step=9;break;
                     case 9:
                         if(location.Name!=Boat || !location.isTileFishable(24,24) || location.isTileFishable(24,19)
                             || location.isTilePassable(new Vector2(24,20)) || !location.isTilePassable(new Vector2(24,18)))
@@ -407,13 +423,32 @@ public sealed partial class ModEntry
                         player.setTileLocation(new Vector2(7,7));
                         Interact(Helm);
                         if(Game1.activeClickableMenu!=trip)throw new Exception("Helm");
-                        trip.ChartTrip(1,1);
+                        trip.PromptReturn();
+                        step=115;wait=45;break;
+                    case 115:
+                        if(Game1.activeClickableMenu is not DialogueBox cabinQuestion)throw new Exception("Cabin return question");
+                        cabinQuestion.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.N);
+                        step=116;wait=40;break;
+                    case 116:
+                        if(Game1.activeClickableMenu!=trip)throw new Exception("Cabin ship menu");
+                        trip!.receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.B);
+                        step=117;wait=5;break;
+                    case 117:
+                        if(!player.CanMove||!Context.IsPlayerFree||Game1.dialogueUp||location.Name!=Cabin)
+                            throw new Exception("Cabin cancel locked controls");
+                        Interact(Helm);
+                        trip!.ChartTrip(1,1);
                         step=65;wait=45;break;
                     case 65:
                         if(location.Name!=Boat||Trip.Area!=1)throw new Exception("Cabin crossing");
-                        var settled=Trip;
-                        Send("return");
-                        Settle(settled);
+                        trip!.PromptReturn();
+                        step=118;wait=45;break;
+                    case 118:
+                        if(Game1.activeClickableMenu is not DialogueBox yesQuestion)throw new Exception("Port question");
+                        var completed=Trip;
+                        yesQuestion.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Y);
+                        if(Trip.Crew.Count!=0)throw new Exception("Port confirmation");
+                        Settle(completed);
                         step=43;wait=95;break;
                     case 43:
                         if(player.Money!=expected||Trip.Crew.Count!=0||Game1.activeClickableMenu is not Ledger)
@@ -553,6 +588,7 @@ internal sealed partial class Voyage
         ClickMap(n+5);
         if(index!=area||ModEntry.Trip.Area!=index)throw new Exception("Sailing");
     }
+    internal void PromptReturn(){OpenDeck();Ashore();}
     internal void Launch(){OpenChart();ChartTrip(2,0);}
     internal void Return()=>Ashore();
     internal void Check(FishingRod rod)
