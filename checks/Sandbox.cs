@@ -191,6 +191,14 @@ public sealed partial class ModEntry
                         if(location.Name!=Boat || !location.isTileFishable(24,24) || location.isTileFishable(24,19)
                             || location.isTilePassable(new Vector2(24,20)) || !location.isTilePassable(new Vector2(24,18)))
                             throw new Exception("Map or water failed "+location.Name);
+                        // A foreground tile here cuts through side casts and bypasses hull lighting.
+                        for(int x=17;x<31;x++)
+                        for(int y=13;y<22;y++)
+                        {
+                            var block=location.Map.GetLayer("Buildings").Tiles[x,y];
+                            if(location.Map.GetLayer("Front").Tiles[x,y]!=null || (block!=null && block.TileIndex!=27))
+                                throw new Exception($"Opaque boat tile at {x},{y}");
+                        }
                         foreach(int row in new[]{15,19})
                         for(int x=row==15?22:18;x<=27;x++)
                         {

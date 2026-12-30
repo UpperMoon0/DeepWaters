@@ -18,6 +18,9 @@ public sealed partial class ModEntry
     private void InstallOcean()
     {
         ocean=this;
+        new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(Game1),nameof(Game1.DrawWorld)),
+            prefix:new HarmonyMethod(typeof(ModEntry),nameof(BeginSwell)),
+            finalizer:new HarmonyMethod(typeof(ModEntry),nameof(EndSwell)));
         GameRunner.instance.Deactivated+=(_,_)=>{ if(loop!=null) loop.Volume=0; };
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.drawWater)),
             postfix:new HarmonyMethod(typeof(ModEntry),nameof(AfterWater)));
@@ -26,6 +29,8 @@ public sealed partial class ModEntry
             StopSeaSound();
             lapping?.Dispose();
             lapping=null;
+            windowLight?.Dispose();
+            windowLight=null;
             muted=false;
         };
     }
@@ -83,7 +88,7 @@ public sealed partial class ModEntry
         details??=Helper.ModContent.Load<Texture2D>("assets/swell.png");
         hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png");
         var view=Game1.viewport;
-        var offset=Game1.GlobalToLocal(view,Vector2.Zero);
+        var offset=Game1.GlobalToLocal(view,Vector2.Zero)-new Vector2(0,Heave);
         var time=Game1.currentGameTime.TotalGameTime.TotalSeconds;
         var src=SurfaceFrame();
         var tint=Active.Value?.Region switch
@@ -91,7 +96,7 @@ public sealed partial class ModEntry
             1=>new Color(208,255,224),2=>new Color(195,211,248),
             3=>new Color(161,145,206),4=>new Color(134,107,165),_=>Color.White
         };
-        if(Game1.isDarkOut(Game1.currentLocation)) tint=Color.Lerp(tint,new Color(80,88,164),.48f);
+        tint=Color.Lerp(tint,new Color(tint.R*96/255,tint.G*126/255,tint.B*186/255),Dusk);
         for(int y=0;y<2;y++)
         for(int x=0;x<2;x++)
             b.Draw(surface,offset+new Vector2(x*2304,y*1344),src,tint,0,Vector2.Zero,4,SpriteEffects.None,0);
@@ -110,8 +115,8 @@ public sealed partial class ModEntry
                     .09f*(float)Math.Sin(3*time+j),Vector2.Zero,4,dir<0?SpriteEffects.FlipHorizontally:SpriteEffects.None,0);
             }
         }
-        var bow=offset+new Vector2(17*64,13*64);
-        b.Draw(details,bow+new Vector2(-8,4*(116+(int)(2*Math.Sin(time*2)))),new Rectangle(0,0,228,50),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+        var bow=offset+new Vector2(17*64,13*64+Heave);
+        b.Draw(details,bow+new Vector2(-8,464-Heave/2),new Rectangle(0,0,228,50),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
         for(int i=0;i<330;i++)
         {
             double cycle=time*(.29+.03*(i%6))+i*.618;
@@ -128,7 +133,7 @@ public sealed partial class ModEntry
             if(radius==2 && i%3==0)
                 b.Draw(Game1.staminaRect,point-new Vector2(0,4),null,shine,0,Vector2.Zero,new Vector2(4,12),SpriteEffects.None,0);
         }
-        // drawWater runs after Back. Restore the walkable planks before the game draws characters.
-        b.Draw(hull,bow+new Vector2(64,192),new Rectangle(16,48,160,64),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+        // Buildings holds invisible collision tiles. Keep all artwork behind the rod and line.
+        DrawVessel(b,bow,BoatTint);
     }
 }
