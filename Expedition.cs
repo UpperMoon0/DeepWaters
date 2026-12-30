@@ -32,13 +32,18 @@ internal sealed class Expedition
     public bool Includes(long id)=>Crew.Contains(id);
 }
 internal sealed record Fare(string Token,int Energy);
-internal sealed record SailReply(string Token,bool Accepted,string Reason);
+internal sealed record SailReply(string Token,bool Accepted,string Reason,int Sequence=0);
+internal sealed class SailHistory
+{
+    public int Highest {get;set;}
+    public List<SailReply> Recent {get;set;}=new();
+}
 internal sealed record Order(string Action,string Trip,int Arg=0,string Item="",int Quality=0,int Count=0,int Day=0);
 
 public sealed partial class ModEntry
 {
     internal const string Cabin=Boat+"_Cabin";
-    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/",FareKey=Sea.Key+"fare/",PaidFare=Sea.Key+"paidPassage",ReadyKey=Sea.Key+"crew-ready",SailReplyKey=Sea.Key+"sail-reply/";
+    private const string TripKey=Sea.Key+"expedition",Receipt=Sea.Key+"receipt/",FareKey=Sea.Key+"fare/",PaidFare=Sea.Key+"paidPassage",ReadyKey=Sea.Key+"crew-ready",SailReplyKey=Sea.Key+"sail-reply/",SailHistoryKey=Sea.Key+"sail-history/",SailSequenceKey=Sea.Key+"sail-sequence";
     private static readonly PerScreen<string> rawTrip=new(()=>"");
     private static readonly PerScreen<Expedition> snapshot=new(()=>new());
     private static readonly PerScreen<bool> resume=new(()=>false);
@@ -219,8 +224,22 @@ public sealed partial class ModEntry
     internal static bool AtHelm=>Captain(Trip)==Game1.player.UniqueMultiplayerID;
     internal static void Send(string action,int arg=0,string item="",int quality=0,int count=0)
     {
-        if(action=="sail"&&item==""){item=Guid.NewGuid().ToString("N");count=Trip.Leg;}
+        if(action=="sail")
+        {Dispatch(CreateSailOrder(arg,item==""?Guid.NewGuid().ToString("N"):item));return;}
         Dispatch(new Order(action,Trip.Id,arg,item,quality,count,Game1.Date.TotalDays));
+    }
+    private static SailHistory ReadSailHistory(long id)
+        =>Game1.MasterPlayer.modData.TryGetValue(SailHistoryKey+id,out var raw)?JsonSerializer.Deserialize<SailHistory>(raw)??new():new();
+
+    internal static Order CreateSailOrder(int destination,string token)
+    {
+        var player=Game1.player;
+        int local=player.modData.TryGetValue(SailSequenceKey,out var raw)&&int.TryParse(raw,out int parsed)?Math.Max(0,parsed):0;
+        // A reconnect can recover its next sequence from the host's durable
+        // high-water mark, while the local value covers requests in flight.
+        int sequence=checked(Math.Max(local,ReadSailHistory(player.UniqueMultiplayerID).Highest)+1);
+        player.modData[SailSequenceKey]=sequence.ToString();
+        return new("sail",Trip.Id,destination,token,Quality:sequence,Count:Trip.Leg,Day:Game1.Date.TotalDays);
     }
     internal static void Dispatch(Order order)
     {
@@ -469,11 +488,28 @@ public sealed partial class ModEntry
         long id=f.UniqueMultiplayerID;
         var data=Game1.MasterPlayer.modData;
         var trip=Trip;
+        if(!Guid.TryParseExact(cmd.Item,"N",out _)||cmd.Quality<=0)return;
+        var history=ReadSailHistory(id);
+        void PublishReply(SailReply reply)=>data[SailReplyKey+id]=JsonSerializer.Serialize(reply);
         void Reply(bool accepted,string reason="")
-            =>data[SailReplyKey+id]=JsonSerializer.Serialize(new SailReply(cmd.Item,accepted,reason));
-        if(!Guid.TryParseExact(cmd.Item,"N",out _))return;
-        // Replaying the same request may never repeat travel, fare, or cargo.
-        if(ReadSailReply(id)?.Token==cmd.Item)return;
+        {
+            var terminal=new SailReply(cmd.Item,accepted,reason,cmd.Quality);
+            history.Highest=cmd.Quality;
+            history.Recent.Add(terminal);
+            // Keep exact recent terminal outcomes, plus a permanent bounded
+            // high-water mark that can never re-admit an older evicted order.
+            const int ReplyWindow=32;
+            if(history.Recent.Count>ReplyWindow)history.Recent.RemoveRange(0,history.Recent.Count-ReplyWindow);
+            data[SailHistoryKey+id]=JsonSerializer.Serialize(history);
+            PublishReply(terminal);
+        }
+        // A rejected request cannot become accepted later when its blocker
+        // clears, even if newer replies overwrite the outbound response.
+        if(history.Recent.FirstOrDefault(r=>r.Token==cmd.Item) is {} previous)
+        {PublishReply(previous);return;}
+        if(cmd.Quality<=history.Highest)
+        {PublishReply(new SailReply(cmd.Item,false,"This route request is already superseded.",cmd.Quality));return;}
+        // Recover an accepted leg if its reply was interrupted after publish.
         if(trip.Id==cmd.Trip&&trip.Navigator==id&&trip.NavigationRequest==cmd.Item)
         {Reply(true);return;}
         if(cmd.Day!=Game1.Date.TotalDays||trip.Id!=cmd.Trip||!trip.Includes(id)||cmd.Count!=trip.Leg)

@@ -157,7 +157,7 @@ internal sealed partial class Voyage : IClickableMenu
         bool fromChart=view==View.Chart&&Game1.activeClickableMenu==this&&destinationSite==destination;
         string token=Guid.NewGuid().ToString("N");
         sailingAims[token]=new(trip.Id,trip.Leg+1,destination,fromChart?aim:-1,fromChart);
-        pendingSail=new("sail",trip.Id,destination,token,Count:trip.Leg,Day:Game1.Date.TotalDays);
+        pendingSail=ModEntry.CreateSailOrder(destination,token);
         sailSent=sailRetried=Environment.TickCount64;
         ModEntry.Dispatch(pendingSail);
         UpdateSailingRequest();

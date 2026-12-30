@@ -23,6 +23,8 @@ public sealed partial class ModEntry
         int settledTick=0,captainHandoffTick=0;
         string completedTrip="",remoteCourseToken="",staleCourseToken="";
         int remoteCourseLeg=0;
+        Order? blockedCourseA=null;
+        SailReply? blockedReplyA=null;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
             var batch=e.SpriteBatch;
@@ -234,8 +236,16 @@ public sealed partial class ModEntry
                     .modData.ContainsKey(ReadyKey))return;
                 if(!AtHelm||!RouteUnlocked(0)||!RouteUnlocked(1)||RouteUnlocked(2))
                     throw new Exception("Shared route progression");
-                Send("sail",0);
-                if(Trip.Area>=0||Trip.Crew.Count!=2)throw new Exception("Blocked sailor was stranded");
+                blockedCourseA=CreateSailOrder(0,Guid.NewGuid().ToString("N"));
+                Dispatch(blockedCourseA);
+                blockedReplyA=ReadSailReply(p.UniqueMultiplayerID);
+                if(blockedReplyA?.Token!=blockedCourseA.Item||blockedReplyA.Accepted)
+                    throw new Exception("Blocked route A did not reject");
+                var blockedCourseB=CreateSailOrder(0,Guid.NewGuid().ToString("N"));
+                Dispatch(blockedCourseB);
+                var blockedReplyB=ReadSailReply(p.UniqueMultiplayerID);
+                if(blockedReplyB?.Token!=blockedCourseB.Item||blockedReplyB.Accepted||Trip.Area>=0||Trip.Crew.Count!=2)
+                    throw new Exception("Blocked route B did not reject");
                 Log("Blocking menu prevented departure");stage[0]=31;return;
             }
             if(i==1&&stage[i]==31&&stage[0]==31)
@@ -244,6 +254,18 @@ public sealed partial class ModEntry
             }
             if(i==0&&stage[i]==31&&stage[1]==32&&DepartureBlocker(Trip)==null)
             {
+                Dispatch(blockedCourseA!);
+                if(Trip.Area>=0||ReadSailReply(p.UniqueMultiplayerID)!=blockedReplyA)
+                    throw new Exception("Previously rejected command resurrected after blocker cleared");
+                Log("Rejected route A remained terminal after B and readiness change");
+                for(int n=0;n<33;n++)Dispatch(CreateSailOrder(2,Guid.NewGuid().ToString("N")));
+                var history=ReadSailHistory(p.UniqueMultiplayerID);
+                int highest=history.Highest;
+                if(history.Recent.Count!=32||history.Recent.Any(r=>r.Token==blockedCourseA!.Item))
+                    throw new Exception("Sailing terminal history did not stay bounded");
+                Dispatch(blockedCourseA!);
+                if(Trip.Area>=0||ReadSailReply(p.UniqueMultiplayerID)?.Accepted!=false||ReadSailHistory(p.UniqueMultiplayerID).Highest!=highest)
+                    throw new Exception("Evicted stale rejected order was re-admitted");
                 Send("sail",2);
                 if(Trip.Area>=0)throw new Exception("Locked route accepted");
                 Active.Value!.OpenChart();
@@ -370,7 +392,9 @@ public sealed partial class ModEntry
                 if(Active.Value.TestPendingSailToken!=remoteCourseToken)
                     throw new Exception("Second chart click replaced pending aim");
                 staleCourseToken=Guid.NewGuid().ToString("N");
-                Dispatch(new Order("sail",Trip.Id,0,staleCourseToken,Count:remoteCourseLeg-1,Day:Game1.Date.TotalDays));
+                var staleCourse=CreateSailOrder(0,staleCourseToken);
+                if(staleCourse.Count!=remoteCourseLeg-1)throw new Exception("Expected pre-replication leg for rapid B");
+                Dispatch(staleCourse);
                 stage[1]=33;return;
             }
             if(i==1&&stage[1]==33&&Trip.Leg>=remoteCourseLeg&&Active.Value?.TestArea==0&&Context.IsPlayerFree)
