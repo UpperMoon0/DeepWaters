@@ -18,6 +18,10 @@ public sealed partial class ModEntry
         bool seenDeck=false,seenCargo=false;
         int[] buildPhase=new int[2];
         int houseCash=0;
+        long[] crewIds=new long[2];
+        bool rejoined=false;
+        int settledTick=0;
+        string completedTrip="";
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
             var batch=e.SpriteBatch;
@@ -31,7 +35,7 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
         try{
             int i=Context.ScreenId;
-            if(i==0&&++tick>4200){Log("FAIL Timeout");Game1.game1.Exit();return;}
+            if(i==0&&++tick>6000){Log("FAIL Timeout");Game1.game1.Exit();return;}
             if(i==0&&!boot&&tick>125&&Game1.activeClickableMenu is TitleMenu)
             {
                 boot=true;
@@ -198,6 +202,7 @@ public sealed partial class ModEntry
             {Log("boarding "+p.UniqueMultiplayerID);UsePier();stage[i]=2;return;}
             if(stage[i]==2&&Active.Value!=null&&stage[1]!=21&&stage[1]!=22&&Trip.Crew.Count==2)
             {
+                crewIds[i]=p.UniqueMultiplayerID;
                 if(Level(p)!=0||p.Items.Any(it=>it is FishingRod)||!Trip.Includes(p.UniqueMultiplayerID))
                     throw new Exception("Expected rodless novice in crew");
                 if(i==0)
@@ -276,10 +281,61 @@ public sealed partial class ModEntry
                 Log("awake in cabin at saved depth "+Active.Value.TestDepth);
                 stage[i]=9;
             }
-            if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120)){Send("return");stage[0]=10;stage[1]=10;}
-            if(stage[i]==10&&Game1.activeClickableMenu is Ledger)
-            {Log("report "+p.Money);if(p.Money!=cash[i]+(i==0?187:374))throw new Exception("Payout mismatch");Game1.activeClickableMenu.exitThisMenu();stage[i]=8;}
-            if(i==0&&stage.All(s=>s==8)){Log("PASS");Game1.game1.Exit();}
+            if(i==0&&stage.All(x=>x==9)&&e.IsMultipleOf(120))
+            {
+                completedTrip=Trip.Id;
+                // Host leaves first without returning everyone. The remaining
+                // farmhand keeps the voyage and becomes captain.
+                Game1.warpFarmer("Beach",43,35,1);stage[0]=27;return;
+            }
+            if(i==0&&stage[i]==27&&Game1.currentLocation.Name=="Beach"&&!Trip.Includes(crewIds[0])&&Context.IsPlayerFree)
+            {
+                if(Trip.Id!=completedTrip||Trip.Crew.Count!=1||!Trip.Includes(crewIds[1]))
+                    throw new Exception("Voyage returned while a sailor remained");
+                UsePier();
+                Send("join"); // Exercise the authoritative guard as well as the menu.
+                if(Trip.Includes(crewIds[0])||Active.Value!=null||Trip.Id!=completedTrip)
+                    throw new Exception("Offshore boarding was accepted");
+                Log("Shore rejoin refused; voyage retained");stage[0]=28;return;
+            }
+            if(i==1&&stage[i]==9&&stage[0]==28)
+            {
+                if(!AtHelm||Trip.Crew.Count!=1||!Aboard(Game1.currentLocation.Name))
+                    throw new Exception("Remaining crew did not become captain");
+                // Stardew's real local multiplayer disconnect path. The
+                // last sailor disappears while still on the boat.
+                stage[1]=29;Log("Last sailor disconnecting");
+                GameRunner.instance.RemoveGameInstance(Game1.game1);return;
+            }
+            if(i==0&&stage[0]==28&&stage[1]==29&&Trip.Id=="")
+            {
+                if(Trip.Crew.Count!=0||Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
+                    throw new Exception("Final disconnect did not retire roster");
+                var offline=Game1.getAllFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
+                if(p.Money!=cash[0]+187||offline.Money!=cash[1]+374)
+                    throw new Exception("Automatic return payout mismatch");
+                if(!Game1.MasterPlayer.modData.TryGetValue(Receipt+crewIds[1],out var report)||
+                    System.Text.Json.JsonSerializer.Deserialize<Expedition>(report)?.Id!=completedTrip)
+                    throw new Exception("Offline sailor's receipt missing");
+                settledTick=tick;stage[0]=30;Log("Final disconnect auto-return settled both wallets");return;
+            }
+            if(i==0&&stage[0]==30&&tick>settledTick+30)
+            {
+                if(p.Money!=cash[0]+187||Trip.Id!="")throw new Exception("Duplicate settlement");
+                if(Game1.activeClickableMenu is Ledger)Game1.activeClickableMenu.exitThisMenu();
+                if(!Context.IsPlayerFree)return;
+                stage[0]=8;stage[1]=10;selected=false;rejoined=true;
+                GameRunner.instance.AddGameInstance(PlayerIndex.Two);return;
+            }
+            if(i==1&&stage[i]==10&&rejoined&&Game1.activeClickableMenu is Ledger)
+            {
+                if(p.UniqueMultiplayerID!=crewIds[1]||p.Money!=cash[1]+374||Trip.Id!="")
+                    throw new Exception("Offline payout/receipt lost or duplicated on reconnect");
+                Game1.activeClickableMenu.exitThisMenu();stage[1]=8;Log("Reconnect receipt OK");return;
+            }
+            if(i==0&&stage.All(s=>s==8)&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[0])
+                &&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
+            {Log("PASS");Game1.game1.Exit();}
         }catch(Exception ex){Log(ex.ToString());Game1.game1.Exit();}
         };
     }

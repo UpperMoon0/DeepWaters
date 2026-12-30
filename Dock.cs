@@ -132,6 +132,11 @@ public sealed partial class ModEntry
         Learn("pier");
         if(!Built) { OfferDelivery(); return; }
         Learn("board");
+        if(Trip.Area>=0)
+        {
+            Game1.showRedMessage("The Tidefin is at sea. Wait for it to return.");
+            return;
+        }
         if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
         else Send("join");
     }

@@ -70,7 +70,7 @@ public sealed partial class ModEntry
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
         Add(11,"chart","Sea chart",helm,"Choose a region, then a fish. The captain spends energy based on distance. Returning is free.",
             ("map","Pick a flag or use the left and right keys."),("aim","Select a fish to set the depth on arrival."),("sail","Check the bolt for energy cost, then sail."));
-        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join at the pier. The first connected crew member leads the trip.",
+        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. The first active crew member leads the trip; the ship returns automatically when no crew remains.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
             ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
