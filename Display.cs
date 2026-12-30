@@ -51,7 +51,9 @@ internal sealed partial class Voyage
                 Water(20,72,920,295);
                 int bob=(int)(Math.Sin(clock*2)*3);
                 for(int i=0;i<3;i++) Icon(Here.Area*3+i,(int)Swim(i)+120,305+14*i,34,Color.White*.55f);
-                b.Draw(boat,R(196,64+bob,568,306),Color.White);
+                var bounds=R(196,64+bob,568,306);
+                b.Draw(boat,bounds,Color.White);
+                Pennant.Draw(b,pennant,bounds,Color.White);
                 void Fixture(int id,int x,int y,int size)
                 {
                     if(Has(id)) b.Draw(equipment,R(x,y+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);

@@ -13,7 +13,7 @@ internal sealed partial class Voyage : IClickableMenu
     private View view;
     private readonly IValleySkills api;
     private readonly IModHelper helper;
-    private readonly Texture2D icons, sea, boat, equipment;
+    private readonly Texture2D icons, sea, boat, equipment, pennant;
     private readonly Site[] sites;
     private readonly int day;
     private int pairIndex;
@@ -54,6 +54,7 @@ internal sealed partial class Voyage : IClickableMenu
         icons=helper.ModContent.Load<Texture2D>("assets/catch.png");
         sea=helper.ModContent.Load<Texture2D>("assets/sea.png");
         equipment=helper.ModContent.Load<Texture2D>("assets/gear.png");
+        pennant=helper.ModContent.Load<Texture2D>("assets/pennant.png");
         boat=helper.ModContent.Load<Texture2D>("assets/boat.png");
         day=(int)Game1.stats.DaysPlayed;
         sites=Sea.Chart((long)Game1.uniqueIDForThisGame,day);

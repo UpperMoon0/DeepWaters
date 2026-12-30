@@ -15,6 +15,8 @@ public sealed partial class ModEntry
     private static readonly Rectangle Gangway=new(44,35,4,1);
     private static readonly Rectangle Wheelhouse=new(18,16,4,2);
     private Texture2D? hull,mooring,construction;
+    private Texture2D Flag => flag??=Helper.ModContent.Load<Texture2D>("assets/pennant.png");
+    private Texture2D? flag;
     private static bool Built => Game1.player.modData.ContainsKey(BuiltKey);
 
     private void InstallDock(IModHelper helper)
@@ -33,7 +35,15 @@ public sealed partial class ModEntry
         helper.Events.Display.RenderedWorld+=DrawMooring;
         void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
         {
-            if(!Context.IsWorldReady || !IsPier() || api.GetLevel("Fishing")<10) return;
+            if(!Context.IsWorldReady) return;
+            if(Game1.currentLocation.Name==Boat)
+            {
+                // The offshore map places the hull at tile (17, 13).
+                var pos=Game1.GlobalToLocal(Game1.viewport,new Vector2(17*64,13*64));
+                Pennant.Draw(e.SpriteBatch,Flag,new Rectangle((int)pos.X,(int)pos.Y,224*4,144*4),Color.White);
+                return;
+            }
+            if(!IsPier() || api.GetLevel("Fishing")<10) return;
             mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
             var b=e.SpriteBatch;
             var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
@@ -53,6 +63,7 @@ public sealed partial class ModEntry
                 return;
             }
             b.Draw(hull,origin,null,tint,0,Vector2.Zero,4,SpriteEffects.None,1);
+            Pennant.Draw(b,Flag,new Rectangle((int)origin.X,(int)origin.Y,hull.Width*4,hull.Height*4),tint);
             b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
         }
         helper.Events.Display.RenderedHud+=(_,e)=>{
