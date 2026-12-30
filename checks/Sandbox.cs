@@ -189,8 +189,23 @@ public sealed partial class ModEntry
                     case 8: trip!.Launch();step++;wait=30;break;
                     case 9:
                         if(location.Name!=Boat || !location.isTileFishable(24,24) || location.isTileFishable(24,19)
-                            || location.isTilePassable(new Vector2(24,20)) || !location.isTilePassable(new Vector2(24,19)))
+                            || location.isTilePassable(new Vector2(24,20)) || !location.isTilePassable(new Vector2(24,18)))
                             throw new Exception("Map or water failed "+location.Name);
+                        foreach(int row in new[]{15,19})
+                        for(int x=row==15?22:18;x<=27;x++)
+                        {
+                            var rail=new Vector2(x,row);
+                            var inside=new Vector2(x,row==15?16:18);
+                            if(location.isTilePassable(rail) || location.isTileFishable(x,row)
+                                || !location.isTilePassable(inside)
+                                || location.Map.GetLayer("Front").Tiles[x,row]!=null)
+                                throw new Exception($"Rail map failed at {rail}");
+                            var feet=player.GetBoundingBox();
+                            feet.X=x*64+8;
+                            feet.Y=row*64+8;
+                            if(!location.isCollidingPosition(feet,Game1.viewport,true,0,false,player))
+                                throw new Exception($"Farmer can enter rail at {rail}");
+                        }
                         player.caughtFish("(O)145",10,false,1);
                         player.faceDirection(2);
                         rod.beginUsing(location,0,0,player);
