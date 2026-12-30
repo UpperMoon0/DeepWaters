@@ -19,7 +19,7 @@ public sealed partial class ModEntry
         int[] buildPhase=new int[2];
         int houseCash=0;
         long[] crewIds=new long[2];
-        bool rejoined=false;
+        bool rejoined=false,postTickRegistered=false,hostEventFixture=false,hostEventPrevious=false,busyReturnObserved=false;
         int settledTick=0,captainHandoffTick=0;
         string completedTrip="";
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
@@ -35,6 +35,24 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
         try{
             int i=Context.ScreenId==0?0:1;
+            if(i==0&&!postTickRegistered)
+            {
+                // Register after Entry, so this executes after the production
+                // UpdateTicked handler. Only the real mod callback sees the
+                // simulated host-local event gate; vanilla never receives
+                // a fake event object or altered next-frame state.
+                postTickRegistered=true;
+                Helper.Events.GameLoop.UpdateTicked+=(_,_)=>{
+                    if(Context.ScreenId!=0||!hostEventFixture)return;
+                    if(Trip.Id=="")busyReturnObserved=true;
+                    Game1.eventUp=hostEventPrevious;hostEventFixture=false;
+                };
+            }
+            if(i==0&&stage[0]==28&&stage[1]==29&&Trip.Id!="")
+            {
+                hostEventPrevious=Game1.eventUp;
+                Game1.eventUp=true;hostEventFixture=true;
+            }
             if(i==0&&++tick>9000){Log("FAIL Timeout");Game1.game1.Exit();return;}
             if(i==0&&!boot&&tick>125&&Game1.activeClickableMenu is TitleMenu)
             {
@@ -227,13 +245,21 @@ public sealed partial class ModEntry
             {
                 Send("sail",2);
                 if(Trip.Area>=0)throw new Exception("Locked route accepted");
-                Send("sail",0);
+                Active.Value!.OpenChart();
+                Active.Value.RequestChartTrip(0,3); // 12m coastal fish vs default 8m, reachable at Fishing 0.
                 if(Trip.Area!=0)throw new Exception("Ready crew could not depart");
                 stage[0]=26;return;
             }
             if(i==1&&stage[i]==32&&Trip.Area==0){stage[1]=26;return;}
             if(stage[i]==26&&Trip.Area==0&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
             {
+                // Wait for the local Voyage to consume the matching arrival
+                // (the physical warp and region sync are distinct native ticks).
+                if(Active.Value?.TestArea!=0)return;
+                if(i==0&&Active.Value.TestDepth!=12)
+                    throw new Exception($"Initial captain chart aim lost: {Active.Value.TestDepth}");
+                if(i==1&&Active.Value.TestDepth!=8)
+                    throw new Exception("Captain aim was incorrectly applied to another sailor");
                 Log("Rodless novice physically boarded at shared destination");
                 // Keep the host below Fishing 10 throughout the voyage;
                 // farmhand can later improve personal depth for the sleep test.
@@ -339,6 +365,8 @@ public sealed partial class ModEntry
             {
                 if(Trip.Crew.Count!=0||Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
                     throw new Exception("Final disconnect did not retire roster");
+                if(!busyReturnObserved)throw new Exception("Host event/transition gate blocked automatic return");
+                Log("Automatic return executed while host-local event gate was active");
                 var offline=Game1.getAllFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
                 if(p.Money!=cash[0]+187||offline.Money!=cash[1]+374)
                     throw new Exception("Automatic return payout mismatch");

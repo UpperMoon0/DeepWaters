@@ -112,6 +112,11 @@ public sealed partial class ModEntry
             if(online.TryGetValue(id,out var farmer))
             {
                 awaitingReconnect.Value.Remove(id);
+                // The host's own event/map transition can temporarily obscure
+                // their local location. Preserve THAT seat, but continue
+                // reconciling every other farmer independently.
+                if(id==Game1.MasterPlayer.UniqueMultiplayerID&&(Game1.currentLocation==null
+                    ||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp))continue;
                 string? location=farmer.currentLocation?.Name;
                 if(trip.Area<0)
                 {
@@ -238,9 +243,13 @@ public sealed partial class ModEntry
         Helper.Events.GameLoop.UpdateTicked+=(_,e)=>{
             if(!Context.IsWorldReady||Game1.MasterPlayer==null||Game1.player==null)return;
             AdvertiseDepartureReadiness();
-            if(Game1.currentLocation==null||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp)return;
-            SyncTransfers();
+            bool localTransition=Game1.currentLocation==null||Game1.locationRequest!=null||Game1.fadeToBlack||Game1.eventUp;
+            // Settle host-owned membership independently of the host's local
+            // dialogue/event/fade. When stable, process transfers FIRST so
+            // genuinely accepted cargo is included in the final settlement.
+            if(!localTransition)SyncTransfers();
             if(Context.IsMainPlayer){PreserveLegacyFare(Trip);ReconcileCrew();}
+            if(localTransition)return;
             PayPassage();
             var player=Game1.player;
             long id=player.UniqueMultiplayerID;

@@ -102,6 +102,8 @@ internal sealed partial class Voyage : IClickableMenu
         Actions();
     }
 
+    private sealed record SailingAim(string TripId,int Leg,int Destination,int Row,bool FromChart);
+    private SailingAim? pendingSailingAim;
     private void Sail(int destination)
     {
         var site=sites[destination];
@@ -109,6 +111,11 @@ internal sealed partial class Voyage : IClickableMenu
         int cost=Energy(destination);
         if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
         if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
+        var trip=ModEntry.Trip;
+        bool fromChart=view==View.Chart&&Game1.activeClickableMenu==this&&destinationSite==destination;
+        // Capture the requested selection before sending the order. The port
+        // chart closes while the farmer physically warps onto the ship.
+        pendingSailingAim=new(trip.Id,trip.Leg+1,destination,fromChart?aim:-1,fromChart);
         ModEntry.Send("sail",destination);
     }
     internal void SyncSite(int destination)
@@ -129,12 +136,23 @@ internal sealed partial class Voyage : IClickableMenu
             if (n>0) Write("net"+index,day);
             result+=n==0 ? " Backpack full. Net empty." : $" Netted {n} minnow(s).";
         }
-        bool toDeck=view==View.Chart&&Game1.activeClickableMenu==this&&ModEntry.AtHelm&&destinationSite==destination;
+        var trip=ModEntry.Trip;
+        var request=pendingSailingAim;
+        bool accepted=request!=null&&request.TripId==trip.Id&&request.Leg==trip.Leg
+            &&request.Destination==destination&&trip.Navigator==Player.UniqueMultiplayerID;
+        if(request!=null&&(request.TripId!=trip.Id||trip.Leg>=request.Leg))pendingSailingAim=null;
+        // A selection is for exactly one accepted leg and one fisher. It is
+        // never inferred from a stale open chart or a different captain's sail.
+        if(accepted&&request is {Row:>=0}&&request.Row<Pool.Length)
+        {
+            var target=Pool[request.Row];
+            if(target.Active&&target.Depth<=MaxDepth)SelectDepth(target.Depth);
+        }
+        bool toDeck=accepted&&request!.FromChart&&(Game1.activeClickableMenu==this||Context.IsPlayerFree);
         Go(View.Deck,result);
         if(toDeck)
         {
             Game1.addHUDMessage(new HUDMessage(result));
-            ApplyAim();
             FishFromDeck();
         }
     }

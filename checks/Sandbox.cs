@@ -902,15 +902,21 @@ internal sealed partial class Voyage
     }
     internal void TestSelectDepth(float value)=>SelectDepth(value);
     internal float TestDepth=>depth;
-    internal void ChartTrip(int area,int row)
+    internal int TestArea=>index;
+    internal void RequestChartTrip(int area,int row)
     {
         if(view!=View.Chart)throw new Exception("Chart did not open");
         int start=index,n=chart!.Regions.Length;
         ClickMap(Array.FindIndex(chart.Regions,p=>p.Area==area));
         ClickMap(n+row);
-        if(index!=start||destinationSite!=area)throw new Exception("Route preview");
+        if(index!=start||destinationSite!=area||aim!=row)throw new Exception("Route preview");
         ClickMap(n+5);
-        if(index!=area||ModEntry.Trip.Area!=index)throw new Exception("Sailing");
+    }
+    internal void ChartTrip(int area,int row)
+    {
+        bool departing=Departing;
+        RequestChartTrip(area,row);
+        if(ModEntry.Trip.Area!=area||!departing&&index!=area)throw new Exception("Sailing");
     }
     internal void PromptReturn(){OpenDeck();Ashore();}
     internal void Launch(){OpenChart();ChartTrip(2,0);}
