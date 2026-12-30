@@ -249,7 +249,7 @@ public sealed partial class ModEntry
             // genuinely accepted cargo is included in the final settlement.
             if(!localTransition)SyncTransfers();
             if(Context.IsMainPlayer){PreserveLegacyFare(Trip);ReconcileCrew();}
-            if(localTransition)return;
+            if(localTransition||Game1.currentLocation==null)return;
             PayPassage();
             var player=Game1.player;
             long id=player.UniqueMultiplayerID;
