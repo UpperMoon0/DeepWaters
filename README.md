@@ -6,9 +6,7 @@ Take the Tidefin offshore, follow moving schools through five regions, and raise
 
 ## Rare fish at Fishing 10
 
-![Mirage Veil, Bramble Pike and Wickfin](assets/waters.png)
-
-Equip a rod and press **G** to open the illustrated guide. You can rebind GuideKey in config.json. Fish directly in these waters, even before unlocking the boat. The three species use the native fishing bar. Catching them is optional for vanilla collection completion.
+Equip a rod and press **G** to open the rare fish guide. You can rebind GuideKey in config.json. Fish directly in these waters, even before unlocking the boat. The three species use the native fishing bar. Catching them is optional for vanilla collection completion.
 
 | Fish | Where and when | Difficulty | Base price | How to land it |
 | --- | --- | ---: | ---: | --- |
@@ -139,4 +137,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.9.3 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.9.4 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
