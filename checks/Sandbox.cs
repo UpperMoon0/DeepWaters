@@ -215,7 +215,9 @@ public sealed partial class ModEntry
                 if (++timeout>2000) throw new Exception("Timeout "+step+" "+Game1.currentLocation.Name+" "+Game1.activeClickableMenu);
                 if(step<=7) { capture=trip!.Screen(step++);wait=5;return; }
                 if(step==8){capture=trip!.Screen(8);step=108;wait=5;return;}
-                if(step==108)step=8;
+                if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
+                if(step==109){capture=trip!.CheckDrag(false);step=110;wait=5;return;}
+                if(step==110)step=8;
                 var player=Game1.player;
                 var location=Game1.currentLocation;
                 switch(step)
@@ -423,12 +425,13 @@ public sealed partial class ModEntry
                     case 21:
                         var specimen=Rarity.All[rareIndex];
                         if(location.Name!=specimen.Map) throw new Exception("Warp "+location.Name);
+                        if(!Context.IsPlayerFree||player.UsingTool||!player.CanMove)return;
                         player.faceDirection(2);
                         rod.beginUsing(location,0,0,player);
                         rod.isTimingCast=false;
                         rod.bobber.Set(cast*64);
                         rod.DoFunction(location,0,0,0,player);
-                        if(!rod.isFishing) throw new Exception("Unable to cast "+location.Name);
+                        if(!rod.isFishing) throw new Exception($"Unable to cast {location.Name} at {cast}, tool {player.CurrentTool}, stamina {player.Stamina}, water {location.isTileFishable((int)cast.X,(int)cast.Y)}");
                         // Make this one scripted hook deterministic after testing normal rates above.
                         var entry=Game1.locationData[specimen.Map].Fish.Single(x=>x.Id==specimen.ItemId);
                         float chance=entry.Chance;
@@ -570,6 +573,10 @@ internal sealed partial class Voyage
         Check(index==-1 && !Has(1),"rank gates");
         Player.experiencePoints[1]=87500;
         Player.Money=50000;
+        int baseFare=Energy(4);
+        var rough=new Site(0,2,0,false,0);
+        int baseCurrent=CurrentAt(rough);
+        Check(baseFare==chart!.Cost(-1,4,false)&&baseCurrent>=2,"standard equipment");
         for(int i=0;i<7;i++)
         {
             int cash=Player.Money;
@@ -582,6 +589,7 @@ internal sealed partial class Voyage
             Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
         }
         Go(View.Deck);
+        Check(Energy(4)==(baseFare+1)/2&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
         float startingEnergy=Player.Stamina;
         int fare=Energy(4);
         Sail(4);
@@ -659,6 +667,18 @@ internal sealed partial class Voyage
         clock=0;
         depth=8;
 
+    }
+    internal string CheckDrag(bool surface)
+    {
+        Go(View.Cast);
+        var pos=R(LineX,DepthY(depth),1,1).Location;
+        receiveLeftClick(pos.X,pos.Y);
+        var end=R(LineX,surface?50:525,1,1).Location;
+        leftClickHeld(end.X,end.Y);
+        releaseLeftClick(end.X,end.Y);
+        leftClickHeld(pos.X,pos.Y);
+        if(depth!=(surface?0:MaxDepth))throw new Exception("Depth drag or release");
+        return surface?"Surface":"Seabed";
     }
     internal void PreviewFitting()
     {

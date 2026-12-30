@@ -107,11 +107,12 @@ internal sealed partial class Voyage
 
     // Every eligible species gets a baseline chance plus a smooth peak around its
     // preferred depth. Current widens that peak. The daily school adds a small bonus.
+    private double DepthSpread=>Math.Max(1,Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0)));
     private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod)
     {
         int nearest=Nearest(false);
         string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
-        double spread=Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0));
+        double spread=DepthSpread;
         for(int i=0;i<Pool.Length+4;i++)
         {
             if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
@@ -123,7 +124,7 @@ internal sealed partial class Voyage
                 else if(!Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(key,out var data)
                     ||!int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)||difficulty>=50)continue;
             }
-            double gap=(depth-LaneDepth(i))/Math.Max(1,spread);
+            double gap=(depth-LaneDepth(i))/spread;
             double w=.10+1/(1+gap*gap);
             if(i==FishingPools.Lane(Here.School))w*=1.22;
             if(i==nearest)w*=1.28;

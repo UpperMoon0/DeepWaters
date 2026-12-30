@@ -109,11 +109,12 @@ internal sealed partial class Voyage
     public override void receiveScrollWheelAction(int direction)=>ScrollList(firstFish-Math.Sign(direction));
     public override void leftClickHeld(int x,int y)
     {
+        if(draggingDepth&&view==View.Cast){SetLine(Local(x,y).Y);return;}
         if(!draggingList||view!=View.Chart)return;
         int pos=Local(x,y).Y-ScrollTrack.Y-dragOffset;
         ScrollList((int)Math.Round((double)pos*MaxFirst/Math.Max(1,ScrollTrack.Height-Thumb.Height)));
     }
-    public override void releaseLeftClick(int x,int y)=>draggingList=false;
+    public override void releaseLeftClick(int x,int y)=>draggingList=draggingDepth=false;
     private const int MapX=28,MapY=90;
     internal void OpenChart()
     {
@@ -276,7 +277,9 @@ internal sealed partial class Voyage
                 {
                     if(Has(id)) b.Draw(equipment,R(x-116,y+56+bob,size,size),new Rectangle(id*24,0,24,24),Color.White);
                 }
-                Fixture(0,161,256,54);
+                // The outboard is part of the original construction.
+                b.Draw(equipment,R(45,312+bob,54,54),new Rectangle(7*24,0,24,24),Color.White);
+                if(Has(0))b.Draw(equipment,R(46,341+bob,27,27),new Rectangle(0,0,24,24),Color.White);
                 // A fitted keel reads as a riveted strake between the two portlights.
                 if(Has(1))
                 {
@@ -326,7 +329,7 @@ internal sealed partial class Voyage
                 Inset(r,Hot(k)?brown:edge,k==8?green:Hot(k)?ivory:cmd.Enabled?pale:new Color(220,177,123));
                 if(k<2)Icon(k==0?4:2,r.Center.X-26,r.Y+9,52);
                 else if(k==2||k==4)
-                    b.Draw(equipment,R(r.Center.X-30,r.Y+4,60,60),new Rectangle((k==2?0:2)*24,0,24,24),cmd.Enabled?Color.White:Color.White*.6f);
+                    b.Draw(equipment,R(r.Center.X-30,r.Y+4,60,60),new Rectangle((k==2?7:2)*24,0,24,24),cmd.Enabled?Color.White:Color.White*.6f);
                 else if(k<6){
                     var item=ItemRegistry.GetDataOrErrorItem("(O)"+(k==3?102:74));
                     b.Draw(item.GetTexture(),R(r.Center.X-24,r.Y+10,48,48),item.GetSourceRect(),cmd.Enabled?Color.White:Color.White*.53f);

@@ -35,7 +35,7 @@ Offshore, the water changes color by region. The Tidefin rocks gently as waves p
 
 There is one Tidefin per farm. Everyone contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock. The old boarding shortcut has been removed.
 
-1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click the sounder or use W/S. Gold marks the most likely catch. Watch the top three chances change as you adjust the line. Sonar reveals the species behind the silhouettes.
+1. Pick a fish on the chart before sailing to set its depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch. Watch the top three chances change as you adjust the line. Sonar reveals the species behind the silhouettes.
 2. Select **Fish on deck** to walk onto the Tidefin. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed offshore species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
@@ -60,7 +60,7 @@ The cabin uses the same interior tiles, walls, flooring and furniture system as 
 
 ## Sea chart
 
-Board at the pier or use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. The fare is the straight-line distance from the current pin or pier divided by 32, rounded up. The engine halves that cost, rounded up. Returning to Stardew Valley is always free. The captain sets the shared course. Crew members can inspect the map and board in the current region. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
+Board at the pier or use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. The fare is the straight-line distance from the current pin or pier divided by 32, rounded up. The optional bronze propeller halves that cost, rounded up. Returning to Stardew Valley is always free. The captain sets the shared course. Crew members can inspect the map and board in the current region. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
 
 ### Reading the chart
 
@@ -91,8 +91,8 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 | Fishing | Reward |
 | --- | --- |
-| 11 | Tidefin construction, Coastal Waters, 15 m line, engine |
-| 12 | 40 m sinker, reinforced hull |
+| 11 | Tidefin construction, Coastal Waters, 15 m line, bronze propeller |
+| 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
 | 14 | Sonar identifies fish and school species |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
@@ -102,7 +102,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |
 
-In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
+Construction includes the working engine and hull. A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a livewell slot for one matching pair of regular offshore species. It produces one offspring every three days with room for one pending pickup. A trawl nets a minnow on the first successful arrival at each region each day.
 
 ### Level 20
 
@@ -118,4 +118,4 @@ Build with the .NET SDK, Stardew Valley 1.6 and SMAPI installed.
 
 The normal build excludes checks. For a disposable game copy only, build with -p:SandboxChecks=true -p:EnableModZip=false and place a file named run-in-sandbox beside the test DLL. Launch SMAPI with only this build and Valley Skills in an isolated mods directory. The harness starts a temporary farm with saving disabled, runs assertions, captures screens and exits. Read result.txt beside the test DLL. For the two-player overnight test add a second marker named `crew-test` and leave the local co-op port free. Never distribute the test build.
 
-Version 0.8.9 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.
+Version 0.8.10 includes co-op expeditions. Offshore catches have custom inventory sprites and a separate field log. The side-view menu handles planning and equipment. The walkable fishing deck is a custom map. Only bites on this map use the offshore selection rules. Two-player split-screen was tested with both wallet modes. Separate network clients, gamepad-only play and other Fishing progression providers remain unverified. Back up saves before testing or removing mods that supply custom items.

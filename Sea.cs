@@ -32,8 +32,8 @@ internal static class Sea
         new("Wreck Medallion",650,"A brass token from a lost expedition.")
     };
     internal static readonly Gear[] Parts = {
-        new("Engine",11,1800,"Halve sailing energy"),
-        new("Hull",12,2400,"Calm rough currents"),
+        new("Bronze propeller",11,1800,"Half travel energy"),
+        new("Keel plates",12,2400,"Reduce current by 1"),
         new("Livewell",13,3200,"Keep a breeding pair"),
         new("Sonar",14,4000,"Identify passing fish"),
         new("Trawl",16,6000,"Minnow per region daily"),

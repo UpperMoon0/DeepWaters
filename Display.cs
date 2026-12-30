@@ -80,7 +80,7 @@ internal sealed partial class Voyage
             View.Yard=>"Shipyard",View.Log=>"Field log",View.Cast=>"Line depth",
             View.Release=>"Release",View.Tank=>"Livewell",_=>"Specialization"
         };
-        if(view==View.Yard)Gear(0,32,12,50);
+        if(view==View.Yard)Gear(7,32,12,50);
         else if(view==View.Tank)Gear(2,32,12,50);
         else if(view==View.Log)Icon(102,36,15,42);
         else if(view==View.Career)Icon(74,36,15,42);
@@ -123,9 +123,12 @@ internal sealed partial class Voyage
                 Card(summary);
                 ModEntry.DrawVessel(b,boat,pennant,R(summary.X+22,summary.Y+14,172,102),Color.White);
                 int fitted=Enumerable.Range(0,7).Count(Has);
-                Center($"{fitted} / 7 installed",summary.Center.X,summary.Y+120,194,Aqua);
+                Center($"{fitted} / 7 upgrades",summary.Center.X,summary.Y+120,194,Aqua);
                 Gauge(summary.X+24,summary.Y+155,168,fitted/7f);
-                if(notice=="")Text(fitting>=0?"Confirm installation":tip??(fitted==7?"Fully equipped":"Choose an upgrade"),36,514,Aqua,605);
+                if(notice=="")Text(fitting switch {
+                    0=>"Upgrade engine",1=>"Reinforce hull",>=2=>"Confirm installation",
+                    _=>tip??(fitted==7?"Fully upgraded":"Standard engine and hull included")
+                },36,514,Aqua,fitting>=0?318:692);
                 tip=null;
                 break;
             case View.Log:
@@ -149,16 +152,8 @@ internal sealed partial class Voyage
             case View.Cast:
                 Box(31,91,646,396,Gold);
                 Water(34,94,640,390);
-                for (int i=0;i<=4;i++)
-                {
-                    int y=109+i*350/4;
-                    Box(34,y,640,1,Color.White*.35f);
-                    Text($"{Floor*i/4}m",40,y-9,Color.White);
-                }
-                int hookY=109+(int)(depth*350/Floor);
+                DrawSounder(b);
                 int target=Nearest(true);
-                Box(354,94,2,hookY-94,Color.White);
-                Box(267,hookY-20,174,40,Color.Gold*.24f);
                 var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();
                 bool bossReady=target==3&&rod?.UpgradeLevel!=1&&(BaitCost==0||Count(Bait)>0);
                 var mix=Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
@@ -168,12 +163,12 @@ internal sealed partial class Voyage
                 {
                     if(!Visible(i))continue;
                     int col=i<3?i:i>=7?i-4:i+Pool.Length-3;
-                    int x=132+((col*3)%13)*41+(int)(MathF.Sin(clock*.76f+i)*13);
-                    int y=109+(int)(LaneDepth(i)*350/Floor);
-                    int size=i==3?72:44;
+                    int column=(col*3)%13;
+                    int x=(column<6?149+column*38:438+(column-6)*30)+(int)(MathF.Sin(clock*.76f+i)*8);
+                    int y=DepthY(LaneDepth(i));
+                    int size=i==3?56:42;
                     Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==topLane?Color.Gold:Has(3)?Color.White:Ink*.87f);
                 }
-                Mark(2,337,hookY-20,36);
                 Card(new(694,92,232,280));
                 Center($"{(int)depth} / {MaxDepth} m",810,105,196,Paper,1.2f);
                 Gauge(722,146,176,depth/MaxDepth);
@@ -190,7 +185,7 @@ internal sealed partial class Voyage
                     if(Has(3)&&new Rectangle(702,y,215,49).Contains(mouse))
                         tip=ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(lane)<18?Sea.Id(Fish(lane)):Fish(lane).ToString())).DisplayName;
                 }
-                if(notice=="")Text("Click or use W / S to shift the odds. Gold marks the favorite.",38,515,Paper,876);
+                if(notice=="")Text("Drag the lure or use W / S. Gold marks the most likely bite.",38,515,Paper,876);
                 break;
             case View.Release:
                 Water(196,94,568,190);

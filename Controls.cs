@@ -163,8 +163,11 @@ internal sealed partial class Voyage
         }
         for (int i=0;i<commands.Count;i++)
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
-        if (view==View.Cast && p.X is >38 and <675)
-            depth=Math.Clamp((p.Y-109)*Floor/350f,0,MaxDepth);
+        if(view==View.Cast&&new Rectangle(34,94,640,390).Contains(p))
+        {
+            draggingDepth=true;
+            SetLine(p.Y);
+        }
         if(view==View.Deck && p.X is >=28 and <700 && p.Y is >=438 and <534 && !Departing)
         {
             var entry=Pool[(p.X-28)*Pool.Length/672];
