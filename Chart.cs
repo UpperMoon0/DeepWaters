@@ -198,11 +198,10 @@ internal sealed partial class Voyage
             },unlocked&&fish.Active&&fish.Depth<=Sea.Limit(Rank,Has(5)));
         }
         bool here=destinationSite==index;
-        Button(new(730,552,360,62),here?"Go to deck":!unlocked?"Locked":
-            !ModEntry.AtHelm?"Captain sets course":"Set sail",
-            ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.AtHelm));
+        Button(new(730,552,360,62),here?"Go to deck":!unlocked?"Locked":"Set sail",
+            ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.OnShip(Player)));
         Button(new(496,552,204,62),"Ship menu",Back);
-        Button(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.AtHelm);
+        Button(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.OnShip(Player));
         Button(new(730,24,56,52),"<",()=>StepRegion(-1));
         Button(new(1034,24,56,52),">",()=>StepRegion(1));
     }
@@ -339,7 +338,7 @@ internal sealed partial class Voyage
             Label($"Fishing {Rank}",255,570,190,brown,1,true);
             if(commands.Count==9)
             {
-                Label(ModEntry.AtHelm?"Captain":"Crew",730,442,360,green,1.1f,true);
+                Label($"Crew aboard: {ModEntry.Trip.Crew.Count}",730,442,360,green,1.1f,true);
                 Label(Departing?"Docked at port":$"Line limit   {MaxDepth} m",730,480,360,brown,1,true);
             }
             for(int k=0;k<commands.Count;k++)
@@ -493,14 +492,14 @@ internal sealed partial class Voyage
         }
         if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
         if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";
-        if(hover==count+7)tip=Departing?"Leave the docked ship.":ModEntry.AtHelm?"Free return. Sell packed fish.":"Only the captain can return the crew.";
-        if(hover==count+5&&open&&destinationSite!=index&&ModEntry.AtHelm)
+        if(hover==count+7)tip=Departing?"Leave the docked ship.":"Free return. All aboard must agree to sell cargo.";
+        if(hover==count+5&&open&&destinationSite!=index&&ModEntry.OnShip(Player))
         {
             int cost=Energy(destinationSite);
             int discount=Sea.NightDiscount(ModEntry.Trip.NightsAtSea);
             string details=Departing?$"Includes {Sea.LaunchEnergy} energy to leave port.":
                 discount>0?$"Nights at sea: {discount}% off sailing.":"Sleep aboard for cheaper sailing.";
-            tip=$"Captain: {cost} energy\n{details}\nReturn to port is free.";
+            tip=$"You pay: {cost} energy\n{details}\nReturn to port is free.";
             if(Player.Stamina<=cost)tip+="\n"+Sea.Tired(cost,!Departing);
         }
         if(Rank>=20&&Read("giant")!=day.ToString()&&new Rectangle(260,552,226,62).Contains(mouse))

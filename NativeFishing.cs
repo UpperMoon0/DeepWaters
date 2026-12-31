@@ -144,12 +144,13 @@ internal sealed partial class Voyage
             else {exitThisMenu();ModEntry.LeaveDockedShip();}
             return;
         }
-        if(!ModEntry.AtHelm){notice="Only the captain can return the crew.";return;}
+        if(ModEntry.Trip.Course!=null){notice="Another crossing is pending.";return;}
+        var order=ModEntry.CreateReturnOrder();
         exitThisMenu();
         var map=Game1.currentLocation;
         map.createQuestionDialogue("Return everyone to port and sell all packed fish?",map.createYesNoResponses(),
             (_,answer)=>{
-                if(answer=="Yes"){ModEntry.Send("return");return;}
+                if(answer=="Yes"){ModEntry.Dispatch(order);return;}
                 // Replacing the question inside answerDialogue skips Stardew's movement cleanup.
                 Game1.afterDialogues+=()=>{
                     if(Game1.currentLocation==map && Game1.activeClickableMenu==null &&

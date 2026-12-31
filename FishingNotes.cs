@@ -68,9 +68,9 @@ public sealed partial class ModEntry
             ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin next. Bring wood, refined quartz and gold."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay 25,000g for final assembly."));
         Add(11,"board","Boarding","Visit the completed ship.","Once the boat is built, any player can board and travel. Bring a rod only if you want to fish. Keep the berth clear. The pier closes during festivals and the Night Market.",
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
-        Add(11,"chart","Sea chart",helm,"Deeper regions cost more. Only the captain pays. Departing costs 40 extra. Returning is free.",
+        Add(11,"chart","Sea chart",helm,"Deeper regions cost more. Only the player who sets sail pays. Departing costs 40 extra. Returning is free.",
             ("map","Pick a flag or use the left and right keys."),("aim","Select a fish to set the depth on arrival."),("sail","Check the bolt for energy cost, then sail."));
-        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. The first active crew member leads the trip; the ship returns automatically when no crew remains.",
+        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. Anyone can steer. Cancel within 10 seconds with N or L3. The empty ship returns home.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
             ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
@@ -97,7 +97,7 @@ public sealed partial class ModEntry
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
             ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
         Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
-            ("hold","Check the total before heading home."),("port","Finish fishing. The captain confirms return."),("report","Only crew see the report. Split wallets pay by owner."));
+            ("hold","Check the total before heading home."),("port","All aboard agree to return with Y or R3."),("report","Only crew see the report. Split wallets pay by owner."));
         Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",
             ("parts","Half sailing energy, not the launch fee."),("install","Confirm the selected fitting to spend gold."),("check","Green checks mean installed for everyone."));
         Add(12,"keel","Keel plates",yard,"At Fishing 12 your line reaches 40 m. Keel plates soften the current by one step.",
@@ -114,7 +114,7 @@ public sealed partial class ModEntry
             ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
-        Add(16,"trawl","Trawl net",yard,"A trawl nets a Spray Minnow on the captain's first arrival in each region per day. Keep backpack space free.",
+        Add(16,"trawl","Trawl net",yard,"The sailor at the helm gets a Spray Minnow. Once per ship, region and day. Keep a slot free.",
             ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
         Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the green bar by 12 pixels. It also reveals a deep school.",
             ("deepgear","Fit the winch at Fishing 17."),("shelf","Try 142 m in Open Ocean."),("reel","The wider bar helps on difficult catches."));
@@ -145,12 +145,12 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    internal void ObserveRegion(bool acceptedCaptainCrossing=false)
+    internal void ObserveRegion(bool acceptedCrossing=false)
     {
         // A late joiner may have an active chart while still at Willy's pier.
-        // Discover the region on physical arrival, or on the captain's
+        // Discover the region on physical arrival, or on the navigator's
         // accepted crossing that takes the boat there.
-        if(Departing||(!acceptedCaptainCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
+        if(Departing||(!acceptedCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
         ModEntry.Learn("area"+index);
         if(Here.Wreck)ModEntry.Learn("wreck");
         if(Rank>=20&&index==1)ModEntry.Learn("wake");

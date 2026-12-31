@@ -32,7 +32,7 @@ internal sealed partial class Voyage
                 Tile("Field log",()=>Go(View.Log));
                 Tile("Livewell",()=>Go(View.Tank),Has(2));
                 Tile("Specialize",()=>Go(View.Career),Rank>=20);
-                commands.Add(new(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.AtHelm));
+                commands.Add(new(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.OnShip(Player)));
                 commands.Add(new(new(450,552,250,62),ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
                     ModEntry.SteadyDeck=!ModEntry.SteadyDeck;
                     Actions();

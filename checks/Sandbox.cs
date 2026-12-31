@@ -76,8 +76,8 @@ public sealed partial class ModEntry
             if(data.ContainsKey(receiptKey)||pendingReceiptAck.Value!="")
                 throw new Exception("Lost acknowledgement retry");
             data[otherFareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/2",23));
-            // A later captain's accepted leg must not replace the returning
-            // captain's earlier unacknowledged fare.
+            // A later navigator's accepted leg must not replace the returning
+            // navigator's earlier unacknowledged fare.
             p.Stamina=100;data.Remove(PaidFare);
             PayPassage();PayPassage();
             if(p.Stamina!=89||data[PaidFare]!="fixture/1"||PendingFare(p.UniqueMultiplayerID+1)?.Energy!=23)
@@ -677,12 +677,14 @@ public sealed partial class ModEntry
                         location.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
                         step=50;wait=80;break;
                     case 50:
-                        if(Game1.Date.TotalDays==Trip.Started||Active.Value==null||Game1.locationRequest!=null||!Context.IsPlayerFree)
+                        // The calendar can roll over before DayStarted replaces
+                        // the prior day's Voyage and processes livewell stock.
+                        if(Game1.Date.TotalDays==Trip.Started||Active.Value==null||Active.Value==trip||Game1.locationRequest!=null||!Context.IsPlayerFree)
                         {
                             if(e.IsMultipleOf(60))File.WriteAllText(file,$"Wake {location.Name} {Game1.Date.TotalDays} {Game1.activeClickableMenu} {Context.IsPlayerFree} {Game1.timeOfDay}");
                             return;
                         }
-                        if(player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell overnight");
+                        if(player.modData[Sea.Key+"nights"]!="2")throw new Exception($"Livewell overnight: expected 2, got {player.modData[Sea.Key+"nights"]}, morning={Shared("wellMorning")}, day={Game1.stats.DaysPlayed}, pair={Shared("pair")}, specialty={Shared("specialty")}, aboard={OnShip(player)}, region={Trip.Area}");
                         if(Bins(location).Single()!=new Rectangle(9,9,2,1)||location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
                             throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
                         if(location.furniture.Count(f=>f.ItemId=="0")!=2||!location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair overnight");
@@ -1059,7 +1061,7 @@ internal sealed partial class Voyage
         Sail(4);
         Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"insufficient energy spent by chart");
         ModEntry.Dispatch(ModEntry.CreateSailOrder(4,Guid.NewGuid().ToString("N")));
-        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"host accepted exhausted captain");
+        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"host accepted exhausted navigator");
         Player.Stamina=startingEnergy;
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
@@ -1070,7 +1072,7 @@ internal sealed partial class Voyage
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
         CheckSchoolOdds();
         // Passive observation from the pier does not reveal an anchored
-        // region; the accepted captain crossing does.
+        // region; the accepted navigator crossing does.
         Player.currentLocation=Game1.getLocationFromName("Beach");
         if(!ModEntry.Aboard(Player.currentLocation.Name))
         {
@@ -1079,7 +1081,7 @@ internal sealed partial class Voyage
             ObserveRegion();
             Check(!Player.modData.ContainsKey(note),"shore chart does not discover region");
             ObserveRegion(true);
-            Check(Player.modData.ContainsKey(note),"captain crossing discovers region");
+            Check(Player.modData.ContainsKey(note),"navigator crossing discovers region");
         }
         // Subsequent synthetic crossings exercise the real host admission from
         // an already-aboard farmer fixture, not an illegal offshore shore join.
@@ -1155,7 +1157,7 @@ internal sealed partial class Voyage
         int before=Count(0);
         Tank();Tank();
         Check(Count(0)==before+1,"breed");
-        // Start the independent four-leg hunt fixture with a rested captain.
+        // Start the independent four-leg hunt fixture with a rested navigator.
         Player.Stamina=Player.MaxStamina;
         for(int i=0;i<3;i++)
         {
