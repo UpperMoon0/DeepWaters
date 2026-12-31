@@ -185,7 +185,7 @@ internal sealed partial class Voyage
                     if(Has(3)&&new Rectangle(702,y,215,49).Contains(mouse))
                         tip=ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(lane)<18?Sea.Id(Fish(lane)):Fish(lane).ToString())).DisplayName;
                 }
-                if(notice=="")Text("Drag the lure or use W / S. Gold marks the most likely bite.",38,515,Paper,876);
+                if(notice=="")Text("Drag the lure or use W / S. Gold shows the best bite with steady aim.",38,515,Paper,876);
                 break;
             case View.Release:
                 Water(196,94,568,190);

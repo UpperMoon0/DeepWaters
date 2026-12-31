@@ -24,6 +24,7 @@ public sealed partial class ModEntry
         string completedTrip="",remoteCourseToken="",staleCourseToken="";
         int remoteCourseLeg=0,dockedDay=0;
         Order? blockedCourseA=null;
+        var crewTracks=new SchoolTrack?[2];
         SailReply? blockedReplyA=null;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
@@ -352,6 +353,16 @@ public sealed partial class ModEntry
                     throw new Exception($"Initial captain chart aim lost: {Active.Value.TestDepth}");
                 if(i==1&&Active.Value.TestDepth!=8)
                     throw new Exception("Captain aim was incorrectly applied to another sailor");
+                crewTracks[i]=Active.Value.TestTrack;
+                if(crewTracks[1-i]!=null)
+                {
+                    if(ReferenceEquals(crewTracks[0],crewTracks[1]))throw new Exception("Crew shares aim state");
+                    var own=crewTracks[i]!;
+                    for(int t=0;t<120;t++)own.Step(3,1,0,.05f);
+                    if(own.Accuracy!=0||crewTracks[1-i]!.Accuracy!=1)throw new Exception("Cross-screen drift");
+                    own.Reset();
+                    Log("Independent crew aim verified");
+                }
                 Log("Rodless novice physically boarded at shared destination");
                 // Keep the host below Fishing 10 throughout the voyage;
                 // farmhand can later improve personal depth for the sleep test.

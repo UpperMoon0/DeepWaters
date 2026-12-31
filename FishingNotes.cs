@@ -80,12 +80,12 @@ public sealed partial class ModEntry
             ("vortex","The whirlpool pulls your bar toward the middle."));
         Add(11,"motion","Boat motion","Open the ship menu at sea.","The boat rolls with the waves. You can steady it for yourself without changing anyone else's view.",
             ("deck","The waves move the deck and the hull."),("motion","Set Boat motion to Off at the bottom of the menu."));
-        Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold shows the best bet. Other fish can still bite.",
-            ("depth","The brass pointers mark your chosen depth."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish below the ship to set depth."));
-        Add(11,"current","Ocean currents","Cast into moving water at sea.","The top arrow shows the pull. Follow the lower arrow to bring your lure back down.",
-            ("+west","Pulled left? Hold D or right on the D-pad."),("+east","Pulled right? Hold A or left on the D-pad."),("+center","Keep the float inside the green stripe."));
-        Add(11,"habitat","Reading schools","Inspect the regional catch list.","Seasons, rain and time change the pool. A daily school gets a boost. Matching targeted bait increases its fish's weight sixfold.",
-            ("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."),("school","Compare preferred depths before casting."));
+        Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold assumes steady aim. Other fish can still bite.",
+            ("depth","The brass pointers mark your chosen depth."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish on the chart to set depth."));
+        Add(11,"current","Ocean currents","Cast into moving water at sea.","Follow the green band. Low aim over the last 3 seconds favors common fish, even with bait.",
+            ("+west","Tap D, Right or D-pad right to move right."),("+east","Tap A, Left or D-pad left to move left."),("+center","Watch your aim. Holding can overshoot."));
+        Add(11,"habitat","Reading schools","Inspect the regional catch list.","Today's school gets +22% weight if eligible. Gold marks the best odds. Matching bait gives 6x weight.",
+            ("+school","Blue marks today's school. No Sonar needed."),("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."));
         Add(11,"log","Catch research","Land an offshore species.","First discoveries earn extra Fishing XP. Use Field log to revisit your discoveries.",
             ("menu","Open Field log from the ship menu."),("logged","A recorded catch shows its name and home depth."));
         Add(11,"release","Release a catch","Land an offshore species.","Before your next catch or departure, return one matching fish for 20% more research XP.",
@@ -110,7 +110,7 @@ public sealed partial class ModEntry
             ("guide","Select any species, even one you do not own."),("targets","Compare targets and their preferred depths."));
         Add(13,"young","Raising young","Keep a pair in the livewell.","Sleep aboard for three nights, or one as a Naturalist. Only one young fish waits at a time.",
             ("+grow","Nights on land do not count."),("+ready","Take the young fish before removing the pair."),("+stock","Leave both parents to raise another."));
-        Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The three bars show the most likely bites at this depth.",
+        Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The bars show the top bites at this depth with steady aim.",
             ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));

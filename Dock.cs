@@ -75,7 +75,7 @@ public sealed partial class ModEntry
             if(Game1.currentLocation?.Name==Boat)
             {
                 if(Context.IsPlayerFree&&Docked&&AtDeckGangway(Game1.player))ShipHint(e.SpriteBatch,3,"Walk west to leave the ship");
-                else if(Context.IsPlayerFree&&Near(Wheelhouse)&&OnShip(Game1.player))ShipHint(e.SpriteBatch,3,"Enter cabin");
+                else if(Context.IsPlayerFree&&Game1.player.CurrentTool is not FishingRod {isFishing:true}&&Near(Wheelhouse)&&OnShip(Game1.player))ShipHint(e.SpriteBatch,3,"Enter cabin");
                 else if(AtSea(Game1.player))Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }

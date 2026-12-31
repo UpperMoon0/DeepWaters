@@ -62,6 +62,8 @@ public sealed partial class ModEntry
     }
     private static bool AllowCast(FishingRod __instance,GameLocation location,Farmer who,ref bool __result)
     {
+        if(who==Game1.player&&location.Name==Boat&&!__instance.isFishing&&!__instance.isNibbling)
+            Active.Value?.ResetDrift();
         if(!BlockDockedFishing(__instance,location,who))return true;
         __result=true;
         return false;
@@ -192,12 +194,31 @@ internal sealed partial class Voyage
             }
             double gap=(WorkingDepth-LaneDepth(i))/spread;
             double w=.10+1/(1+gap*gap);
-            if(i==FishingPools.Lane(Here.School))w*=1.22;
+            if(i==FishingPools.Lane(Here.School))w*=1+SchoolBonusPercent/100d;
             if(i==nearest)w*=1.28;
             if(id==predator)w*=2;
             if(bait==key)w*=6;
             yield return (i,w);
         }
+    }
+
+    // Apply drift after bait, livewell, school and depth bonuses. Only
+    // eligible ordinary local fish can absorb the lost targeting share.
+    private (int Lane,double Weight)[] BiteMix(FishingRod rod)
+    {
+        var choices=Mix(rod).ToArray();
+        double share=drifting==rod && Current>0?schoolTrack.TargetShare:1;
+        if(share>=1)return choices;
+        bool Common(int lane)=>(lane<3||lane>=7)&&Pool[FishingPools.Row(lane)].Bycatch;
+        int common=choices.Count(c=>Common(c.Lane));
+        if(common==0)return choices;
+        double extra=choices.Sum(c=>c.Weight)*(1-share)/common;
+        for(int j=0;j<choices.Length;j++)
+        {
+            var (lane,weight)=choices[j];
+            choices[j]=(lane,weight*share+(Common(lane)?extra:0));
+        }
+        return choices;
     }
 
     private string? vanillaHook;
@@ -221,7 +242,7 @@ internal sealed partial class Voyage
         vanillaHook=null;
         if(lane!=3)
         {
-            var mix=Mix(rod).ToArray();
+            var mix=BiteMix(rod);
             if(mix.Length==0)return Seaweed();
             double roll=Game1.random.NextDouble()*mix.Sum(c=>c.Weight);
             foreach(var choice in mix)

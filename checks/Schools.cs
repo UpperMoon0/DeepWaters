@@ -1,0 +1,133 @@
+using Microsoft.Xna.Framework;
+using StardewValley;
+using StardewValley.Tools;
+
+namespace DeepWaters;
+
+internal sealed partial class Voyage
+{
+    internal SchoolTrack TestTrack=>schoolTrack;
+    internal Rectangle SchoolPanel()=>R(SchoolSummary.X,SchoolSummary.Y,SchoolSummary.Width,FishListTop+2*FishRowPitch-SchoolSummary.Y);
+
+    private void CheckDailySchools()
+    {
+        for(int area=0;area<sites.Length;area++)
+        {
+            var original=sites[area];
+            sites[area]=original with {School=9};
+            OpenChart();PickRegion(area);ScrollList(5);
+            var lastFish=ChartPool.Last();
+            if(!IsDailySchool(area,9)||IsDailySchool(area,0)||DailySchool(area)!=lastFish||
+                !SchoolTip(lastFish,300).Contains(lastFish.Name)||!SchoolTip(lastFish,300).Contains("+22%"))
+                throw new Exception("Daily school not identified on final page");
+            sites[area]=original;
+        }
+        if(SchoolStatus(new PoolFish(0,8),7)!="Beyond your line"||
+            SchoolStatus(new PoolFish(0,8),8)!="Active now"||
+            SchoolStatus(new PoolFish(2,35,"After 6 pm"),40)!="Inactive now")
+            throw new Exception("Daily school status");
+        OpenChart();
+    }
+
+    private void CheckSchoolOdds()
+    {
+        var oldSite=Here;
+        float oldDepth=depth;
+        int oldTime=Game1.timeOfDay;
+        bool rain=Game1.isRaining;
+        var fittings=Game1.MasterPlayer.modData;
+        string keel=Sea.Key+"part1",lights=Sea.Key+"part6";
+        string priorKeel=fittings[keel],priorLights=fittings[lights];
+        var rod=new FishingRod(3);
+        var lure=(StardewValley.Object)ItemRegistry.Create("(O)SpecificBait");
+        lure.preservedParentSheetIndex.Value=Sea.Id(14);
+        double Chance()
+        {
+            var mix=BiteMix(rod);
+            return mix.Single(c=>Fish(c.Lane)==14).Weight/mix.Sum(c=>c.Weight);
+        }
+        try
+        {
+            Game1.timeOfDay=2100;
+            Game1.isRaining=true;
+            fittings[keel]="0";
+            fittings[lights]="0";
+            sites[index]=Here with {Current=2,Phase=0};
+            if(Current!=3||Has(6))throw new Exception("Expected rainy Abyss without upgrades");
+            var log=new List<string>();
+            foreach(bool bait in new[]{false,true})
+            {
+                rod.attachments[0]=bait?lure:null;
+                double steady=0,drift=0,deeper=0;
+                for(int row=0;row<Pool.Length;row++)
+                {
+                    sites[index]=Here with {School=row};
+                    ResetDrift();
+                    rod.bobber.Set(new Vector2(24,24)*64);
+                    depth=267;
+                    steady+=Chance();
+                    for(int t=0;t<140;t++)MoveFloat(rod,Current,1,0,.05f);
+                    drift+=Chance();
+                    depth=300;
+                    deeper+=Chance();
+                    if(Math.Abs(Chance()/ (Mix(rod).Single(c=>Fish(c.Lane)==14).Weight/Mix(rod).Sum(c=>c.Weight))-.26)>1e-6)
+                        throw new Exception("Bait/depth bypassed three-second aim");
+                    if(BiteMix(new FishingRod(1)).Length!=0)
+                        throw new Exception("Drift granted an ineligible catch");
+                }
+                log.Add($"Bait={bait}: steady={steady/10:P2} drifting={drift/10:P2} compensated={deeper/10:P2}");
+                if(deeper>=steady*.30||drift>=steady*.30||bait&&steady<5)
+                    throw new Exception(log.Last());
+            }
+            // Exercise the real GameLocation.getFish prefix too. No changes
+            // to the live player's tool or random stream escape the fixture.
+            int slot=Player.CurrentToolIndex;
+            var prior=Player.Items[slot];
+            var rng=Game1.random;
+            try
+            {
+                Player.Items[slot]=rod;
+                rod.isFishing=true;
+                rod.isNibbling=true;
+                Game1.random=new Random(13579);
+                int lobster=0;
+                for(int i=0;i<1000;i++)
+                    if(Player.currentLocation.getFish(1000,null,3,Player,0,new Vector2(24,24)).ItemId==Sea.Id(14))lobster++;
+                if(lobster<90||lobster>245)throw new Exception($"Offshore drift hook: {lobster}/1000");
+                log.Add($"Native compensated casts with bait: {lobster}/1000");
+            }
+            finally
+            {
+                Player.Items[slot]=prior;
+                Game1.random=rng;
+                pending=-1;
+                vanillaHook=null;
+            }
+            File.WriteAllLines(Path.Combine(helper.DirectoryPath,"drift.txt"),log);
+            foreach(int dir in new[]{-1,1})
+            foreach(int strength in new[]{1,2,3})
+            foreach(int hz in new[]{20,30,60,120})
+            {
+                var loose=new SchoolTrack();
+                var held=new SchoolTrack();
+                for(int tick=0;tick<hz*8;tick++)
+                {
+                    loose.Step(strength,dir,0,1f/hz);
+                    held.Step(strength,dir,held.Error*dir>6?-dir:0,1f/hz);
+                }
+                if(held.Accuracy<.99||loose.Accuracy>.001||held.TargetShare<=loose.TargetShare)
+                    throw new Exception($"Steering {strength} at {hz} Hz");
+            }
+        }
+        finally
+        {
+            fittings[keel]=priorKeel;
+            fittings[lights]=priorLights;
+            Game1.timeOfDay=oldTime;
+            Game1.isRaining=rain;
+            sites[index]=oldSite;
+            depth=oldDepth;
+            ResetDrift();
+        }
+    }
+}

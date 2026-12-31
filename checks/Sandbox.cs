@@ -507,7 +507,10 @@ public sealed partial class ModEntry
                         rod.bobber.Set(new Vector2(24,24)*64);
                         rod.DoFunction(location,0,0,0,player);
                         if(!rod.isFishing) throw new Exception("Cast failed");
-                        trip!.VerifyDrift(rod);
+                        trip=Active.Value??throw new Exception("Missing active offshore voyage");
+                        if(player.CurrentTool!=rod)throw new Exception("Drift rod not equipped");
+                        Game1.hudMessages.Clear();
+                        trip.VerifyDrift(rod);
                         trip.ShowDrift(rod,-1);
                         capture="West";step=130;break;
                     case 130:
@@ -866,8 +869,23 @@ public sealed partial class ModEntry
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
+            // Export the actual player-facing meter for the three Field Note slides.
+            if(rt.Width>=536)
+            {
+                string key=capture=="Centered"?"center":capture.ToLowerInvariant();
+                SavePanel(rt,new Rectangle(16,90,504,141),"note-"+key);
+            }
             capture=null;
         };
+        void SavePanel(RenderTarget2D rt,Rectangle rect,string name)
+        {
+            var pixels=new Color[rect.Width*rect.Height];
+            rt.GetData(0,rect,pixels,0,pixels.Length);
+            using var panel=new Texture2D(rt.GraphicsDevice,rect.Width,rect.Height);
+            panel.SetData(pixels);
+            using var file=File.Create(Path.Combine(Helper.DirectoryPath,name+".png"));
+            panel.SaveAsPng(file,rect.Width,rect.Height);
+        }
         Helper.Events.Display.Rendered+=(_,e)=>{
             if(capture==null || (capture is not ("DockedDeck" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
@@ -884,6 +902,7 @@ public sealed partial class ModEntry
                 var d=e.SpriteBatch.GraphicsDevice;
                 var rt=(RenderTarget2D)d.GetRenderTargets()[0].RenderTarget;
                 using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
+                if(capture=="Chart"&&trip!=null)SavePanel(rt,trip.SchoolPanel(),"note-school");
                 // Capture only the lesson panel from the 1920x1080 test viewport.
                 if(capture is "Careers" or "Giant")
                 {
@@ -988,6 +1007,7 @@ internal sealed partial class Voyage
         ModEntry.RefreshFarmRankFixture();
         Check(ModEntry.FarmRank==20,"shared rank promoted from real farmer XP");
         Player.Money=50000;
+        CheckDailySchools();
         int baseFare=Energy(4);
         var rough=new Site(0,2,0,false,0);
         int baseCurrent=CurrentAt(rough);
@@ -1021,6 +1041,7 @@ internal sealed partial class Voyage
         // deliberately advances its local voyage model to the accepted state.
         SyncSite(ModEntry.Trip.Area);
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        CheckSchoolOdds();
         // Passive observation from the pier does not reveal an anchored
         // region; the accepted captain crossing does.
         Player.currentLocation=Game1.getLocationFromName("Beach");
@@ -1123,7 +1144,10 @@ internal sealed partial class Voyage
         depth=285;
         Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");
         Give(Bait);
-        Check(Bite(rod).ItemId==Sea.Id(Boss) && Count(Bait)==0,"bait");
+        drifting=rod;
+        for(int i=0;i<120;i++)schoolTrack.Step(3,1,0,.05f);
+        Check(schoolTrack.Accuracy==0&&Bite(rod).ItemId==Sea.Id(Boss) && Count(Bait)==0,"bait in full drift");
+        ResetDrift();
         var boss=new BobberBar(Sea.Id(Boss),.8f,false,new(),null,true);
         foreach(float progress in new[]{.3f,.6f,.9f}) {boss.distanceFromCatching=progress;Tune(boss);}
         Check(phase==3 && boss.motionType==1,"three stages");
@@ -1159,13 +1183,13 @@ internal sealed partial class Voyage
         {
             if(drifting!=null)rod.bobber.Set(splash);
             drifting=null;
-            for(int i=0;i<80;i++)MoveFloat(rod,2,sign,false,.05f);
-            if(sign*pull<70)throw new Exception("Directional drift");
+            for(int i=0;i<80;i++)MoveFloat(rod,2,sign,0,.05f);
+            if(sign*schoolTrack.Pull<70)throw new Exception("Directional drift");
         }
         else
         {
-            for(int i=0;i<40;i++)MoveFloat(rod,2,1,true,.05f);
-            if(pull!=0||WorkingDepth!=depth)throw new Exception("Recenter");
+            for(int i=0;i<120;i++)MoveFloat(rod,2,1,schoolTrack.Error>4?-1:0,.05f);
+            if(Math.Abs(schoolTrack.Error)>SchoolTrack.Radius||schoolTrack.Accuracy<.98)throw new Exception("Recenter");
         }
     }
     internal void EndDriftCheck(FishingRod rod)
@@ -1173,18 +1197,33 @@ internal sealed partial class Voyage
         sites[index]=savedSite!;
         depth=savedDepth;
         rod.bobber.Set(splash);
-        drifting=null;pull=0;
+        ResetDrift();
     }
     internal void VerifyDrift(FishingRod rod)
     {
         var start=rod.bobber.Value;
-        for(int i=0;i<120;i++)MoveFloat(rod,3,1,false,.05f);
-        if(rod.bobber.X!=start.X+108||WorkingDepth>=depth)throw new Exception("Storm drift");
-        for(int i=0;i<60;i++)MoveFloat(rod,3,1,true,.05f);
-        if(rod.bobber.Value!=start||WorkingDepth!=depth)throw new Exception("Mending");
-        MoveFloat(rod,0,-1,false,.05f);
-        if(rod.bobber.Value!=start)throw new Exception("Calm drift");
-        drifting=null;
+        for(int i=0;i<120;i++)MoveFloat(rod,3,1,0,.05f);
+        if(rod.bobber.X!=start.X+108||WorkingDepth>=depth||schoolTrack.Accuracy!=0)
+            throw new Exception("Storm drift");
+        float offshoreDepth=WorkingDepth;
+        // Tidefin row 18: one pixel of clearance before the west edge of the deck.
+        // The sprite cannot cross the hull, but blocked motion must not erase tension.
+        ResetDrift();
+        rod.bobber.Set(new Vector2(18*64-11,18*64+32));
+        for(int i=0;i<120;i++)MoveFloat(rod,3,1,0,.05f);
+        if(rod.bobber.X>=18*64-10||schoolTrack.Accuracy!=0||WorkingDepth!=offshoreDepth)
+            throw new Exception("Hull incorrectly shelters line");
+        for(int i=0;i<35;i++)MoveFloat(rod,3,1,-1,.05f);
+        if(Math.Abs(schoolTrack.Error)>SchoolTrack.Radius||schoolTrack.Accuracy>.2)
+            throw new Exception("Last-second steering erased drift");
+        for(int i=0;i<60;i++)MoveFloat(rod,3,1,-1,.05f);
+        if(schoolTrack.Pull>-100)throw new Exception("Holding should overshoot");
+        ResetDrift();
+        rod.bobber.Set(start);
+        MoveFloat(rod,0,-1,1,.05f);
+        if(rod.bobber.Value!=start||WorkingDepth!=depth||schoolTrack.Accuracy!=1)
+            throw new Exception("Calm or recast");
+        ResetDrift();
     }
     internal string CheckDrag(bool surface)
     {
@@ -1283,8 +1322,23 @@ internal sealed partial class Voyage
         if(i>9) return null;
         var mode=(View)(i-1);
 
-        Go(mode);
-        if(mode==View.Chart){ClickMap(3);ClickMap(chart!.Regions.Length+1);}
+        // The route change cleared the last catch. Enter release through
+        // its real deck action with an owned fish, never a -1 species index.
+        if(mode==View.Release)
+        {
+            if(Count(0)==0)Give(0);
+            pending=0;
+            Record("(O)"+Sea.Id(0));
+            Go(View.Deck);
+            commands.Single(c=>c.Label=="Release one").Run();
+        }
+        else Go(mode);
+        if(mode==View.Chart)
+        {
+            ClickMap(3);
+            sites[3]=sites[3] with {School=1};
+            ClickMap(chart!.Regions.Length+1);
+        }
         return mode.ToString();
     }
 }

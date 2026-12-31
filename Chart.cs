@@ -86,18 +86,26 @@ internal sealed partial class Voyage
     private ChartLayout? chart;
     private int destinationSite,aim=-1;
     private int DestinationArea=>destinationSite;
-    private const int PageSize=5;
+    private const int PageSize=5,FishListTop=186,FishRowPitch=70,FishRowHeight=65;
+    private const int SchoolBonusPercent=22;
+    private static readonly Rectangle SchoolSummary=new(730,130,360,51);
+    private PoolFish DailySchool(int area)=>FishingPools.Areas[area][sites[area].School];
+    private bool IsDailySchool(int area,int row)=>sites[area].School==row;
+    private static string SchoolStatus(PoolFish fish,int lineLimit)=>!fish.Active?"Inactive now":fish.Depth>lineLimit?"Beyond your line":"Active now";
+    private static string SchoolTip(PoolFish fish,int lineLimit)=>
+        $"Today's school: {fish.Name} at {fish.Depth} m\n+{SchoolBonusPercent}% encounter weight when eligible\n{SchoolStatus(fish,lineLimit)} ({fish.Rule})"
+        +(fish.Depth>lineLimit?$"\nYour line limit: {lineLimit} m.":"");
     private int firstFish,dragOffset;
     private bool draggingList;
     private PoolFish[] ChartPool=>FishingPools.Areas[DestinationArea];
     private int MaxFirst=>Math.Max(0,ChartPool.Length-PageSize);
-    private static readonly Rectangle ScrollTrack=new(1066,146,24,385);
+    private static readonly Rectangle ScrollTrack=new(1066,FishListTop,24,FishRowPitch*(PageSize-1)+FishRowHeight);
     private Rectangle Thumb
     {
         get
         {
             int height=Math.Max(40,ScrollTrack.Height*PageSize/ChartPool.Length);
-            return new(1066,146+(ScrollTrack.Height-height)*firstFish/Math.Max(1,MaxFirst),24,height);
+            return new(ScrollTrack.X,ScrollTrack.Y+(ScrollTrack.Height-height)*firstFish/Math.Max(1,MaxFirst),ScrollTrack.Width,height);
         }
     }
     private void ScrollList(int first)
@@ -188,7 +196,7 @@ internal sealed partial class Voyage
         {
             int row=firstFish+i;
             var fish=FishingPools.Areas[DestinationArea][row];
-            Button(new(730,146+78*i,MaxFirst>0?329:360,73),fish.Name,()=>{
+            Button(new(730,FishListTop+FishRowPitch*i,MaxFirst>0?329:360,FishRowHeight),fish.Name,()=>{
                 aim=row;notice="";
             },unlocked&&fish.Active&&fish.Depth<=Sea.Limit(Rank,Has(5)));
         }
@@ -242,12 +250,26 @@ internal sealed partial class Voyage
             var d=R(rect.X,rect.Y,rect.Width,rect.Height);
             drawTextureBox(b,d.X,d.Y,d.Width,d.Height,tint);
         }
+        // Three small fish, kept blue rather than gold (best bite) or green
+        // (selected depth). The icon identifies the daily school, not certainty.
+        void SchoolMark(int x,int y,Color c)
+        {
+            void Fishlet(int fx,int fy)
+            {
+                Fill(fx+2,fy,6,2,c);
+                Fill(fx,fy+2,10,3,c);
+                Fill(fx+2,fy+5,6,2,c);
+                Fill(fx+9,fy,2,7,c);
+            }
+            Fishlet(x+5,y);Fishlet(x,y+8);Fishlet(x+12,y+8);
+        }
         var brown=new Color(82,40,25);
         var rust=new Color(151,71,34);
         var green=new Color(32,101,78);
         var edge=new Color(190,122,61);
         var pale=new Color(255,231,177);
         var ivory=new Color(255,246,204);
+        var schoolBlue=new Color(30,86,132);
         int hover=view==View.Chart?ChartHit(mouse):commands.FindIndex(c=>c.Rect.Contains(mouse));
         bool Hot(int n)=>commands[n].Enabled&&n==(hover>=0?hover:selected);
         void Inset(Rectangle r,Color border,Color face)
@@ -410,6 +432,16 @@ internal sealed partial class Voyage
             Label(Flow(sites[area],CurrentAt(sites[area])),772,99,162,brown,.93f);
             Icon(2,944,95,35);
             Label($"{(area==2&&Has(5)?160:Sea.Floors[area])} m",984,98,106,brown);
+            // Always show the school, even when it is on the other list page,
+            // inactive in this weather/time, or beyond this fisher's line.
+            // Region selection makes these details accessible without a mouse.
+            var school=DailySchool(area);
+            Inset(SchoolSummary,schoolBlue,ivory);
+            SchoolMark(SchoolSummary.X+13,SchoolSummary.Y+8,schoolBlue);
+            Label($"Today's school: {school.Name} ({school.Depth} m)",SchoolSummary.X+43,SchoolSummary.Y+3,SchoolSummary.Width-52,schoolBlue,.87f);
+            Label($"+{SchoolBonusPercent}% weight · {SchoolStatus(school,lineLimit)} · {school.Rule}",SchoolSummary.X+13,SchoolSummary.Y+24,SchoolSummary.Width-26,
+                school.Active&&school.Depth<=lineLimit?green:rust,.81f);
+            if(SchoolSummary.Contains(mouse))tip=SchoolTip(school,lineLimit);
         }
         if(open&&MaxFirst>0)
         {
@@ -428,12 +460,14 @@ internal sealed partial class Voyage
             Inset(r,chosen?green:Hot(k)?brown:edge,Hot(k)?ivory:pale);
             if(chosen)Fill(x+3,y+3,5,r.Height-6,green);
             var data=ItemRegistry.GetDataOrErrorItem("(O)"+fish.ItemId);
-            b.Draw(data.GetTexture(),R(x+14,y+9,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
-            Label(fish.Name,x+73,y+9,166,brown,1);
-            Label(fish.Rule,x+73,y+37,168,fish.Active?green:rust,.86f);
-            if(chosen)Icon(8,x+235,y+23,26);
-            Label($"{fish.Depth} m",x+264,y+24,61,reachable?brown:Color.Firebrick,.93f);
-            if(hover==k)tip=!fish.Active?$"Available: {fish.Rule}":!reachable?$"Beyond your {lineLimit} m line.":
+            b.Draw(data.GetTexture(),R(x+14,y+5,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
+            Label(fish.Name,x+73,y+6,160,brown,1);
+            Label(fish.Rule,x+73,y+34,158,fish.Active?green:rust,.86f);
+            bool school=IsDailySchool(area,firstFish+j);
+            if(school)SchoolMark(x+238,y+7,schoolBlue);
+            if(chosen)Icon(8,x+235,y+(school?33:19),26);
+            Label($"{fish.Depth} m",x+266,y+19,59,reachable?brown:Color.Firebrick,.93f);
+            if(hover==k)tip=school?SchoolTip(fish,lineLimit):!fish.Active?$"Available: {fish.Rule}":!reachable?$"Beyond your {lineLimit} m line.":
                 $"Favor {fish.Name} at {fish.Depth} m. Other fish can still bite.";
         }
         if(!open)
@@ -466,7 +500,8 @@ internal sealed partial class Voyage
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];
-            tip=Sea.Areas[pin.Area]+(!ModEntry.RouteUnlocked(pin.Area)?$" (Fishing {Sea.Gates[pin.Area]})":"");
+            tip=Sea.Areas[pin.Area]+(!ModEntry.RouteUnlocked(pin.Area)?$" (Fishing {Sea.Gates[pin.Area]})":
+                $"\n{SchoolTip(DailySchool(pin.Area),lineLimit)}");
         }
         if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
         if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";

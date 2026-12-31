@@ -165,6 +165,7 @@ internal sealed partial class Voyage : IClickableMenu
     internal void SyncSite(int destination)
     {
         if(index==destination||destination<0)return;
+        ResetDrift();
         var site=sites[destination];
         index=destination;
         // The release bonus belongs to the last catch in the departed region.

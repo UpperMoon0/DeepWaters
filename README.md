@@ -2,7 +2,7 @@
 
 ![Deep Waters](cover.png)
 
-Take the Tidefin offshore, follow moving schools through five regions, and raise Fishing from 10 to 20. A SMAPI expansion for [Valley Skills](https://github.com/UpperMoon0/ValleySkills).
+Take the Tidefin offshore, follow feeding bands through five regions, and raise Fishing from 10 to 20. A SMAPI expansion for [Valley Skills](https://github.com/UpperMoon0/ValleySkills).
 
 ## Fishing Field Notes
 
@@ -39,12 +39,14 @@ Offshore, the water changes color by region. The Tidefin rocks gently as waves p
 
 There is one Tidefin per farm. Everyone sees the same construction stages and completed boat, contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock.
 
-1. Pick a fish on the chart before sailing to set its offshore depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch. Watch the top three chances change as you adjust the line. Sonar reveals the species behind the silhouettes.
+1. Pick a fish on the chart before sailing to set its offshore depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch with steady aim. The top three chances assume you keep the line in the green band. Sonar reveals the species behind the silhouettes.
 2. Walk up the gangway at port, or select **Fish on deck** from the ship menu to return to the deck. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed offshore species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
-Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
+Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning.
+
+**Today’s school** on the chart identifies one favored species per unlocked region, with its preferred depth and conditions. The blue three-fish mark stays distinct from the green selection check and gold best bite. You can read the summary without Sonar, even when the fish is off the current page. A favored species gets **22% more weight**, not 22 extra percentage points, in the normal bite roll. It still needs the right season, weather, time, rod and line length. Check **Reading schools** in the Fishing Field Notes after inspecting the chart at Fishing 11. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
 
 ### Reeling offshore
 
@@ -82,7 +84,11 @@ Base prices exclude quality, professions and the Ship Bin premium. Difficulty fo
 
 ### Current and line drift
 
-The chart shows the current strength and direction. While waiting for a bite, watch the bobber move east or west. The line lifts as it trails behind the current, up to about 12% shallower at storm strength. Hold the opposite horizontal direction (A/D, arrow keys or D-pad) to center the bobber. The top arrow shows the direction of the current. The moving float shows drift from the original cast. Follow the lower arrow to bring it back to the green stripe. The depth readout compares actual depth with your setting. Your selected depth stays set for the next cast. Calm water has no drift. Keel plates reduce current by one step. With Valley Skills 0.1.0 or later, your first cast in moving water unlocks **Ocean currents** under **Skills > Fishing > Notes**. The bobber stops drifting at a nibble, and reeling uses the usual fishing bar.
+Offshore, choose your depth and watch the **moving green band** while you wait for a bite. This is your feeding zone for the cast, not the daily bonus species. The top arrow shows the current. Follow the lower arrow with short taps of A/D, Left/Right or the D-pad. Holding too long pulls the line through the band and out the other side. Keel plates reduce the current by one step. Calm water and fishing at the pier need no steering.
+
+**Aim** measures how well you stayed with the band over the last three seconds of the cast (or since splashdown for shorter casts). Green gives full credit, amber gives partial credit and outside gives none. The score freezes at the bite. It is not a catch percentage. With perfect aim you get the normal bite roll. At zero aim, 74% of bites instead come from ordinary eligible fish in the region. You can still catch a rare fish, but a late tap or extra depth won’t cancel sustained drift.
+
+The **Now** reading shows the depth of your lure. A taut line lifts it by up to about 12% in a storm even if the visible float is pressed against the hull. Your selected depth does not change. Each player steers independently. The first offshore cast in moving water unlocks **Ocean currents** in Fishing Field Notes at Fishing 11. Reeling uses the usual fishing bar.
 
 ### How depth affects a bite
 
@@ -138,7 +144,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 11 | Coastal Waters, 15 m line, bronze propeller |
 | 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
-| 14 | Sonar identifies fish and school species |
+| 14 | Sonar identifies fish behind the depth sounder silhouettes |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
 | 16 | Open Ocean, 80 m line, trawl |
 | 17 | Power winch adds 12 pixels to the native fishing bar and adds a 142 m school in the Open Ocean |
@@ -150,7 +156,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 
 Open **Lure guide** from the field log or livewell. Select any of the 15 species to see its current targets and their preferred depths across all five regions. Browsing keeps your pair and breeding progress intact. The guide checks conditions and your line limit. A level beside a region means you still need to unlock it.
 
-On the coast, Spray Minnows draw Halibut at 33 m. Copper Mullet draw Flounder at 24 m before 2 pm. In the afternoon their scent draws another available fish. The same pair can attract a different target after you sail. Compare the off and on percentages before stocking. These are the chances of hooking the target among all eligible fish at the current depth.
+On the coast, Spray Minnows draw Halibut at 33 m. Copper Mullet draw Flounder at 24 m before 2 pm. In the afternoon their scent draws another available fish. The same pair can attract a different target after you sail. Compare the off and on percentages before stocking. These preview the normal bite roll with steady aim at the current depth.
 
 Inspect the livewell to learn stocking. Stock a pair to discover predator lures and raising young. Open Lure guide to record how to compare regions.
 
