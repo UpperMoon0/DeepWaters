@@ -81,7 +81,7 @@ public sealed partial class ModEntry
         Add(11,"motion","Boat motion","Open the ship menu at sea.","The boat rolls with the waves. You can steady it for yourself without changing anyone else's view.",
             ("deck","The waves move the deck and the hull."),("motion","Set Boat motion to Off at the bottom of the menu."));
         Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold assumes steady aim. Other fish can still bite.",
-            ("depth","The brass pointers mark your chosen depth."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish on the chart to set depth."));
+            ("depth","Today's school swims in a group. Hover for details."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish on the chart to set depth."));
         Add(11,"current","Ocean currents","Cast into moving water at sea.","Follow the green band. Low aim over the last 3 seconds favors common fish, even with bait.",
             ("+west","Tap D, Right or D-pad right to move right."),("+east","Tap A, Left or D-pad left to move left."),("+center","Watch your aim. Holding can overshoot."));
         Add(11,"habitat","Reading schools","Inspect the regional catch list.","Today's school gets +22% weight if eligible. Gold marks the best odds. Matching bait gives 6x weight.",

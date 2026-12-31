@@ -8,11 +8,52 @@ internal sealed partial class Voyage
 {
     internal SchoolTrack TestTrack=>schoolTrack;
     internal Rectangle SailPanel()=>R(725,545,370,76);
+    internal Rectangle DepthPanel()=>R(31,91,646,396);
+    private Site? beforeShoal;
+    internal void PreviewShoal(bool restore)
+    {
+        if(restore&&beforeShoal!=null)
+        {
+            sites[index]=beforeShoal;beforeShoal=null;
+            return;
+        }
+        beforeShoal=Here;
+        sites[index]=Here with {School=1};
+    }
     internal Rectangle PartsPanel()=>R(28,78,450,196);
     internal Rectangle SchoolPanel()=>R(730,FishListTop,329,FishRowPitch+FishRowHeight);
 
     private void CheckDailySchools()
     {
+        int savedIndex=index;
+        for(int area=0;area<sites.Length;area++)
+        {
+            index=area;
+            var saved=sites[area];
+            for(int row=0;row<Pool.Length;row++)
+            {
+                sites[area]=saved with { School=row };
+                var bounds=ShoalBounds();
+                if(bounds.Center.Y!=DepthY(Pool[row].Depth)||Fish(FishingPools.Lane(row))!=Pool[row].Id)
+                    throw new Exception("Wrong depth or school species");
+                foreach(float t in new[]{0f,2f,6f})
+                for(int i=0;i<5;i++)
+                {
+                    var mark=ShoalMember(bounds,i,t);
+                    if(!bounds.Contains(mark)||mark.Left<=115||mark.Right>=LineX-20||mark.Top<94||mark.Bottom>484)
+                        throw new Exception($"School outside depth pane: {area}/{row}/{i}");
+                }
+                var reserved=new[]{bounds};
+                for(int x=149;x<635;x+=30)
+                {
+                    int placed=SounderColumn(x,bounds.Center.Y,42,reserved);
+                    if(new Rectangle(placed-25,bounds.Center.Y-21,50,42).Intersects(bounds))
+                        throw new Exception("School obscured another fish");
+                }
+            }
+            sites[area]=saved;
+        }
+        index=savedIndex;
         for(int area=0;area<sites.Length;area++)
         {
             var original=sites[area];

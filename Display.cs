@@ -159,16 +159,35 @@ internal sealed partial class Voyage
                 var mix=Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
                 double total=mix.Sum(c=>c.Weight);
                 int topLane=bossReady?3:mix.Length==0?-1:mix[0].Lane;
+                int schoolLane=FishingPools.Lane(Here.School);
+                var school=DailySchool(Here.Area);
+                var shoal=ShoalBounds();
+                Span<Rectangle> taken=stackalloc Rectangle[Pool.Length+4];
+                int used=0;
+                taken[used++]=shoal;
+                bool sonar=Has(3);
                 for(int i=0;i<Pool.Length+4;i++)
                 {
-                    if(!Visible(i))continue;
+                    if(i==schoolLane||!Visible(i))continue;
                     int col=i<3?i:i>=7?i-4:i+Pool.Length-3;
                     int column=(col*3)%13;
-                    int x=(column<6?149+column*38:438+(column-6)*30)+(int)(MathF.Sin(clock*.76f+i)*8);
+                    int preferred=column<6?149+column*38:438+(column-6)*30;
                     int y=DepthY(LaneDepth(i));
                     int size=i==3?56:42;
-                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==topLane?Color.Gold:Has(3)?Color.White:Ink*.87f);
+                    int columnX=SounderColumn(preferred,y,size,taken[..used]);
+                    taken[used++]=new(columnX-size/2,y-size/2,size,size);
+                    int x=columnX+(int)(MathF.Sin(clock*.76f+i)*4);
+                    Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==topLane?Color.Gold:sonar?Color.White:Ink*.87f);
                 }
+                bool eligible=school.Active&&school.Depth<=MaxDepth&&rod!=null&&RodAllows(rod,school.Id);
+                for(int n=4;n>=0;n--)
+                {
+                    var r=ShoalMember(shoal,n,clock);
+                    Color tint=!eligible?Color.LightSlateGray*.52f:n==0&&schoolLane==topLane?Color.Gold:
+                        n==0?Color.White:n<=2?Color.White*.91f:Color.White*.80f;
+                    Icon(school.Id,r.X,r.Y,r.Width,tint);
+                }
+                if(!draggingDepth&&shoal.Contains(mouse))tip=SchoolTip(school,MaxDepth);
                 Card(new(694,92,232,280));
                 Center($"{(int)depth} / {MaxDepth} m",810,105,196,Paper,1.2f);
                 Gauge(722,146,176,depth/MaxDepth);
@@ -185,7 +204,7 @@ internal sealed partial class Voyage
                     if(Has(3)&&new Rectangle(702,y,215,49).Contains(mouse))
                         tip=ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(lane)<18?Sea.Id(Fish(lane)):Fish(lane).ToString())).DisplayName;
                 }
-                if(notice=="")Text("Drag the lure or use W / S. Gold shows the best bite with steady aim.",38,515,Paper,876);
+                if(notice=="")Text("Drag or W / S. The cluster is today's school. Gold is the best bite.",38,515,Paper,876);
                 break;
             case View.Release:
                 Water(196,94,568,190);

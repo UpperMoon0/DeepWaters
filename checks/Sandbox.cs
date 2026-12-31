@@ -436,8 +436,8 @@ public sealed partial class ModEntry
                 if(step==123){trip!.CheckTank(0);capture="Young";wait=5;step=121;return;}
                 if(step==121){trip!.CheckTank(1);capture="Pairs";wait=5;step=122;return;}
                 if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
-                if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
-                if(step==109){capture=trip!.CheckDrag(false);step=110;wait=5;return;}
+                if(step==108){trip!.PreviewShoal(false);capture=trip.CheckDrag(true);step=109;wait=5;return;}
+                if(step==109){trip!.PreviewShoal(true);capture=trip.CheckDrag(false);step=110;wait=5;return;}
                 if(step==110&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-lessons")))step=200;
                 if(step>=200)
                 {
@@ -920,6 +920,7 @@ public sealed partial class ModEntry
                     SavePanel(rt,trip.SchoolPanel(),"note-school");
                     SavePanel(rt,trip.SailPanel(),"lesson-sail");
                 }
+                if(capture=="Surface"&&trip!=null)SavePanel(rt,trip.DepthPanel(),"lesson-depth");
                 if(capture=="Fitting"&&trip!=null)SavePanel(rt,trip.PartsPanel(),"lesson-parts");
                 // Capture only the lesson panel from the 1920x1080 test viewport.
                 if(capture is "Careers" or "Giant")
