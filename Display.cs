@@ -13,7 +13,7 @@ internal sealed partial class Voyage
     private int left,top;
     private void Layout()
     {
-        int w=view is View.Chart or View.Deck?1120:960,h=view is View.Chart or View.Deck?640:570;
+        int w=view is View.Chart or View.Deck?1120:960,h=view is View.Chart or View.Deck?640:view==View.Cast&&Has(3)?654:570;
         scale=Math.Min(1.35f,Math.Min(Game1.uiViewport.Width/(w+20f),Game1.uiViewport.Height/(h+20f)));
         left=(int)((Game1.uiViewport.Width-w*scale)/2);
         top=(int)((Game1.uiViewport.Height-h*scale)/2);
@@ -73,7 +73,7 @@ internal sealed partial class Voyage
             Box(x+2,y+2,filled,10,Aqua);
             Box(x+2,y+2,filled,3,Color.LightGreen*.7f);
         }
-        var panel=R(-6,-5,972,580);
+        var panel=R(-6,-5,972,view==View.Cast&&Has(3)?664:580);
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
         Box(26,67,908,3,edge);
         string title=view switch {
@@ -153,10 +153,10 @@ internal sealed partial class Voyage
                 Box(31,91,646,396,Gold);
                 Water(98,94,576,390);
                 DrawSounder(b);
-                int target=Nearest(true);
+                echoes.Clear();
                 var rod=PreviewRod;
-                bool bossReady=target==3&&rod?.UpgradeLevel!=1&&(BaitCost==0||Count(Bait)>0);
-                var mix=Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
+                bool bossReady=GiantReady(rod)&&InGiantBand(depth);
+                var mix=rod==null?Array.Empty<(int Lane,double Weight)>():Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
                 double total=mix.Sum(c=>c.Weight);
                 int topLane=bossReady?3:mix.Length==0?-1:mix[0].Lane;
                 int schoolLane=FishingPools.Lane(Here.School);
@@ -166,6 +166,19 @@ internal sealed partial class Voyage
                 int used=0;
                 taken[used++]=shoal;
                 bool sonar=Has(3);
+                Forecast forecast=sonar?Scan(rod):default;
+                if(forecast.Band is {} band)
+                {
+                    int low=DepthY(band.Low),high=DepthY(band.High);
+                    var mint=new Color(122,255,193);
+                    Box(98,low-2,576,high-low+5,mint*.13f);
+                    Box(121,low-2,5,high-low+5,mint);
+                    Box(121,low-2,13,3,mint);
+                    Box(121,high,13,3,mint);
+                    Box(642,low-2,5,high-low+5,mint);
+                    Box(634,low-2,13,3,mint);
+                    Box(634,high,13,3,mint);
+                }
                 for(int i=0;i<Pool.Length+4;i++)
                 {
                     if(i==schoolLane||!Visible(i))continue;
@@ -177,6 +190,13 @@ internal sealed partial class Voyage
                     int columnX=SounderColumn(preferred,y,size,taken[..used]);
                     taken[used++]=new(columnX-size/2,y-size/2,size,size);
                     int x=columnX+(int)(MathF.Sin(clock*.76f+i)*4);
+                    if(sonar)
+                    {
+                        var hit=new Rectangle(x-size/2,y-size/2,size,size);
+                        echoes.Add((hit,i));
+                        if(!draggingDepth&&hit.Contains(mouse))tip=LaneName(i);
+                        if(i==Tracked)Box(hit.X,hit.Bottom,hit.Width,3,Color.Aquamarine);
+                    }
                     Icon(Fish(i),x-size/2,y-size/2,size,LaneDepth(i)>MaxDepth?Ink*.28f:i==topLane?Color.Gold:sonar?Color.White:Ink*.87f);
                 }
                 bool eligible=school.Active&&school.Depth<=MaxDepth&&rod!=null&&RodAllows(rod,school.Id);
@@ -187,24 +207,52 @@ internal sealed partial class Voyage
                         n==0?Color.White:n<=2?Color.White*.91f:Color.White*.80f;
                     Icon(school.Id,r.X,r.Y,r.Width,tint);
                 }
+                if(sonar)
+                {
+                    echoes.Add((shoal,schoolLane));
+                    if(schoolLane==Tracked)Box(shoal.Center.X-22,shoal.Bottom,44,3,Color.Aquamarine);
+                }
                 if(!draggingDepth&&shoal.Contains(mouse))tip=SchoolTip(school,MaxDepth);
                 Card(new(694,92,232,280));
-                Center($"{(int)depth} / {MaxDepth} m",810,105,196,Paper,1.2f);
+                Center($"{depth:0.#} / {MaxDepth} m",810,105,196,Paper,1.2f);
                 Gauge(722,146,176,depth/MaxDepth);
-                Center(Has(3)?"Likely bites":"Nearby schools",810,172,200,Dim,.94f);
+                Center(sonar?"Steady aim":"Nearby schools",810,172,200,Dim,.94f);
                 if(mix.Length==0&&!bossReady)Center("No fish in reach",810,251,200,Dim);
                 for(int j=0;j<(bossReady?1:Math.Min(3,mix.Length));j++)
                 {
                     int lane=bossReady?3:mix[j].Lane;
                     double chance=bossReady?1:mix[j].Weight/total;
                     int y=206+51*j;
-                    Icon(Fish(lane),706,y,46,Has(3)?Color.White:Ink);
-                    Gauge(760,y+17,88,(float)chance);
-                    Text($"{chance:P0}",855,y+10,Aqua,60,.89f);
-                    if(Has(3)&&new Rectangle(702,y,215,49).Contains(mouse))
-                        tip=ItemRegistry.GetDataOrErrorItem("(O)"+(Fish(lane)<18?Sea.Id(Fish(lane)):Fish(lane).ToString())).DisplayName;
+                    Icon(Fish(lane),706,y,42,sonar?Color.White:Ink);
+                    if(sonar)
+                    {
+                        var row=new Rectangle(702,y,215,48);
+                        echoes.Add((row,lane));
+                        Text(LaneName(lane),755,y-2,Paper,157,.88f);
+                        Gauge(755,y+26,87,(float)chance);
+                        Text(Percent(chance),850,y+20,Aqua,66,.85f);
+                        if(lane==Tracked||row.Contains(mouse))Box(699,y,4,42,Aqua);
+                    }
+                    else Gauge(760,y+15,146,(float)chance);
                 }
-                if(notice=="")Text("Drag or W / S. The cluster is today's school. Gold is the best bite.",38,515,Paper,876);
+                if(sonar)
+                {
+                    Card(new(31,501,895,94));
+                    Icon(Fish(Tracked),104,524,48);
+                    Text("TRACKING",162,516,Dim,151,.76f);
+                    Text(LaneName(Tracked),162,542,Paper,156,1);
+                    Box(396,512,2,70,edge);
+                    if(forecast.Band is {} best)
+                    {
+                        string range=best.Low==best.High?$"{best.Best} m":$"{best.Low}-{best.High} m";
+                        Text($"Best: {range}",414,512,Aqua,287,1);
+                        Text($"Steady {Percent(forecast.Steady)}",414,545,Paper,132,.9f);
+                        Text(Current==0?"Calm water":$"Full drift {Percent(forecast.Drift)}",555,545,Gold,151,.9f);
+                    }
+                    else Text(forecast.Reason??"",414,535,Color.Firebrick,294);
+                    if(notice=="")Center("W/S: depth    Click fish or Q/E (LB/RB): track    X: set best    Odds at current setting",480,607,885,Dim,.92f);
+                }
+                else if(notice=="")Text("Drag or W / S. The cluster is today's school. Gold is the best bite.",38,515,Paper,876);
                 break;
             case View.Release:
                 Water(196,94,568,190);
@@ -332,7 +380,7 @@ internal sealed partial class Voyage
                 break;
             }
         }
-        if(notice!="")Text(notice,36,515,Gold,view==View.Tank?505:726);
+        if(notice!="")Text(notice,36,view==View.Cast&&Has(3)?607:515,Gold,view==View.Tank?505:726);
         for(int i=0;i<commands.Count;i++)
         {
             var cmd=commands[i];
@@ -353,7 +401,19 @@ internal sealed partial class Voyage
                 Center(i==1&&Pair>=0?"Growing...":Pair>=0&&i==2?"Take young first":cmd.Label,r.Center.X,r.Y+9,r.Width-22,Dim);
                 continue;
             }
+            if(view==View.Cast&&cmd.Label=="Set best"&&Missing(Tracked,PreviewRod)!=null)
+            {
+                Center("Unavailable",r.Center.X,r.Y+9,r.Width-20,Dim);
+                continue;
+            }
             Card(r,hot);
+            if(view==View.Cast&&cmd.Label is "Prev" or "Next")
+            {
+                int dir=cmd.Label=="Prev"?-1:1;
+                for(int d=0;d<6;d++)
+                    Box(r.Center.X+dir*(7-3*d)-2,r.Center.Y-2*d-1,4,4*d+3,hot?Aqua:Paper);
+                continue;
+            }
             Center(cmd.Label,r.Center.X,r.Y+9,r.Width-22,hot?Aqua:cmd.Enabled?Paper:Dim);
         }
         if(tip!=null)drawHoverText(b,tip,Game1.smallFont);

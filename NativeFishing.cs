@@ -161,19 +161,9 @@ internal sealed partial class Voyage
             });
     }
 
-    private int Nearest(bool includeGiant)
-    {
-        int best=0;
-        float distance=float.MaxValue;
-        for(int lane=0;lane<Pool.Length+4;lane++)
-        {
-            if(!Visible(lane) || LaneDepth(lane)>MaxDepth || (lane==3 && (!includeGiant || Math.Abs(depth-285)>6))) continue;
-            float delta=Math.Abs((lane==3?depth:WorkingDepth)-LaneDepth(lane));
-            if(lane==3)return 3;
-            if(delta<distance) { best=lane;distance=delta; }
-        }
-        return best;
-    }
+    private static bool InGiantBand(float setting)=>Math.Abs(setting-285)<=6;
+    private bool GiantWindow(float setting)=>Giant&&MaxDepth>=285&&InGiantBand(setting);
+    private bool GiantReady(FishingRod? rod)=>rod is {UpgradeLevel:not 1}&&Giant&&MaxDepth>=285&&(BaitCost==0||Count(Bait)>0);
 
     private FishingRod? PreviewRod=>Player.CurrentTool as FishingRod??Player.Items.OfType<FishingRod>().FirstOrDefault();
 
@@ -188,46 +178,74 @@ internal sealed partial class Voyage
     // Every eligible species gets a baseline chance plus a smooth peak around its
     // preferred depth. Current widens that peak. The daily school adds a small bonus.
     private double DepthSpread=>Math.Max(1,Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0)));
-    private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod,bool? attract=null)
+    // Resolve the gear, weather and pool once. A scan evaluates the same roll
+    // at many line settings without touching the player's depth, inventory or RNG.
+    private readonly record struct LaneEntry(int Lane,float Meters,double Boost,bool Common);
+    private LaneEntry[] Entries(FishingRod? rod,bool? attract=null)
     {
-        int nearest=Nearest(false);
         string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
-        double spread=DepthSpread;
         int? predator=(attract??Attracting)?Predator()?.Id:null;
+        int limit=MaxDepth;
+        var rows=new List<LaneEntry>(Pool.Length+2);
         for(int i=0;i<Pool.Length+4;i++)
         {
-            if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
+            if(i==3||!Visible(i)||LaneDepth(i)>limit)continue;
             int id=Fish(i);
-            string key=id<18?Sea.Id(id):id.ToString();
-            if(!RodAllows(rod,id))continue;
-            double gap=(WorkingDepth-LaneDepth(i))/spread;
-            double w=.10+1/(1+gap*gap);
-            if(i==FishingPools.Lane(Here.School))w*=1+SchoolBonusPercent/100d;
-            if(i==nearest)w*=1.28;
-            if(id==predator)w*=2;
-            if(bait==key)w*=6;
-            yield return (i,w);
+            double boost=RodAllows(rod,id)?1:0;
+            if(i==FishingPools.Lane(Here.School))boost*=1+SchoolBonusPercent/100d;
+            if(id==predator)boost*=2;
+            if(bait==(id<18?Sea.Id(id):id.ToString()))boost*=6;
+            rows.Add(new(i,LaneDepth(i),boost,(i<3||i>=7)&&Pool[FishingPools.Row(i)].Bycatch));
         }
+        return rows.ToArray();
     }
 
-    // Apply drift after bait, livewell, school and depth bonuses. Only
-    // eligible ordinary local fish can absorb the lost targeting share.
-    private (int Lane,double Weight)[] BiteMix(FishingRod rod)
+    private static int RollWeights(ReadOnlySpan<LaneEntry> rows, double spread, float meters, double share,
+        Span<(int Lane,double Weight)> choices)
     {
-        var choices=Mix(rod).ToArray();
-        double share=drifting==rod && Current>0?schoolTrack.TargetShare:1;
-        if(share>=1)return choices;
-        bool Common(int lane)=>(lane<3||lane>=7)&&Pool[FishingPools.Row(lane)].Bycatch;
-        int common=choices.Count(c=>Common(c.Lane));
-        if(common==0)return choices;
-        double extra=choices.Sum(c=>c.Weight)*(1-share)/common;
-        for(int j=0;j<choices.Length;j++)
+        // Preserve the original nearest-lane tie break even for training rods.
+        int nearest=-1,common=0,count=0;
+        float distance=float.MaxValue;
+        foreach(var row in rows)
         {
-            var (lane,weight)=choices[j];
-            choices[j]=(lane,weight*share+(Common(lane)?extra:0));
+            float delta=Math.Abs(meters-row.Meters);
+            if(delta<distance){nearest=row.Lane;distance=delta;}
         }
-        return choices;
+        double total=0;
+        foreach(var row in rows)
+        {
+            if(row.Boost==0)continue;
+            double gap=(meters-row.Meters)/spread;
+            double w=(.10+1/(1+gap*gap))*row.Boost;
+            if(row.Lane==nearest)w*=1.28;
+            choices[count++]=(row.Lane,w);
+            total+=w;
+            if(row.Common)common++;
+        }
+        if(share<1&&common>0)
+        {
+            double extra=total*(1-share)/common;
+            int j=0;
+            foreach(var row in rows)
+            {
+                if(row.Boost==0)continue;
+                choices[j].Weight=choices[j].Weight*share+(row.Common?extra:0);
+                j++;
+            }
+        }
+        return count;
     }
+
+    private (int Lane,double Weight)[] Mix(FishingRod? rod,bool? attract=null,double share=1)
+    {
+        var rows=Entries(rod,attract);
+        Span<(int Lane,double Weight)> choices=stackalloc (int,double)[rows.Length];
+        int n=RollWeights(rows,DepthSpread,WorkingDepth,share,choices);
+        return choices[..n].ToArray();
+    }
+
+    private (int Lane,double Weight)[] BiteMix(FishingRod rod)=>
+        Mix(rod,share:drifting==rod&&Current>0?schoolTrack.TargetShare:1);
 
     private string? vanillaHook;
     internal Item Bite(FishingRod rod)
@@ -237,14 +255,14 @@ internal sealed partial class Voyage
             pending=-1;
             return ItemRegistry.Create("(O)152");
         }
-        int lane=Nearest(rod.UpgradeLevel!=1);
+        int lane=rod.UpgradeLevel!=1&&GiantWindow(depth)?3:-1;
         if (lane==3 && BaitCost>0)
         {
             if(Count(Bait)>0) Consume(Bait,1);
             else
             {
                 Game1.showRedMessage($"The giant needs a {Sea.Species[Bait].Name}.");
-                lane=Nearest(false);
+                lane=-1;
             }
         }
         vanillaHook=null;

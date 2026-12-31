@@ -39,12 +39,12 @@ Offshore, the water changes color by region. The Tidefin rocks gently as waves p
 
 There is one Tidefin per farm. Everyone sees the same construction stages and completed boat, contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock.
 
-1. Pick a fish on the chart before sailing to set its offshore depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch with steady aim. The top three chances assume you keep the line in the green band. Sonar reveals the species behind the silhouettes.
+1. Pick a fish on the chart before sailing to set its offshore depth. To fine-tune it at sea, choose **Ship menu** and then **Depth**. Click in the water, drag the lure, or use W/S. The brass pointers mark your line depth. The illuminated band widens with the current. Dark water below the dotted limit is beyond your line. Gold marks the most likely catch with steady aim. Without Sonar the three silhouettes have relative bars only. Sonar names them and shows steady-aim bite percentages.
 2. Walk up the gangway at port, or select **Fish on deck** from the ship menu to return to the deck. Use your fishing rod exactly as you would at the Beach. Charge your cast, wait for the bite, hook the fish and keep the green bar behind it. Stardew handles energy, timing, bait, tackle, treasure, quality, perfect catches and the inventory handoff.
 3. Use the door under the cabin lantern to enter the wheelhouse. Use the oak table with the model ship for navigation, equipment and depth controls. Walk through the south doorway to return to the deck. Tab cycles menu controls, Enter selects and Esc backs out.
 4. Each landed offshore species enters your field log and earns research XP in addition to ordinary Fishing XP. **Release one** lets you return one matching fish from your backpack for another 20% of the research XP. This option lasts until the next catch or departure.
 
-In **Line depth**, look for five matching fish swimming together at today's school depth. Hover over the group for the +22% weight bonus and current requirements. A dim group is unavailable. No Sonar is needed for this hint; Sonar still identifies other fish. Gold marks the best predicted bite, which may be a different species.
+In **Line depth**, look for five matching fish swimming together at today's school depth. Hover over the group for the +22% weight bonus and current requirements. A dim group is unavailable. No Sonar is needed for this hint. Gold marks the best predicted bite, which may be a different species.
 
 Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning.
 
@@ -153,6 +153,15 @@ Install matching versions of Deep Waters and Valley Skills on the host and each 
 * Sailing alone is immediate. With other farmers aboard, everyone sees a **10-second departure notice**. Press **N** or click the **left stick** to cancel. If someone starts fishing during the countdown, the boat waits and the countdown restarts once everyone is ready. Changing crew or waiting a minute cancels the request without charging anyone.
 * Anyone can choose **Return to port** at the chart table. The proposer confirms in the dialog. Everyone else aboard presses **Y** or clicks the **right stick** to agree, or cancels with **N** or the **left stick**. The ship returns for free and sells the cargo once everyone agrees. Finish casting and leave the sleep prompt first. The shared wallet receives one combined payment. With separate wallets each fisher receives their own sales. Only crew members see the report. A disconnected crew member can read their report after reconnecting.
 
+## Tracking with Sonar
+
+Once the farm reaches Fishing 14, one **65,000g** installation equips the whole boat. Each fisher sees their own forecast, not the navigator's. It uses the rod you have selected (or the first rod in your backpack), your bait, active livewell lure, personal line limit, today's school and current conditions.
+
+- **Track:** click a fish, its school, or one of the three named rows in Line depth. Use the two arrow buttons, Q/E or the controller bumpers to cycle through fish, including those waiting for different weather or a longer line. Tracking does not move the lure.
+- **Tune:** green brackets show the continuous range around the best whole-meter setting where the target retains at least 95% of its peak steady-aim chance. Choose **Set best** or press X to move your own line to the peak. An unavailable target shows what it needs instead.
+- **Compare:** the two percentages are for your current setting, not the suggested one. Full drift models a line pushed as far as this current allows after three seconds completely outside the band. Calm water has no drift penalty. Common bycatch may become *more* likely.
+- **Cast:** watch **Bite now** change with line lift and recent aim until the bite. These are odds of hooking that species, not winning the reel fight. Sonar never changes a roll. The livewell keeps its separate lure-off versus lure-on comparison.
+
 ## Progression
 
 Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley Skills reads your permanent Fishing XP. Level 11 costs 5,000 more XP after level 10. Each subsequent rank adds 500 to that cost, reaching 87,500 total.
@@ -163,7 +172,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 11 | Coastal Waters, 15 m line, bronze propeller |
 | 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
-| 14 | Sonar identifies fish behind the depth sounder silhouettes |
+| 14 | Sonar: target tracking, best depths, steady and drifting bite odds |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
 | 16 | Open Ocean, 80 m line, trawl |
 | 17 | Power winch adds 12 pixels before diminishing returns (6 above the threshold) and adds a 142 m school in the Open Ocean |
@@ -187,7 +196,7 @@ The pair and any uncollected young remain in the livewell between trips. Nights 
 
 ### Fittings
 
-Construction includes the working engine and hull. A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a personal livewell once the farm buys the upgrade. The trawl rewards the sailor who starts the crossing. Keep backpack space free. The ship nets one catch per region per day, even if you switch drivers or return to port.
+Construction includes the working engine and hull. All seven optional fittings cost **500,000g** together, separate from assembly. See the [shipyard price list and fishing income examples](PRICES.md#shipyard-budget). A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a personal livewell once the farm buys the upgrade. The trawl rewards the sailor who starts the crossing. Keep backpack space free. The ship nets one catch per region per day, even if you switch drivers or return to port.
 
 ### Level 20
 

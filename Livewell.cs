@@ -69,7 +69,7 @@ internal sealed partial class Voyage
     private string AttractionOdds(PoolFish target)
     {
         var rod=PreviewRod;
-        if(Nearest(rod?.UpgradeLevel!=1)==3&&(BaitCost==0||Count(Bait)>0))return "Giant on the line";
+        if(GiantReady(rod)&&GiantWindow(depth))return "Giant on the line";
         double total=0,weight=0;
         foreach(var pick in Mix(rod,false))
         {

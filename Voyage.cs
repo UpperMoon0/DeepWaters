@@ -93,6 +93,7 @@ internal sealed partial class Voyage : IClickableMenu
     {
         if(target==View.Chart){destinationSite=Here.Area;aim=-1;firstFish=0;draggingList=false;}
         draggingDepth=false;
+        echoes.Clear();
         fitting=-1;
         view=target;
         ObserveMenu();
@@ -171,6 +172,7 @@ internal sealed partial class Voyage : IClickableMenu
         ResetDrift();
         var site=sites[destination];
         index=destination;
+        trackedLane=-1;
         // The release bonus belongs to the last catch in the departed region.
         last=-1;
         releaseXp=0;
@@ -196,7 +198,11 @@ internal sealed partial class Voyage : IClickableMenu
         if(accepted&&request is {Row:>=0}&&request.Row<Pool.Length)
         {
             var target=Pool[request.Row];
-            if(target.Active&&target.Depth<=MaxDepth)SelectDepth(target.Depth);
+            if(target.Active&&target.Depth<=MaxDepth)
+            {
+                SelectDepth(target.Depth);
+                trackedLane=FishingPools.Lane(request.Row);
+            }
         }
         bool toDeck=accepted&&request!.FromChart&&(Game1.activeClickableMenu==this||Context.IsPlayerFree);
         Go(View.Deck,result);
@@ -254,6 +260,7 @@ internal sealed partial class Voyage : IClickableMenu
         }
         if (view==View.Cast)
         {
+            if(sonarControls!=Has(3)){Layout();Actions();}
             int dir=(Held(SButton.S,SButton.Down,SButton.DPadDown)?1:0)-(Held(SButton.W,SButton.Up,SButton.DPadUp)?1:0);
             if(dir!=0)SelectDepth(depth+dir*dt*Floor*.47f);
         }

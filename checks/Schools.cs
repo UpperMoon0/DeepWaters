@@ -18,7 +18,8 @@ internal sealed partial class Voyage
             return;
         }
         beforeShoal=Here;
-        sites[index]=Here with {School=1};
+        trackedLane=1;
+        sites[index]=Here with {School=1,Current=2};
     }
     internal Rectangle PartsPanel()=>R(28,78,450,196);
     internal Rectangle SchoolPanel()=>R(730,FishListTop,329,FishRowPitch+FishRowHeight);
@@ -127,8 +128,13 @@ internal sealed partial class Voyage
                     ResetDrift();
                     rod.bobber.Set(new Vector2(24,24)*64);
                     depth=267;
+                    trackedLane=2;
+                    var prediction=Scan(rod);
+                    if(Math.Abs(prediction.Steady-Chance())>1e-9)throw new Exception("Steady forecast mismatch");
                     steady+=Chance();
                     for(int t=0;t<140;t++)MoveFloat(rod,Current,1,0,.05f);
+                    if(Math.Abs(prediction.Drift-Chance())>1e-9||Math.Abs(LiveChance(rod)-Chance())>1e-9)
+                        throw new Exception("Drift forecast mismatch");
                     drift+=Chance();
                     depth=300;
                     deeper+=Chance();
@@ -187,6 +193,7 @@ internal sealed partial class Voyage
             fittings[lights]=priorLights;
             Game1.timeOfDay=oldTime;
             Game1.isRaining=rain;
+            trackedLane=-1;
             sites[index]=oldSite;
             depth=oldDepth;
             ResetDrift();

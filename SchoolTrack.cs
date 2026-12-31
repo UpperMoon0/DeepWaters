@@ -15,7 +15,9 @@ internal sealed class SchoolTrack
     internal float Error=>Pull-Center;
     internal double Accuracy=>count==0?1:Math.Clamp(total/count,0,1);
     // Share of bites drawn from the usual pool. The rest are local bycatch.
-    internal double TargetShare=>.26+.74*Math.Pow(Accuracy,1.3);
+    internal const double MinimumShare=.26;
+    internal double TargetShare=>MinimumShare+(1-MinimumShare)*Math.Pow(Accuracy,1.3);
+    internal static int Limit(int strength)=>strength*36;
 
     internal void Reset()
     {
@@ -32,7 +34,7 @@ internal sealed class SchoolTrack
         // Mirror the school with the flow. Holding past the band overshoots it.
         Center=direction*8f*(float)Math.Sin(elapsed*1.2);
         float speed=direction*strength*9+steer*88;
-        Pull=Math.Clamp(Pull+speed*dt,-strength*36,strength*36);
+        Pull=Math.Clamp(Pull+speed*dt,-Limit(strength),Limit(strength));
         remainder+=dt;
         if(remainder<SampleSeconds)return;
         remainder-=SampleSeconds;

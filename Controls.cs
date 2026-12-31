@@ -67,6 +67,13 @@ internal sealed partial class Voyage
             case View.Cast:
                 Add(710,396,190,Player.Items.Any(i=>i is StardewValley.Tools.FishingRod)?"Fish on deck":"Go to deck",FishFromDeck);
                 Add(710,450,190,"Back",Back);
+                sonarControls=Has(3);
+                if(sonarControls)
+                {
+                    Add(38,527,54,"Prev",()=>CycleTarget(-1));
+                    Add(329,527,54,"Next",()=>CycleTarget(1));
+                    Add(720,527,180,"Set best",SetBest);
+                }
                 break;
             case View.Release:
                 Add(245,360,215,"Keep",Back);
@@ -178,6 +185,11 @@ internal sealed partial class Voyage
         }
         for (int i=0;i<commands.Count;i++)
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
+        if(view==View.Cast&&Has(3))
+        {
+            foreach(var echo in echoes)
+                if(echo.Bounds.Contains(p)&&CanScan(echo.Lane)){trackedLane=echo.Lane;return;}
+        }
         if(view==View.Cast&&new Rectangle(34,94,640,390).Contains(p))
         {
             draggingDepth=true;
@@ -212,6 +224,11 @@ internal sealed partial class Voyage
                 case Keys.Enter: case Keys.Space: ConfirmCourse();return;
             }
         }
+        if(view==View.Cast&&Has(3))
+        {
+            if(key==Keys.Q||key==Keys.E){CycleTarget(key==Keys.Q?-1:1);return;}
+            if(key==Keys.X){SetBest();return;}
+        }
         if(key==Keys.Left&&Navigate(-1,0)||key==Keys.Right&&Navigate(1,0)
             ||key==Keys.Up&&Navigate(0,-1)||key==Keys.Down&&Navigate(0,1))return;
         if (key==Keys.Escape) Back();
@@ -231,6 +248,16 @@ internal sealed partial class Voyage
                 case Buttons.DPadDown: StepFish(1);return;
                 case Buttons.A: ConfirmCourse();return;
                 case Buttons.Y: Ashore();return;
+            }
+        }
+        if(view==View.Cast)
+        {
+            if(button is Buttons.DPadUp or Buttons.DPadDown)return; // held depth, not focus
+            if(Has(3))
+            {
+                if(button is Buttons.LeftShoulder or Buttons.RightShoulder)
+                {CycleTarget(button==Buttons.LeftShoulder?-1:1);return;}
+                if(button==Buttons.X){SetBest();return;}
             }
         }
         if(button==Buttons.DPadLeft&&Navigate(-1,0)||button==Buttons.DPadRight&&Navigate(1,0)

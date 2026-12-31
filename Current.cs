@@ -17,7 +17,8 @@ internal sealed partial class Voyage
     private static string Flow(Site site,int current)=>current==0?"Calm":
         (current==1?"Steady":current==2?"Strong":"Storm")+(Direction(site)>0?" right":" left");
     // The line rises as horizontal tension builds. The selected depth is never overwritten.
-    private float WorkingDepth=>depth*(1-.12f*Math.Min(1,Math.Abs(schoolTrack.Pull)/112f));
+    private static float LiftedDepth(float setting,float pull)=>setting*(1-.12f*Math.Min(1,Math.Abs(pull)/112f));
+    private float WorkingDepth=>LiftedDepth(depth,schoolTrack.Pull);
     internal void ResetDrift()
     {
         drifting=null;

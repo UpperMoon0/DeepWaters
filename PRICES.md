@@ -14,6 +14,25 @@ These are model estimates using the regular depth weights at Fishing 20, with ne
 
 For comparison, ordinary shipping pays 100g for Tuna, 200g for Sturgeon, 250g for Super Cucumber, 500g for Blobfish and 700g for Lava Eel. A smoker consumes coal and doubles the base fish value while keeping quality. The Ship Bin trades that additional processing income for immediate payment at port.
 
+## Shipyard budget
+
+Fittings are optional, shared across the farm, and paid for once. You can buy them in any order when the farm reaches the required Fishing level. Existing fittings remain installed.
+
+| Fitting | Fishing | Gold |
+|---|---:|---:|
+| Bronze propeller | 11 | 15,000g |
+| Keel plates | 12 | 25,000g |
+| Livewell | 13 | 40,000g |
+| Sonar | 14 | 65,000g |
+| Trawl | 16 | 15,000g |
+| Winch | 17 | 140,000g |
+| Lights | 18 | 200,000g |
+| **All fittings** | | **500,000g** |
+
+The trawl is a low-cost utility net, not a requirement for the winch or lights. Building the boat itself costs another 25,000g plus materials. For scale, the full set of fittings costs as much gold as a [Water Obelisk](https://stardewvalleywiki.com/Water_Obelisk), without the obelisk's material costs.
+
+At the modeled Abyss rate above, 20 normal-quality catches earn about 10,800g in the Ship Bin. At the other extreme, an Angler selling 20 iridium-quality Vault Lobsters would earn 42,000g. These examples are gross sales, not guaranteed hauls.
+
 ## No profession
 
 | Species | Normal | Silver | Gold | Iridium |

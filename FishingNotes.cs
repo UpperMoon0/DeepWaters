@@ -110,8 +110,8 @@ public sealed partial class ModEntry
             ("guide","Select any species, even one you do not own."),("targets","Compare targets and their preferred depths."));
         Add(13,"young","Raising young","Keep a pair in the livewell.","Sleep aboard for three nights, or one as a Naturalist. Only one young fish waits at a time.",
             ("+grow","Nights on land do not count."),("+ready","Take the young fish before removing the pair."),("+stock","Leave both parents to raise another."));
-        Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The bars show the top bites at this depth with steady aim.",
-            ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
+        Add(14,"sonar","Sonar",yard,"Pick a fish or use Q/E or LB/RB. The green brackets mark its best depths. Watch live odds as you cast.",
+            ("devices","Fit sonar at the shipyard."),("odds","Top three bite chances assume steady aim."),("compare","X sets the best depth. Compare full drift."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
         Add(16,"trawl","Trawl net",yard,"The sailor at the helm gets a Spray Minnow. Once per ship, region and day. Keep a slot free.",

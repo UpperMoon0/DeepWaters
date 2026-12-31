@@ -364,6 +364,7 @@ public sealed partial class ModEntry
                 Send("veto",item:cancelled);
                 if(Trip.Course==null)throw new Exception("Stale veto cancelled a new route");
                 firstCountdown=Environment.TickCount64;
+                Game1.MasterPlayer.modData[Sea.Key+"part3"]="1";
                 stage[0]=63;return;
             }
             if(i==0&&stage[0]==63&&Trip.Area==0)
@@ -390,6 +391,7 @@ public sealed partial class ModEntry
                     throw new Exception($"Initial navigator chart aim lost: {Active.Value.TestDepth}");
                 if(i==1&&Active.Value.TestDepth!=8)
                     throw new Exception("Navigator aim was incorrectly applied to another sailor");
+                Active.Value.CheckCrewSonar();
                 crewTracks[i]=Active.Value.TestTrack;
                 if(crewTracks[1-i]!=null)
                 {

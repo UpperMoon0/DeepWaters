@@ -220,7 +220,11 @@ internal sealed partial class Voyage
     {
         if(aim<0||index!=DestinationArea)return;
         var fish=Pool[aim];
-        if(fish.Active&&fish.Depth<=MaxDepth)SelectDepth(fish.Depth);
+        if(fish.Active&&fish.Depth<=MaxDepth)
+        {
+            trackedLane=FishingPools.Lane(aim);
+            SelectDepth(fish.Depth);
+        }
     }
     private Texture2D? chartSymbols;
     private Texture2D[]? landmarkArt;

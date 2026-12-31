@@ -26,7 +26,8 @@ internal sealed partial class Voyage
             Fill(x-11,y-3,23,6,color);
             for(int i=0;i<5;i++)Fill(x+sign*(10-2*i)-2,y-2-2*i,5,4+4*i,color);
         }
-        var panel=Rect(0,0,504,track?141:72);
+        bool forecast=cast&&Has(3);
+        var panel=Rect(0,0,504,(track?141:72)+(forecast?34:0));
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
         chartSymbols??=helper.ModContent.Load<Texture2D>("assets/map-symbols.png");
         b.Draw(chartSymbols,Rect(21,17,36,36),new Rectangle(32,0,16,16),Color.White);
@@ -43,6 +44,12 @@ internal sealed partial class Voyage
         b.Draw(chartSymbols,Rect(320,17,36,36),new Rectangle(16,0,16,16),Color.White);
         Label(force switch{0=>"Calm",1=>"Steady",2=>"Strong",_=>"Storm"},363,22,81,Paper);
         if(force>0)Arrow(466,35,dir,Ink);
+        if(forecast)
+        {
+            int y=track?121:52;
+            Label(LaneName(Tracked),25,y,216,Paper);
+            Label($"Bite now: {Percent(LiveChance(drifting!))}",254,y,222,Aqua);
+        }
         if(!track)return;
 
         int center=150+(int)Math.Round(schoolTrack.Center);

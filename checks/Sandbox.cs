@@ -437,7 +437,10 @@ public sealed partial class ModEntry
                 if(step==121){trip!.CheckTank(1);capture="Pairs";wait=5;step=122;return;}
                 if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
                 if(step==108){trip!.PreviewShoal(false);capture=trip.CheckDrag(true);step=109;wait=5;return;}
-                if(step==109){trip!.PreviewShoal(true);capture=trip.CheckDrag(false);step=110;wait=5;return;}
+                if(step==109){trip!.ClickSonar();capture="Target";step=509;wait=5;return;}
+                if(step==509){trip!.PreviewShoal(true);capture=trip.CheckDrag(false);step=110;wait=5;return;}
+                if(step==110){trip!.PreviewBasic(true);capture="Basic";step=510;wait=5;return;}
+                if(step==510){trip!.PreviewBasic(false);step=110;}
                 if(step==110&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-lessons")))step=200;
                 if(step>=200)
                 {
@@ -878,7 +881,7 @@ public sealed partial class ModEntry
             if(rt.Width>=536)
             {
                 string key=capture=="Centered"?"center":capture.ToLowerInvariant();
-                SavePanel(rt,new Rectangle(16,90,504,141),"note-"+key);
+                SavePanel(rt,new Rectangle(16,90,504,175),"note-"+key);
             }
             capture=null;
         };
@@ -921,11 +924,12 @@ public sealed partial class ModEntry
                     SavePanel(rt,trip.SailPanel(),"lesson-sail");
                 }
                 if(capture=="Surface"&&trip!=null)SavePanel(rt,trip.DepthPanel(),"lesson-depth");
-                if(capture=="Fitting"&&trip!=null)SavePanel(rt,trip.PartsPanel(),"lesson-parts");
+                if(trip!=null)
+                    foreach(var (rect,name) in trip.SonarPanels(capture))SavePanel(rt,rect,"lesson-"+name);
                 // Capture only the lesson panel from the 1920x1080 test viewport.
-                if(capture is "Careers" or "Giant")
+                if(capture=="Careers")
                 {
-                    var region=capture=="Careers"?new Rectangle(705,444,614,198):new Rectangle(350,455,879,363);
+                    var region=new Rectangle(705,444,614,198);
                     var pixels=new Color[region.Width*region.Height];
                     rt.GetData(0,region,pixels,0,pixels.Length);
                     using var panel=new Texture2D(d,region.Width,region.Height);
@@ -1041,23 +1045,33 @@ internal sealed partial class Voyage
         Player.experiencePoints[1]=87500;
         ModEntry.RefreshFarmRankFixture();
         Check(ModEntry.FarmRank==20,"shared rank promoted from real farmer XP");
-        Player.Money=50000;
+        int budget=Sea.Parts.Sum(p=>p.Cost);
+        Check(budget==500_000,"full ship fitting cost");
+        Player.Money=budget;
         CheckDailySchools();
         int baseFare=Energy(4);
         var rough=new Site(0,2,0,false,0);
         int baseCurrent=CurrentAt(rough);
         Check(baseFare==220&&baseCurrent>=2,"standard equipment");
-        for(int i=0;i<7;i++)
+        for(int i=0;i<Sea.Parts.Length;i++)
         {
             int cash=Player.Money;
+            var part=Sea.Parts[i];
+            Player.Money=part.Cost-1;
+            Go(View.Yard);
+            Check(!commands[i].Enabled,"insufficient funds: "+part.Name);
+            ModEntry.Send("buy",i);
+            Check(!Has(i)&&Player.Money==part.Cost-1,"host rejected underfunded purchase: "+part.Name);
+            Player.Money=cash;
             Go(View.Yard);
             selected=i;
             Accept();
-            Check(Player.Money==cash&&commands[selected].Label.StartsWith("Install "),"preview before spending");
+            Check(Player.Money==cash&&commands[selected].Label==$"Install {part.Name}   {part.Cost:N0}g","preview before spending");
             Accept();
-            Buy(i);
-            Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
+            ModEntry.Send("buy",i);
+            Check(Has(i)&&cash-Player.Money==part.Cost,"single charge: "+part.Name);
         }
+        Check(Player.Money==0,"all fittings installed for the exact budget");
         Go(View.Deck);
         Check(Energy(4)==130&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
         float startingEnergy=Player.Stamina;
@@ -1083,6 +1097,7 @@ internal sealed partial class Voyage
         SyncSite(ModEntry.Trip.Area);
         Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
         CheckSchoolOdds();
+        CheckSonar(rod);
         // Passive observation from the pier does not reveal an anchored
         // region; the accepted navigator crossing does.
         Player.currentLocation=Game1.getLocationFromName("Beach");
@@ -1311,12 +1326,12 @@ internal sealed partial class Voyage
                 commands.Single(c=>c.Label=="Track wake").Run();OpenChart();PickRegion(4);return "Clue";
             case 9: Write("salvage","");Visit(4);return "Wreck";
             case 10: Rescue();Go(View.Log);page=1;return "Medal";
-            case 11: depth=285;Go(View.Cast);return "Giant";
+            case 11: depth=285;trackedLane=3;Go(View.Cast);return "Giant";
             case 12: Visit(0);Go(View.Tank);return "Minnow";
             case 13: ReturnPair();Give(1);Give(1);commands[1].Run();Tank();return "Mullet";
             case 14: Visit(1);ReturnPair();pairIndex=0;Tank();return "Reef";
             case 15: Player.modData["NsTut.ValleySkills/Fishing/15"]="biology";Go(View.Career);return "Biology";
-            case 16: Visit(2);depth=142;Go(View.Cast);return "Shelf";
+            case 16: Visit(2);trackedLane=6;depth=142;Go(View.Cast);return "Shelf";
             case 17: Visit(3);depth=88;Go(View.Cast);return "Night";
             case 18: Visit(4);depth=267;Go(View.Cast);return "Deep";
             case 19: Visit(0);Go(View.Deck);commands.Single(c=>c.Label.StartsWith("Boat motion")).Run();return "Still";
