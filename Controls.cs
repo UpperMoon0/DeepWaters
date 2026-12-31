@@ -10,6 +10,7 @@ internal sealed partial class Voyage
     private readonly List<Command> commands=new();
 
     private int fitting=-1;
+    private bool ReadyToInstall=>fitting>=0&&!ModEntry.TransferPending&&ModEntry.RefitBlocker(Player,fitting)==null;
     private static Rectangle YardSlot(int i)=>new(32+i%4*226,82+i/4*201,216,188);
     private void Actions()
     {
@@ -30,14 +31,14 @@ internal sealed partial class Voyage
                 Tile("Depth",Cast,!Departing);
                 Tile("Shipyard",()=>Go(View.Yard));
                 Tile("Field log",()=>Go(View.Log));
-                Tile("Livewell",()=>Go(View.Tank),Has(2)&&!Departing);
+                Tile("Livewell",()=>Go(View.Tank),Has(2));
                 Tile("Specialize",()=>Go(View.Career),Rank>=20);
-                commands.Add(new(new(28,552,222,62),Departing?"Leave pier":"Return to port",Ashore,Departing||ModEntry.AtHelm));
+                commands.Add(new(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.OnShip(Player)));
                 commands.Add(new(new(450,552,250,62),ModEntry.SteadyDeck?"Boat motion: Off":"Boat motion: Low",()=>{
                     ModEntry.SteadyDeck=!ModEntry.SteadyDeck;
                     Actions();
                 },true));
-                commands.Add(new(new(730,552,360,62),Departing?"Set course":Player.Items.Any(i=>i is StardewValley.Tools.FishingRod)?"Fish on deck":"Go to deck",Departing?OpenChart:FishFromDeck,true));
+                commands.Add(new(new(730,552,360,62),Player.Items.Any(i=>i is StardewValley.Tools.FishingRod)?"Fish on deck":"Go to deck",FishFromDeck,true));
                 void Extra(string title,Action run)=>Add(730,433+(commands.Count-9)*53,360,title,run);
                 if(last>=0 && Count(last)>0)Extra("Release one",()=>Go(View.Release));
                 if(!Departing&&Rank>=19 && Here.Wreck && Read("salvage")!=day.ToString())Extra("Salvage",Rescue);
@@ -52,12 +53,13 @@ internal sealed partial class Voyage
                 {
                     int part=i;
                     var gear=Sea.Parts[i];
-                    commands.Add(new(YardSlot(i),gear.Name,()=>{fitting=part;selected=7;Actions();},!Has(i)&&ModEntry.FarmRank>=gear.Rank&&Player.Money>=gear.Cost));
+                    commands.Add(new(YardSlot(i),gear.Name,()=>{
+                        fitting=part;selected=ReadyToInstall?7:part;Actions();
+                    },true));
                 }
-                if(fitting>=0&&commands[fitting].Enabled)
-                    Add(374,505,368,$"Install {Sea.Parts[fitting].Name}   {Sea.Parts[fitting].Cost:N0}g",()=>Buy(fitting));
-                else fitting=-1;
-                BackButton();
+                if(fitting>=0)
+                    Add(374,599,368,$"Install {Sea.Parts[fitting].Name}   {Sea.Parts[fitting].Cost:N0}g",()=>Buy(fitting),ReadyToInstall);
+                Add(780,599,144,"Back",Back);
                 break;
             case View.Log:
                 Add(36,505,156,page==0?"Next  >":"<  Previous",()=>{page=1-page;Actions();});
@@ -67,6 +69,13 @@ internal sealed partial class Voyage
             case View.Cast:
                 Add(710,396,190,Player.Items.Any(i=>i is StardewValley.Tools.FishingRod)?"Fish on deck":"Go to deck",FishFromDeck);
                 Add(710,450,190,"Back",Back);
+                sonarControls=Has(3);
+                if(sonarControls)
+                {
+                    Add(38,527,54,"Prev",()=>CycleTarget(-1));
+                    Add(329,527,54,"Next",()=>CycleTarget(1));
+                    Add(720,527,180,"Set best",SetBest);
+                }
                 break;
             case View.Release:
                 Add(245,360,215,"Keep",Back);
@@ -124,8 +133,7 @@ internal sealed partial class Voyage
     private void Back()
     {
         if(view==View.Guide){Go(guideFrom);return;}
-        if(view==View.Deck&&Departing){Ashore();return;}
-        if (view==View.Deck) {exitThisMenu();if(Game1.currentLocation.Name=="Beach")Game1.warpFarmer(ModEntry.Boat,24,18,2);}
+        if (view==View.Deck) {exitThisMenu();}
         else Go(View.Deck);
     }
     private void Move(int dir)
@@ -152,6 +160,11 @@ internal sealed partial class Voyage
             best=along+across*2;
         }
         selected=next;
+        if(view==View.Yard&&next<7&&fitting>=0&&fitting!=next)
+        {
+            fitting=-1;
+            Actions();
+        }
         if(view==View.Guide&&selected<15)guideFish=selected;
         var r=commands[next].Rect;
         var pt=R(r.X+10,r.Y+10,1,1).Location;
@@ -179,6 +192,11 @@ internal sealed partial class Voyage
         }
         for (int i=0;i<commands.Count;i++)
             if (commands[i].Rect.Contains(p)) { selected=i; Accept(); return; }
+        if(view==View.Cast&&Has(3))
+        {
+            foreach(var echo in echoes)
+                if(echo.Bounds.Contains(p)&&CanScan(echo.Lane)){trackedLane=echo.Lane;return;}
+        }
         if(view==View.Cast&&new Rectangle(34,94,640,390).Contains(p))
         {
             draggingDepth=true;
@@ -213,6 +231,11 @@ internal sealed partial class Voyage
                 case Keys.Enter: case Keys.Space: ConfirmCourse();return;
             }
         }
+        if(view==View.Cast&&Has(3))
+        {
+            if(key==Keys.Q||key==Keys.E){CycleTarget(key==Keys.Q?-1:1);return;}
+            if(key==Keys.X){SetBest();return;}
+        }
         if(key==Keys.Left&&Navigate(-1,0)||key==Keys.Right&&Navigate(1,0)
             ||key==Keys.Up&&Navigate(0,-1)||key==Keys.Down&&Navigate(0,1))return;
         if (key==Keys.Escape) Back();
@@ -232,6 +255,16 @@ internal sealed partial class Voyage
                 case Buttons.DPadDown: StepFish(1);return;
                 case Buttons.A: ConfirmCourse();return;
                 case Buttons.Y: Ashore();return;
+            }
+        }
+        if(view==View.Cast)
+        {
+            if(button is Buttons.DPadUp or Buttons.DPadDown)return; // held depth, not focus
+            if(Has(3))
+            {
+                if(button is Buttons.LeftShoulder or Buttons.RightShoulder)
+                {CycleTarget(button==Buttons.LeftShoulder?-1:1);return;}
+                if(button==Buttons.X){SetBest();return;}
             }
         }
         if(button==Buttons.DPadLeft&&Navigate(-1,0)||button==Buttons.DPadRight&&Navigate(1,0)

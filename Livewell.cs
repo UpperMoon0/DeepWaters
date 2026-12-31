@@ -12,21 +12,24 @@ internal sealed partial class Voyage
         int.TryParse(Read("spawn"),out int old)?Math.Clamp(old-day,0,Cycle):Cycle;
     private bool Attracting=>Has(2)&&Pair>=0&&Read("chum")!="off";
 
-    // Each player owns their livewell stock. Only nights on an active voyage count.
+    // Each player owns their livewell stock. Only nights aboard count, including port.
     internal static void LivewellMorning()
     {
         var data=Game1.player.modData;
         if(!data.TryGetValue(Sea.Key+"pair",out var pair)||string.IsNullOrEmpty(pair))return;
         int today=(int)Game1.stats.DaysPlayed;
         if(data.TryGetValue(Sea.Key+"wellMorning",out var last)&&last==today.ToString())return;
-        bool offshore=ModEntry.Trip.Area>=0&&ModEntry.Trip.Includes(Game1.player.UniqueMultiplayerID);
+        var trip=ModEntry.Trip;
+        long id=Game1.player.UniqueMultiplayerID;
+        bool overnightAboard=trip.Includes(id)&&(trip.Area>=0||
+            trip.PortLobby&&(!trip.Embarking.Contains(id)||trip.Resuming.Contains(id)));
         data.TryGetValue(Sea.Key+"specialty",out var specialty);
         if(data.TryGetValue(Sea.Key+"nights",out var raw)&&int.TryParse(raw,out int remaining))
         {
-            if(offshore)data[Sea.Key+"nights"]=AfterNight(remaining,specialty).ToString();
+            if(overnightAboard)data[Sea.Key+"nights"]=AfterNight(remaining,specialty).ToString();
         }
         else if(data.TryGetValue(Sea.Key+"spawn",out var old)&&int.TryParse(old,out int due))
-            data[Sea.Key+"nights"]=offshore?AfterNight(due-today+1,specialty).ToString():Math.Clamp(due-today,0,BreedingCycle(specialty)).ToString();
+            data[Sea.Key+"nights"]=overnightAboard?AfterNight(due-today+1,specialty).ToString():Math.Clamp(due-today,0,BreedingCycle(specialty)).ToString();
         data[Sea.Key+"wellMorning"]=today.ToString();
     }
 
@@ -65,8 +68,8 @@ internal sealed partial class Voyage
 
     private string AttractionOdds(PoolFish target)
     {
-        var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();
-        if(Nearest(rod?.UpgradeLevel!=1)==3&&(BaitCost==0||Count(Bait)>0))return "Giant on the line";
+        var rod=PreviewRod;
+        if(GiantReady(rod)&&GiantWindow(depth))return "Giant on the line";
         double total=0,weight=0;
         foreach(var pick in Mix(rod,false))
         {
@@ -79,7 +82,7 @@ internal sealed partial class Voyage
 
     private void Tank()
     {
-        if(Departing||!ModEntry.AtSea(Player)||!Has(2))return;
+        if(!ModEntry.OnShip(Player)||!Has(2))return;
         int id=Pair;
         if(id<0)
         {
@@ -109,7 +112,7 @@ internal sealed partial class Voyage
 
     private void ReturnPair()
     {
-        if(Departing||!ModEntry.AtSea(Player)||Pair<0)return;
+        if(!ModEntry.OnShip(Player)||Pair<0)return;
         if(NightsLeft==0){notice="Collect the young fish first.";return;}
         var grades=Read("broodQuality").Split(',').Select(s=>int.TryParse(s,out int q)?q:0).ToArray();
         // Older saves stored only a species, so their pair has normal quality.

@@ -164,7 +164,7 @@ internal sealed class ShipBinMenu : IClickableMenu
         var bin=ItemRegistry.GetDataOrErrorItem("(F)NsTut_DeepWaters_ShipBin");
         b.Draw(bin.GetTexture(),R(34,15,70,70),bin.GetSourceRect(),Color.White);
         Text("Ship Bin",116,33,176,1.3f);
-        Text("Sell on return",288,21,290);
+        Text("Sells on return or last exit",288,21,328);
         Text("+25% on all fish",288,49,310,1,Color.DarkGreen);
         Text($"{lots.Sum(l=>l.Count*l.Price):N0}g",630,33,200,1.25f,Color.DarkGreen);
         Text("Backpack",39,375,195,1.12f);
@@ -191,7 +191,7 @@ internal sealed class ShipBinMenu : IClickableMenu
             {
                 int price=pack?ModEntry.PortPrice((StardewValley.Object)item,Game1.player.UniqueMultiplayerID):lots[slot].Price;
                 tip=$"{item.DisplayName}   x{item.Stack}\n{(pack?"Deposit":"Retrieve")}   {item.Stack*price:N0}g";
-                if(pack)tip+="\nIncludes 25% Ship Bin bonus";
+                if(pack)tip+="\nIncludes 25% Ship Bin bonus\nSells on return or when the last sailor leaves.";
             }
         }
         for(int i=0;i<Visible*Columns;i++)DrawCell(i,false);

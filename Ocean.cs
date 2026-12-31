@@ -20,6 +20,7 @@ public sealed partial class ModEntry
     private void InstallOcean()
     {
         ocean=this;
+        InstallPortMusic();
         new Harmony(ModManifest.UniqueID).Patch(AccessTools.Method(typeof(Game1),nameof(Game1.DrawWorld)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(BeginSwell)),
             finalizer:new HarmonyMethod(typeof(ModEntry),nameof(EndSwell)));
@@ -39,6 +40,7 @@ public sealed partial class ModEntry
             windowLight?.Dispose();
             windowLight=null;
             muted=false;
+            dockBackdropWarning=false;
         };
     }
     private void StopSeaSound()
@@ -54,7 +56,7 @@ public sealed partial class ModEntry
     private void UpdateSeaSound()
     {
         if(muted || Context.ScreenId!=0)return;
-        if(!Context.IsWorldReady || (Game1.currentLocation?.Name!=Boat && !(Context.IsSplitScreen && Game1.getOnlineFarmers().Any(f=>f.IsLocalPlayer && f.currentLocation?.Name==Boat))))
+        if(!Context.IsWorldReady || Docked || (Game1.currentLocation?.Name!=Boat && !(Context.IsSplitScreen && Game1.getOnlineFarmers().Any(f=>f.IsLocalPlayer && f.currentLocation?.Name==Boat))))
         {
             if(loop!=null) StopSeaSound();
             return;
@@ -103,15 +105,70 @@ public sealed partial class ModEntry
     }
     private static void AfterWater(GameLocation __instance,SpriteBatch __0)
     {
-        if(__instance.Name==Boat) ocean?.DrawSea(__0);
+        if(!Context.IsWorldReady||__instance!=Game1.currentLocation)return;
+        if(__instance.Name==Boat)ocean?.DrawSea(__0);
+        else if(__instance.Name=="Beach")ocean?.DrawMooring(__0);
     }
     internal static Rectangle SurfaceFrame()
     {
         int frame=(int)(Game1.currentGameTime.TotalGameTime.TotalSeconds*12%40);
         return new Rectangle(frame%5*576,frame/5*336,576,336);
     }
+    private bool dockBackdropWarning;
+    private void DrawDockBackdrop(SpriteBatch b,Vector2 offset)
+    {
+        var beach=Game1.getLocationFromName("Beach");
+        if(beach?.Map==null)return;
+        // Translate the camera, not the Beach map. Use the game's actual
+        // seasonal layers, animated water, coastline masks and water color.
+        var portView=Game1.viewport;
+        portView.X+=(Berth.X-17)*64;
+        portView.Y+=(Berth.Y-13)*64;
+        void Layer(xTile.Layers.Layer layer)=>layer.Draw(Game1.mapDisplayDevice,portView,
+            xTile.Dimensions.Location.Origin,false,4,-1f);
+        var camera=Game1.viewport;
+        var phase=(beach.waterAnimationIndex,beach.waterPosition,beach.waterTileFlip);
+        try
+        {
+            foreach(var layer in beach.backgroundLayers)Layer(layer.Key);
+            // The Beach may be idle while everyone is aboard. Borrow the
+            // deck's vanilla water clock for this draw only, never a net field.
+            if(!beach.farmers.Any(f=>f.IsLocalPlayer))
+            {
+                var deck=Game1.currentLocation;
+                beach.waterAnimationIndex=deck.waterAnimationIndex;
+                beach.waterPosition=deck.waterPosition;
+                beach.waterTileFlip=deck.waterTileFlip;
+            }
+            Game1.viewport=portView;
+            beach.drawWater(b);
+            Game1.viewport=camera;
+            foreach(var layer in beach.buildingLayers)Layer(layer.Key);
+            foreach(var layer in beach.frontLayers)Layer(layer.Key);
+            foreach(var layer in beach.alwaysFrontLayers)Layer(layer.Key);
+        }
+        catch(Exception ex)
+        {
+            if(!dockBackdropWarning){Monitor.Log("Dock backdrop unavailable: "+ex.Message,LogLevel.Warn);dockBackdropWarning=true;}
+            var deck=Helper.ModContent.Load<Texture2D>("assets/deck.png");
+            for(int x=0;x<17;x++)
+                b.Draw(deck,new Rectangle((int)offset.X+x*64,(int)offset.Y+18*64,64,64),new Rectangle(96,64,16,16),Color.White);
+        }
+        finally
+        {
+            Game1.viewport=camera;
+            (beach.waterAnimationIndex,beach.waterPosition,beach.waterTileFlip)=phase;
+        }
+    }
     private void DrawSea(SpriteBatch b)
     {
+        if(Docked)
+        {
+            var portOffset=Game1.GlobalToLocal(Game1.viewport,Vector2.Zero);
+            DrawDockBackdrop(b,portOffset);
+            DrawBerthedShip(b,portOffset+new Vector2(17*64,13*64));
+            return;
+        }
         surface??=Helper.ModContent.Load<Texture2D>("assets/surface.png");
         details??=Helper.ModContent.Load<Texture2D>("assets/swell.png");
         hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png");

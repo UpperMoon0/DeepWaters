@@ -26,7 +26,7 @@ public sealed partial class ModEntry
         if(IsPier()&&Near(Gangway))
         {
             Learn("pier");
-            if(Stage>0||Pending||Built||Steps[0].Parts.Any(p=>ReadBuild(p.Id)>0))Learn("build");
+            if(Started||Built)Learn("build");
             if(Built)Learn("board");
         }
         if(rank>=15)Learn("branch");
@@ -64,45 +64,45 @@ public sealed partial class ModEntry
             ("letter1","Check the time and location in the letter."),("pier","Willy also points you to the anchor sign."));
         Add(10,"pier","Willy's pier",pier,"Use the anchor sign east of the shop. Any farmer reaching Fishing 10 unlocks construction for the entire farm. Everyone can contribute to the same boat.",
             ("pier","Face the sign beside the lamp."),("donate","Donate what you have. Partial payments stay."),("materials","The green amount shows what you can add."));
-        Add(10,"build","Building Tidefin","Contribute materials or visit a working berth.","Finish each delivery and sleep. The next stage appears in the morning.",
-            ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin next. Bring wood, refined quartz and gold."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay 25,000g for final assembly."));
+        Add(10,"build","Building Tidefin","Contribute materials or visit a working berth.","New builds take ten nights. Stock the next phase while work continues. Pay all four to see launch day.",
+            ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin: deliver the materials on the sign."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay the remaining gold to finish the ship."));
         Add(11,"board","Boarding","Visit the completed ship.","Once the boat is built, any player can board and travel. Bring a rod only if you want to fish. Keep the berth clear. The pier closes during festivals and the Night Market.",
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
-        Add(11,"chart","Sea chart",helm,"Choose a region, then a fish. The captain spends energy based on distance. Returning is free.",
+        Add(11,"chart","Sea chart",helm,"Deeper regions cost more. Only the player who sets sail pays. Departing costs 40 extra. Returning is free.",
             ("map","Pick a flag or use the left and right keys."),("aim","Select a fish to set the depth on arrival."),("sail","Check the bolt for energy cost, then sail."));
-        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. The first active crew member leads the trip; the ship returns automatically when no crew remains.",
+        Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. Anyone can steer. Cancel within 10 seconds with N or L3. The empty ship returns home.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
-            ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
-        Add(11,"hazards","Reeling hazards","Encounter a hazard while reeling offshore.","Move the green bar off the marked row. Harder fish can bring several hazards in a row.",
+            ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Bright center: full speed. Pale edges: 35%."));
+        Add(11,"hazards","Reeling hazards","Encounter a hazard while reeling offshore.","Only the bright center triggers hazards. Move it off the marker. The pale edges still reel at 35% speed.",
             ("mine","Leave the mine to cool it. A full fuse ends the catch."),
             ("jelly","The jelly slows your catch while covered."),
             ("vortex","The whirlpool pulls your bar toward the middle."));
         Add(11,"motion","Boat motion","Open the ship menu at sea.","The boat rolls with the waves. You can steady it for yourself without changing anyone else's view.",
             ("deck","The waves move the deck and the hull."),("motion","Set Boat motion to Off at the bottom of the menu."));
-        Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold shows the best bet. Other fish can still bite.",
-            ("depth","The brass pointers mark your chosen depth."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish below the ship to set depth."));
-        Add(11,"current","Ocean currents","Cast into moving water at sea.","The top arrow shows the pull. Follow the lower arrow to bring your lure back down.",
-            ("+west","Pulled left? Hold D or right on the D-pad."),("+east","Pulled right? Hold A or left on the D-pad."),("+center","Keep the float inside the green stripe."));
-        Add(11,"habitat","Reading schools","Inspect the regional catch list.","Seasons, rain and time change the pool. A daily school gets a boost. Matching targeted bait increases its fish's weight sixfold.",
-            ("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."),("school","Compare preferred depths before casting."));
+        Add(11,"depth","Line depth",line,"Drag the lure or use W and S. Gold assumes steady aim. Other fish can still bite.",
+            ("depth","Today's school swims in a group. Hover for details."),("bottom","Lower the lure to favor deeper swimmers."),("school","Or pick a fish on the chart to set depth."));
+        Add(11,"current","Ocean currents","Cast into moving water at sea.","Follow the green band. Low aim over the last 3 seconds favors common fish, even with bait.",
+            ("+west","Tap D, Right or D-pad right to move right."),("+east","Tap A, Left or D-pad left to move left."),("+center","Watch your aim. Holding can overshoot."));
+        Add(11,"habitat","Reading schools","Inspect the regional catch list.","Today's school gets +22% weight if eligible. Gold marks the best odds. Matching bait gives 6x weight.",
+            ("+school","Hover over the blue school icon for details."),("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."));
         Add(11,"log","Catch research","Land an offshore species.","First discoveries earn extra Fishing XP. Use Field log to revisit your discoveries.",
             ("menu","Open Field log from the ship menu."),("logged","A recorded catch shows its name and home depth."));
         Add(11,"release","Release a catch","Land an offshore species.","Before your next catch or departure, return one matching fish for 20% more research XP.",
             ("caught","Choose Release one while you have the fish."),("choice","Check the XP reward, then keep or release."));
         Add(11,"cabin","Cabin and helm",cabin,"Enter under the cabin lantern. The model ship opens navigation. The helm stays in place.",
             ("deck","Use the wheelhouse door on the left."),("helm","Use the table with the model ship."),("door","Walk south to return to the deck."));
-        Add(11,"sleep","Sleeping at sea",cabin,"Use the bed to sleep aboard. In co-op everyone must finish the day. Packed fish stay aboard overnight.",
-            ("bed","Use the bunk on the left and confirm sleep."),("helm","Resume the trip from the cabin next morning."));
+        Add(11,"sleep","Sleeping at sea",cabin,"Wake in the same waters. Each night offshore cuts sailing costs by 10%, up to 30% until port.",
+            ("bed","Use the bunk. All players must end the day."),("helm","Keep your cargo. No new launch fee."));
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
             ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
-        Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
-            ("hold","Check the total before heading home."),("port","Finish fishing. The captain confirms return."),("report","Only crew see the report. Split wallets pay by owner."));
-        Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",
-            ("parts","The propeller halves the energy fare."),("install","Confirm the selected fitting to spend gold."),("check","Green checks mean installed for everyone."));
+        Add(11,"sale","Selling at port","Pack a fish for sale.","Fish lock in +25% when packed. They sell on return or when the last sailor leaves, even in port.",
+            ("hold","Check the total before heading home."),("port","All aboard agree to return with Y or R3."),("report","Only crew see the report. Split wallets pay by owner."));
+        Add(11,"gear","Shipyard",yard,"Bring gold and materials aboard in port. You can fish and sleep, but nobody sails until work ends.",
+            ("parts","Half sailing energy, not the launch fee."),("refit","Confirm materials, price and time in port."),("check","Green checks mean installed for everyone."));
         Add(12,"keel","Keel plates",yard,"At Fishing 12 your line reaches 40 m. Keel plates soften the current by one step.",
             ("install","Select keel plates and confirm the price."),("+center","Less drift makes it easier to stay centered."));
-        Add(13,"pair","Stock a pair",tank,"Install a livewell. Pick two matching regular offshore fish. Lower grades go in first.",
+        Add(13,"pair","Stock a pair",tank,"Fit a livewell at port. Pick two matching regular offshore fish. Lower grades go in first.",
             ("+pairs","Choose a bright slot with at least two fish."),("+put","Check the species and put both fish in."),("+stock","Both remain aboard when you sell cargo."));
         Add(13,"lure","Predator lures","Stock a pair or open the lure guide.","Compare the bite chances with the lure off and on. The parents stay safe. Conditions change the target.",
             ("minnow","Coastal minnows draw Halibut at 33 m."),("mullet","Before 2 pm, mullet draw Flounder at 24 m."),("reef","On the reef, minnows draw Mosaic Ray at 35 m."));
@@ -110,13 +110,13 @@ public sealed partial class ModEntry
             ("guide","Select any species, even one you do not own."),("targets","Compare targets and their preferred depths."));
         Add(13,"young","Raising young","Keep a pair in the livewell.","Sleep aboard for three nights, or one as a Naturalist. Only one young fish waits at a time.",
             ("+grow","Nights on land do not count."),("+ready","Take the young fish before removing the pair."),("+stock","Leave both parents to raise another."));
-        Add(14,"sonar","Sonar",yard,"Sonar identifies fish on the sounder. The three bars show the most likely bites at this depth.",
-            ("devices","Fit sonar at the shipyard."),("odds","Check the leading fish near the surface."),("compare","Compare the same pool at 40 m."));
+        Add(14,"sonar","Sonar",yard,"Pick a fish or use Q/E or LB/RB. The green brackets mark its best depths. Watch live odds as you cast.",
+            ("devices","Fit sonar at the shipyard."),("odds","Top three bite chances assume steady aim."),("compare","X sets the best depth. Compare full drift."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
-        Add(16,"trawl","Trawl net",yard,"A trawl nets a Spray Minnow on the captain's first arrival in each region per day. Keep backpack space free.",
-            ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
-        Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the green bar by 12 pixels. It also reveals a deep school.",
+        Add(16,"trawl","Trawl net",yard,"One local catch per region daily goes straight into the ship bin. Eligible schools give a pair. Captain doubles the haul.",
+            ("deepgear","Fit the trawl at Fishing 16."),("trawl","Check the net preview for a school bonus."),("+pairs","Withdraw matching offshore pairs from the ship bin to breed."));
+        Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the safe edges. It also reveals a deep school.",
             ("deepgear","Fit the winch at Fishing 17."),("shelf","Try 142 m in Open Ocean."),("reel","The wider bar helps on difficult catches."));
         Add(18,"lights","Deck lights",yard,"Lights narrow the spread around your chosen depth in Midnight Waters and the Abyss. Keel plates handle physical drift.",
             ("deepgear","Install deck lights at Fishing 18."),("fish3","Set the line near your target's depth."));
@@ -145,12 +145,12 @@ public sealed partial class ModEntry
 
 internal sealed partial class Voyage
 {
-    internal void ObserveRegion(bool acceptedCaptainCrossing=false)
+    internal void ObserveRegion(bool acceptedCrossing=false)
     {
         // A late joiner may have an active chart while still at Willy's pier.
-        // Discover the region on physical arrival, or on the captain's
+        // Discover the region on physical arrival, or on the navigator's
         // accepted crossing that takes the boat there.
-        if(Departing||(!acceptedCaptainCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
+        if(Departing||(!acceptedCrossing&&!ModEntry.Aboard(Player.currentLocation.Name)))return;
         ModEntry.Learn("area"+index);
         if(Here.Wreck)ModEntry.Learn("wreck");
         if(Rank>=20&&index==1)ModEntry.Learn("wake");

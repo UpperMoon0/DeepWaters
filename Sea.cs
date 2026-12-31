@@ -1,7 +1,12 @@
 namespace DeepWaters;
 
 internal record Catch(string Name, int Price, string Note);
-internal record Gear(string Name, int Rank, int Cost, string Effect);
+internal record Supply(string Id,int Count)
+{
+    internal string Key=>"(O)"+Id;
+    internal string Name=>StardewValley.ItemRegistry.GetDataOrErrorItem(Key).DisplayName;
+}
+internal record Gear(string Name,int Rank,int Cost,string Effect,int Nights,params Supply[] Materials);
 internal record Site(int Area, int Current, int School, bool Wreck, int Phase);
 
 internal static class Sea
@@ -27,19 +32,38 @@ internal static class Sea
         new("Ghost Ribbon",400,"Nearly transparent under pressure."),
         new("Ember Nautilus",480,"Its shell holds a spiral of warm gas."),
         new("Vault Lobster",560,"Its shell is dusted with flecks of gold."),
-        new("Tidekeeper",1800,"A gentle giant that follows the warm current."),
-        new("Frost Maw",2000,"It sings beneath the winter storms."),
+        new("Tidekeeper",5000,"A gentle giant that follows the warm current."),
+        new("Frost Maw",6000,"It sings beneath the winter storms."),
         new("Wreck Medallion",650,"A brass token from a lost expedition.")
     };
     internal static readonly Gear[] Parts = {
-        new("Bronze propeller",11,1800,"Half travel energy"),
-        new("Keel plates",12,2400,"Reduce current by 1"),
-        new("Livewell",13,3200,"Attract predators"),
-        new("Sonar",14,4000,"Identify passing fish"),
-        new("Trawl",16,6000,"Minnow per region daily"),
-        new("Winch",17,7500,"160 m line, wider bar"),
-        new("Lights",18,8500,"Focus deep bites")
+        new("Bronze propeller",11,15_000,"Half sailing cost",1,new Supply("336",10),new Supply("709",40)),
+        new("Keel plates",12,25_000,"Reduce current by 1",2,new Supply("337",5),new Supply("335",15),new Supply("709",50)),
+        new("Livewell",13,40_000,"Attract predators",2,new Supply("338",10),new Supply("787",5),new Supply("848",20)),
+        new("Sonar",14,65_000,"Target fish, see odds",3,new Supply("848",30),new Supply("852",2),new Supply("74",1)),
+        new("Trawl",16,15_000,"Local haul, school pairs",3,new Supply("428",10),new Supply("852",3),new Supply("910",1)),
+        new("Winch",17,140_000,"160 m line, wider bar",4,new Supply("848",60),new Supply("852",5),new Supply("910",3)),
+        new("Lights",18,200_000,"Focus deep bites",5,new Supply("910",5),new Supply("74",2),new Supply("896",1))
     };
+
+    // Regions are ordered from coastal to deep. Chart artwork and the
+    // positions of the flags are cosmetic, not the cost of a voyage.
+    internal const int LaunchEnergy=40;
+    internal static string Tired(int cost,bool offshore)=>offshore
+        ?$"Need more than {cost} energy. Sleep in the cabin or return for free."
+        :$"Need more than {cost} energy to depart.";
+    internal static int NightDiscount(int nights)=>Math.Clamp(nights,0,3)*10;
+    internal static int PassageCost(int from,int to,bool propeller,int nights)
+    {
+        if(to<0||from==to)return 0;
+        bool launch=from<0;
+        int tiers=to-Math.Max(0,from);
+        int sailing=20+(tiers>=0?40*tiers:10*Math.Abs(tiers));
+        int discount=launch?0:NightDiscount(nights);
+        // One rounding step. The propeller discounts sailing, never the launch.
+        int travel=(int)Math.Ceiling(sailing*(100-discount)/(propeller?200d:100d));
+        return (launch?LaunchEnergy:0)+travel;
+    }
 
     internal static Site[] Chart(long farm, int day)
     {

@@ -41,7 +41,7 @@ public sealed partial class ModEntry
     // so tools and held items follow the roll without moving collision boxes.
     private static double Cycle=>Game1.currentGameTime.TotalGameTime.TotalSeconds*.3;
     private static double Phase=>Cycle%1*Math.Tau;
-    private static float Strength=>SteadyDeck?0f:1f+.025f*(Active.Value?.Region??0);
+    private static float Strength=>SteadyDeck||Docked?0f:1f+.025f*(Active.Value?.Region??0);
     // Keep the crest timing but let the hull ease through both turning points.
     private static float Pitch=>(float)(-.018*Math.Cos(Phase))*Strength;
     private static int Rise=>(int)Math.Round(-9*Strength*Math.Sin(Phase));
@@ -64,7 +64,7 @@ public sealed partial class ModEntry
     private static void BeginSwell(out SeaView? __state)
     {
         __state=null;
-        if(Game1.currentLocation?.Name!=Boat)return;
+        if(Game1.currentLocation?.Name!=Boat||Docked)return;
         __state=new(Game1.viewport.Y,Game1.ambientLight,Game1.outdoorLight);
         Game1.viewport.Y-=DeckLift;
         // Stardew subtracts the squared lightmap. Limit the blue cast over deep water.

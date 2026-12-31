@@ -12,6 +12,15 @@ public sealed partial class ModEntry
 {
     // Exercise the real owner-side acknowledgement path with a deliberately
     // full backpack. The host has already removed the cargo on its side.
+    private void CheckPortSound()
+    {
+        var beach=Game1.getLocationFromName("Beach");
+        if(!Docked||Game1.currentLocation.GetLocationSpecificMusic()!=beach.GetLocationSpecificMusic()||
+            Game1.getMusicTrackName(StardewValley.GameData.MusicContext.SubLocation)==OffshoreTheme||
+            loop!=null||hit!=null)
+            throw new Exception("Offshore audio leaked into port");
+    }
+
     private void VerifyDeferredReceipts(Farmer p)
     {
         var inventory=p.Items.ToArray();
@@ -76,8 +85,8 @@ public sealed partial class ModEntry
             if(data.ContainsKey(receiptKey)||pendingReceiptAck.Value!="")
                 throw new Exception("Lost acknowledgement retry");
             data[otherFareKey]=System.Text.Json.JsonSerializer.Serialize(new Fare("fixture/2",23));
-            // A later captain's accepted leg must not replace the returning
-            // captain's earlier unacknowledged fare.
+            // A later navigator's accepted leg must not replace the returning
+            // navigator's earlier unacknowledged fare.
             p.Stamina=100;data.Remove(PaidFare);
             PayPassage();PayPassage();
             if(p.Stamina!=89||data[PaidFare]!="fixture/1"||PendingFare(p.UniqueMultiplayerID+1)?.Energy!=23)
@@ -90,6 +99,17 @@ public sealed partial class ModEntry
             foreach(var (key,value) in saved)
                 if(value==null)data.Remove(key);else data[key]=value;
         }
+    }
+
+    internal static void ClearTrawlFixture()
+    {
+        var trip=Trip;
+        trip.Cargo.Clear();
+        // Subsequent UI/manual shipping fixtures should not be seeded with
+        // additional passive shipments on this same test day.
+        foreach(int area in Enumerable.Range(0,Sea.Areas.Length))
+            Game1.MasterPlayer.modData[Sea.Key+"shipNet/"+area]=Game1.Date.TotalDays.ToString();
+        Publish(trip);
     }
 
     private static void VerifyWaters(Farmer p,string testDirectory)
@@ -152,6 +172,13 @@ public sealed partial class ModEntry
                     int port=PortPrice(obj,p.UniqueMultiplayerID);
                     if(port!=(key!="SmokedFish"?sale*5/4:sale))
                         throw new Exception("Port price "+key);
+                    if(key==Sea.Id(15)||key==Sea.Id(16))
+                    {
+                        int value=key==Sea.Id(15)?5000:6000;
+                        int adjusted=value*(grade switch{1=>125,2=>150,4=>200,_=>100})/100;
+                        adjusted=adjusted*(label switch{"Fisher"=>125,"Angler"=>150,_=>100})/100;
+                        if(sale!=adjusted||port!=adjusted*5/4)throw new Exception($"Giant price {key} {label} {grade}: {sale}/{port}");
+                    }
                     quotes.Add($"{sale}/{port}");
                 }
                 results.Add($"{label} {key} {string.Join(" ",quotes)}");
@@ -247,7 +274,16 @@ public sealed partial class ModEntry
                 }
                 if (!boot || !Context.IsWorldReady || e.Ticks<260 || Game1.fadeToBlack || Game1.locationRequest!=null || capture!=null) return;
                 Game1.saveOnNewDay=false;
-                if (step==0) { Game1.warpFarmer("Beach",43,35,1); wait=55; step++; return; }
+                if(step==0)
+                {
+                    if(File.Exists(Path.Combine(Helper.DirectoryPath,"check-port")))
+                    {
+                        Game1.netWorldState.Value.GetWeatherForLocation("Default").IsRaining=true;
+                        Game1.ApplyWeatherForNewDay();
+                        Game1.timeOfDay=1030;
+                    }
+                    Game1.warpFarmer("Beach",43,35,1);wait=55;step++;return;
+                }
                 if (wait-->0) return;
                 if(step==1&&File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
                 {
@@ -317,7 +353,7 @@ public sealed partial class ModEntry
                     Game1.player.experiencePoints[1]=15000;
                     Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)388",42));
                     RefreshConstructionUnlock();
-                    OfferDelivery();
+                    OfferDelivery();Game1.setMousePosition(8,8);
                     capture="Build";step=101;wait=5;return;
                 }
                 if(step==101)
@@ -354,6 +390,8 @@ public sealed partial class ModEntry
                     Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
                     if(ClearBerth(Game1.currentLocation)) throw new Exception("Berth overlap");
                     Game1.currentLocation.objects.Remove(obstacle);
+                    CheckOldPlan();
+                    CheckPausedWork();
                     void Deliver(string answer="Yes")
                     {
                         UsePier();
@@ -365,62 +403,102 @@ public sealed partial class ModEntry
                     Game1.player.experiencePoints[1]=15000;
                     Game1.player.addItemToInventoryBool(ItemRegistry.Create("(O)388",42));
                     Deliver("No");
-                    if(inventory.CountId("(O)388")!=42 || ReadBuild("(O)388")!=0) throw new Exception("Cancelled");
+                    if(inventory.CountId("(O)388")!=42 || Started) throw new Exception("Cancelled");
                     Deliver();
                     if(!Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.build"))throw new Exception("Partial delivery note");
-                    if(Pending || ReadBuild("(O)388")!=42 || inventory.CountId("(O)388")!=0) throw new Exception("Partial delivery");
-                    Game1.player.Money=26000;
-                    for(int index=0;index<Steps.Length;index++)
+                    if(Pending||OldContract||ReadBuild("parts/0/(O)388")!=42||inventory.CountId("(O)388")!=0)
+                        throw new Exception("Partial delivery");
+                    Game1.player.Money=101000;
+                    SupplyStage(0);
+                    Deliver();
+                    OfferDelivery();capture="CabinOrder";step=511;wait=6;return;
+                }
+                if(step==511)
+                {
+                    Game1.exitActiveMenu();
+                    for(int i=1;i<Steps.Length;i++)
                     {
-                        if(Stage!=index || Built || Pending) throw new Exception("Wrong stage");
-                        foreach(var part in Steps[index].Parts)
-                            if(part.Id!="g") Game1.player.addItemToInventoryBool(ItemRegistry.Create(part.Id,Remaining(part)));
-                        Deliver();
-                        AdvanceBuild(Game1.Date.TotalDays);
-                        if(!Pending || Stage!=index || Built) throw new Exception("Did not wait for morning");
-                        AdvanceBuild(Game1.Date.TotalDays+1);
-                        AdvanceBuild(Game1.Date.TotalDays+1);
+                        if(Stage!=0||DeliveryStage!=i||!Pending||LaunchDay()>=0)
+                            throw new Exception("Prepayment order");
+                        SupplyStage(i);
+                        UsePier();
+                        var menu=Game1.activeClickableMenu as BuildMenu??throw new Exception("Expected build menu");
+                        menu.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Right);
+                        menu.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Enter);
                     }
-                    if(!Built || Game1.player.Money!=1000 || inventory.CountId("(O)388")!=0) throw new Exception("Construction");
+                    if(Game1.player.Money!=1000||CanFund(3)||LaunchDay()!=Game1.Date.TotalDays+10)
+                        throw new Exception("Construction budget or date");
+                    OfferDelivery();capture="LaunchDate";step=512;wait=6;return;
+                }
+                if(step==512)
+                {
+                    Game1.exitActiveMenu();
+                    CheckSchedule();
+                    if(File.Exists(Path.Combine(Helper.DirectoryPath,"check-port")))
+                    {
+                        if(!Game1.IsRainingHere())throw new Exception("Expected a rainy pier");
+                    }
+                    Game1.setMousePosition(10,10);
+                    capture="PierView";step=516;wait=10;return;
+                }
+                if(step==516)
+                {
+                    if(Game1.currentLocation.Name!="Beach")throw new Exception("Missing Beach scene");
                     var localPlayer=Game1.player;
                     localPlayer.fishingLevel.Value=0;
                     localPlayer.experiencePoints[1]=0;
                     localPlayer.Items[0]=null;
                     UsePier();
-                    trip=Active.Value ?? throw new Exception("Completed boat should permit rodless novice boarding");
-                    if(!Trip.Includes(localPlayer.UniqueMultiplayerID)||!RouteUnlocked(0))
-                        throw new Exception("Completed boat coast access");
+                    step=401;wait=30;return;
+                }
+                if(step==401)
+                {
+                    var localPlayer=Game1.player;
+                    if(Game1.currentLocation.Name!=Boat||Active.Value==null){wait=10;return;}
+                    trip=Active.Value;
+                    if(!OnShip(localPlayer)||!RouteUnlocked(0)||Game1.activeClickableMenu!=null)
+                        throw new Exception("Completed boat walk-on access");
+                    WelcomeAboard();
+                    if(!localPlayer.modData.ContainsKey(WelcomeKey))throw new Exception("Missing launch");
+                    long expiry=welcomeEnds.Value;
+                    WelcomeAboard();
+                    if(expiry<=0||welcomeEnds.Value!=expiry)throw new Exception("Missing or repeated christening");
+                    CheckPortSound();
+                    capture="DockedDeck";step=402;wait=7;return;
+                }
+                if(step==402)
+                {
+                    if(dockBackdropWarning)throw new Exception("Native beach backdrop failed");
+                    if(File.Exists(Path.Combine(Helper.DirectoryPath,"check-port")))
+                    {
+                        if(!Game1.IsRainingHere())throw new Exception("Expected a rainy deck");
+                        File.WriteAllText(file,"PASS docked rain, deck music and native Beach backdrop");
+                        Game1.game1.Exit();return;
+                    }
+                    var localPlayer=Game1.player;
                     localPlayer.Items[0]=rod;
                     localPlayer.fishingLevel.Value=10;
-                    localPlayer.experiencePoints[1]=xp;
+                    localPlayer.experiencePoints[1]=40000;
                     RefreshConstructionUnlock();
-                    if(!File.Exists(Path.Combine(Helper.DirectoryPath,"verify-notes")))
-                    {
-                        Game1.currentLocation.objects.Add(obstacle,(StardewValley.Object)ItemRegistry.Create("(O)388"));
-                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
-                        trip.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Escape);
-                        Game1.currentLocation.objects.Remove(obstacle);
-                        if(Trip.Crew.Count!=0)throw new Exception("Boarding cancellation");
-                        UsePier();
-                        trip=Active.Value ?? throw new Exception("Reboarding");
-                    }
                     Game1.activeClickableMenu=trip;
                     Game1.player.Money=50000;
                     Game1.player.experiencePoints[1]=40000;
                     if(Game1.player.modData.ContainsKey("NsTut.ValleySkills/Notes/Fishing/tidefin.giant"))
                         throw new Exception("Premature discovery");
-                    trip.PreviewFitting();
+                    trip!.PreviewFitting();
                     capture="Fitting";wait=4;step=102;return;
                 }
                 if(step==102)
                 {
                     step=1;
+                    foreach(var s in Sea.Parts[1].Materials)Game1.player.Items.ReduceId(s.Key,s.Count);
                     trip!.OpenChart();
                     trip.Check(rod);
                     trip.ToggleMotion();
                     if(!SteadyDeck||Pitch!=0||Rise!=0||DeckLift!=0||Heave!=0)throw new Exception("Motion off");
                     trip.ToggleMotion();
                     if(SteadyDeck||Math.Abs(Pitch)>.02||Math.Abs(Rise)>10)throw new Exception("Motion low");
+                    if(Game1.activeClickableMenu==trip)Game1.exitActiveMenu();
                     step=103;wait=5;return;
                 }
                 if(step==103)
@@ -434,9 +512,17 @@ public sealed partial class ModEntry
                 if(step==123){trip!.CheckTank(0);capture="Young";wait=5;step=121;return;}
                 if(step==121){trip!.CheckTank(1);capture="Pairs";wait=5;step=122;return;}
                 if(step==122){trip!.CheckTank(2);capture=trip!.Screen(8);step=108;wait=5;return;}
-                if(step==108){capture=trip!.CheckDrag(true);step=109;wait=5;return;}
-                if(step==109){capture=trip!.CheckDrag(false);step=110;wait=5;return;}
-                if(step==110&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-lessons")))step=200;
+                if(step==108){trip!.PreviewShoal(false);capture=trip.CheckDrag(true);step=109;wait=5;return;}
+                if(step==109){trip!.ClickSonar();capture="Target";step=509;wait=5;return;}
+                if(step==509){trip!.PreviewShoal(true);capture=trip.CheckDrag(false);step=110;wait=5;return;}
+                if(step==110){trip!.PreviewBasic(true);capture="Basic";step=510;wait=5;return;}
+                if(step==510){trip!.PreviewBasic(false);step=110;}
+                if(step==110&&File.Exists(Path.Combine(Helper.DirectoryPath,"capture-lessons")))
+                {
+                    trip!.NetPreview(true);
+                    capture="NetPreview";step=515;wait=5;return;
+                }
+                if(step==515){trip!.NetPreview(false);step=200;}
                 if(step>=200)
                 {
                     Game1.setMousePosition(8,8);
@@ -505,7 +591,10 @@ public sealed partial class ModEntry
                         rod.bobber.Set(new Vector2(24,24)*64);
                         rod.DoFunction(location,0,0,0,player);
                         if(!rod.isFishing) throw new Exception("Cast failed");
-                        trip!.VerifyDrift(rod);
+                        trip=Active.Value??throw new Exception("Missing active offshore voyage");
+                        if(player.CurrentTool!=rod)throw new Exception("Drift rod not equipped");
+                        Game1.hudMessages.Clear();
+                        trip.VerifyDrift(rod);
                         trip.ShowDrift(rod,-1);
                         capture="West";step=130;break;
                     case 130:
@@ -528,10 +617,12 @@ public sealed partial class ModEntry
                         step++;wait=28;break;
                     case 11:
                         var native=(BobberBar)Game1.activeClickableMenu;
-                        if(native.bobberBarHeight!=96+80+24+12+12) throw new Exception("Bar "+native.bobberBarHeight);
+                        if(native.bobberBarHeight!=200) throw new Exception("Bar "+native.bobberBarHeight);
                         File.WriteAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"{location.GetLocationSpecificMusic()} {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
-                        if(location.GetLocationSpecificMusic()!=OffshoreTheme||!Game1.soundBank.Exists(OffshoreTheme))throw new Exception("Deck theme");
+                        if(location.GetLocationSpecificMusic()!=OffshoreTheme||!Game1.soundBank.Exists(OffshoreTheme)||
+                            Game1.getMusicTrackName(StardewValley.GameData.MusicContext.SubLocation)!=OffshoreTheme||loop==null)throw new Exception("Deck theme");
                         OffshoreFight.Verify();
+                        trip!.CheckReelRate(native);
                         capture="Native";step=160;wait=5;break;
                     case 160: case 161: case 162:
                         trip!.StageHazard(step-160);
@@ -540,10 +631,12 @@ public sealed partial class ModEntry
                         if(!File.Exists(Path.Combine(Helper.DirectoryPath,"test-mine"))){step=12;break;}
                         trip!.StageHazard(0);step=164;timeout=0;break;
                     case 164:
-                        if(++timeout>200)throw new Exception("Mine did not end fight");
+                        // The shared frame counter above already advances once per tick.
+                        if(timeout>200)throw new Exception("Mine did not end fight");
                         if(Game1.activeClickableMenu is BobberBar mined)
                         {
                             mined.bobberBarPos=204;mined.bobberBarSpeed=0;
+                            if(timeout>60&&!mined.fadeOut)throw new Exception("Mine fuse failed to detonate under continuous contact");
                             if(mined.fadeOut&&mined.distanceFromCatching>=0)throw new Exception("Not a mine loss");
                             return;
                         }
@@ -672,12 +765,14 @@ public sealed partial class ModEntry
                         location.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
                         step=50;wait=80;break;
                     case 50:
-                        if(Game1.Date.TotalDays==Trip.Started||Active.Value==null||Game1.locationRequest!=null||!Context.IsPlayerFree)
+                        // The calendar can roll over before DayStarted replaces
+                        // the prior day's Voyage and processes livewell stock.
+                        if(Game1.Date.TotalDays==Trip.Started||Active.Value==null||Active.Value==trip||Game1.locationRequest!=null||!Context.IsPlayerFree)
                         {
                             if(e.IsMultipleOf(60))File.WriteAllText(file,$"Wake {location.Name} {Game1.Date.TotalDays} {Game1.activeClickableMenu} {Context.IsPlayerFree} {Game1.timeOfDay}");
                             return;
                         }
-                        if(player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell overnight");
+                        if(player.modData[Sea.Key+"nights"]!="2")throw new Exception($"Livewell overnight: expected 2, got {player.modData[Sea.Key+"nights"]}, morning={Shared("wellMorning")}, day={Game1.stats.DaysPlayed}, pair={Shared("pair")}, specialty={Shared("specialty")}, aboard={OnShip(player)}, region={Trip.Area}");
                         if(Bins(location).Single()!=new Rectangle(9,9,2,1)||location.Name!=Cabin||Trip.Cargo.Count!=1||Game1.Date.TotalDays<=Trip.Started||Active.Value==null)
                             throw new Exception($"Overnight {location.Name} {Trip.Cargo.Count} {Game1.Date.TotalDays} {Trip.Started} {Game1.activeClickableMenu} {Context.IsPlayerFree}");
                         if(location.furniture.Count(f=>f.ItemId=="0")!=2||!location.furniture.Any(f=>f.ItemId=="0"&&f.TileLocation==new Vector2(5,8)))throw new Exception("Chair overnight");
@@ -704,17 +799,25 @@ public sealed partial class ModEntry
                         step=65;wait=45;break;
                     case 65:
                         if(location.Name!=Boat||Trip.Area!=1)throw new Exception("Cabin crossing");
+                        // The overnight stop reset the regional net. Account for
+                        // the new reef haul independently of the shipping ledger.
+                        var reef=TrawlHaul.Select(Sea.Chart((long)Game1.uniqueIDForThisGame,(int)Game1.stats.DaysPlayed)[1],
+                            Sea.Limit(Level(player),true),Game1.currentSeason,Game1.timeOfDay,Game1.isRaining,false)
+                            ??throw new Exception("Missing new-day reef catch");
+                        expected+=reef.Count*PortPrice((StardewValley.Object)reef.Stack(),player.UniqueMultiplayerID);
+                        if(Trip.TrawlDay!=Game1.Date.TotalDays||player.Money+Trip.Cargo.Sum(l=>l.Price*l.Count)!=expected)
+                            throw new Exception("New-day net did not reach ship bin");
                         trip!.PromptReturn();
                         step=118;wait=45;break;
                     case 118:
                         if(Game1.activeClickableMenu is not DialogueBox yesQuestion)throw new Exception("Port question");
                         var completed=Trip;
                         yesQuestion.receiveKeyPress(Microsoft.Xna.Framework.Input.Keys.Y);
-                        if(Trip.Crew.Count!=0)throw new Exception("Port confirmation");
+                        if(Trip.Area!=-1||Trip.Crew.Count!=1||!OnShip(player))throw new Exception("Port confirmation");
                         Settle(completed);
                         step=43;wait=95;break;
                     case 43:
-                        if(player.Money!=expected||Trip.Crew.Count!=0||Game1.activeClickableMenu is not Ledger)
+                        if(player.Money!=expected||Trip.Area!=-1||Trip.Crew.Count!=1||Game1.activeClickableMenu is not Ledger)
                             throw new Exception($"Return {player.Money}/{expected} {location.Name} {Game1.activeClickableMenu} free={Context.IsPlayerFree} tool={player.UsingTool} move={player.CanMove} dialogue={Game1.dialogueUp} crew={Trip.Crew.Count}");
                         if(player.modData[Sea.Key+"pair"]!="0"||player.modData[Sea.Key+"nights"]!="2")throw new Exception("Livewell sold");
                         capture="Report";step++;wait=8;break;
@@ -742,7 +845,12 @@ public sealed partial class ModEntry
                         capture="Predators";step=128;wait=6;break;
                     case 128:
                         Game1.exitActiveMenu();
-                        step=15;wait=6;break;
+                        CheckPortSound();
+                        if(!OnShip(player)||Trip.Area>=0||location.Name!=Boat)throw new Exception("Returned ship was not a live port lobby");
+                        player.setTileLocation(DeckGangway.ToVector2());
+                        player.faceDirection(3);player.movementDirections.Clear();player.movementDirections.Add(3);
+                        TryWalkGangway();
+                        step=15;wait=40;break;
                     case 15:
                         if(location.Name!="Beach" || !Near(Gangway) || !Built) throw new Exception("Return failed");
                         File.AppendAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"\nBeach {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
@@ -860,17 +968,40 @@ public sealed partial class ModEntry
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
+            // Export the actual player-facing meter for the three Field Note slides.
+            if(rt.Width>=536)
+            {
+                string key=capture=="Centered"?"center":capture.ToLowerInvariant();
+                SavePanel(rt,new Rectangle(16,90,504,175),"note-"+key);
+            }
             capture=null;
         };
+        void SavePanel(RenderTarget2D rt,Rectangle rect,string name)
+        {
+            var pixels=new Color[rect.Width*rect.Height];
+            rt.GetData(0,rect,pixels,0,pixels.Length);
+            using var panel=new Texture2D(rt.GraphicsDevice,rect.Width,rect.Height);
+            panel.SetData(pixels);
+            using var file=File.Create(Path.Combine(Helper.DirectoryPath,name+".png"));
+            panel.SaveAsPng(file,rect.Width,rect.Height);
+        }
         Helper.Events.Display.Rendered+=(_,e)=>{
-            if(capture==null || (capture is not ("Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
+            if(capture==null || (capture is not ("PierView" or "DockedDeck" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex") && !capture.StartsWith("Rare")) || --wait>2) return;
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
+            if(capture is "Native" or "Mine" or "Jelly" or "Vortex" && Game1.activeClickableMenu is BobberBar bar)
+            {
+                int w=capture=="Native"?520:406,h=capture=="Native"?322:290;
+                int x=bar.xPositionOnScreen+82-w/2;
+                int y=bar.yPositionOnScreen+12+(int)bar.bobberBarPos+bar.bobberBarHeight/2-h/2;
+                if(rt.Width>=w&&rt.Height>=h)SavePanel(rt,new Rectangle(Math.Clamp(x,0,rt.Width-w),Math.Clamp(y,0,rt.Height-h),w,h),
+                    "lesson-"+(capture=="Native"?"reel":capture.ToLowerInvariant()));
+            }
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
-            if(capture==null || capture is "West" or "East" or "Centered" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex" || capture.StartsWith("Rare") || --wait>2) return;
+            if(capture==null || capture is "West" or "East" or "Centered" or "PierView" or "DockedDeck" or "Room" or "Native" or "Mine" or "Jelly" or "Vortex" || capture.StartsWith("Rare") || --wait>2) return;
             try
             {
                 e.SpriteBatch.End();
@@ -878,10 +1009,25 @@ public sealed partial class ModEntry
                 var d=e.SpriteBatch.GraphicsDevice;
                 var rt=(RenderTarget2D)d.GetRenderTargets()[0].RenderTarget;
                 using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
-                // Capture only the lesson panel from the 1920x1080 test viewport.
-                if(capture is "Careers" or "Giant")
+                if(capture is "LaunchDate" or "CabinOrder"&&Game1.activeClickableMenu is BuildMenu order)
+                    SavePanel(rt,order.Whole,"Shipyard-"+capture);
+                if(capture=="Build"&&Game1.activeClickableMenu is BuildMenu build)
                 {
-                    var region=capture=="Careers"?new Rectangle(705,444,614,198):new Rectangle(350,455,879,363);
+                    SavePanel(rt,build.Whole,"lesson-donate");
+                    SavePanel(rt,build.Materials,"lesson-materials");
+                }
+                if(capture=="Chart"&&trip!=null)
+                {
+                    SavePanel(rt,trip.SchoolPanel(),"note-school");
+                    SavePanel(rt,trip.SailPanel(),"lesson-sail");
+                }
+                if(capture=="Surface"&&trip!=null)SavePanel(rt,trip.DepthPanel(),"lesson-depth");
+                if(trip!=null)
+                    foreach(var (rect,name) in trip.SonarPanels(capture))SavePanel(rt,rect,"lesson-"+name);
+                // Capture only the lesson panel from the 1920x1080 test viewport.
+                if(capture=="Careers")
+                {
+                    var region=new Rectangle(705,444,614,198);
                     var pixels=new Color[region.Width*region.Height];
                     rt.GetData(0,region,pixels,0,pixels.Length);
                     using var panel=new Texture2D(d,region.Width,region.Height);
@@ -931,6 +1077,7 @@ internal sealed partial class Voyage
     internal void PromptReturn(){OpenDeck();Ashore();}
     internal void Launch(){OpenChart();ChartTrip(2,0);}
     internal void Return()=>Ashore();
+    internal string TestExitNotice=>notice;
     internal void Check(FishingRod rod)
     {
         void Check(bool ok,string msg) { if(!ok) throw new Exception(msg); }
@@ -944,7 +1091,23 @@ internal sealed partial class Voyage
             var chart=Sea.Chart(123,i);
             Check(chart.SequenceEqual(Sea.Chart(123,i)) && chart.Count(s=>s.Wreck)==1,"chart");
         }
-        Check(sites.Length==5&&chart!.Cost(3,-1,false)==0&&chart.Cost(1,4,false)>chart.Cost(2,4,false),"distance fares");
+        Check(sites.Length==5,"regions");
+        foreach(bool prop in new[]{false,true})
+        {
+            int[] expected=prop?new[]{50,70,90,110,130}:new[]{60,100,140,180,220};
+            for(int a=0;a<5;a++)
+            {
+                Check(Sea.PassageCost(-1,a,prop,0)==expected[a]&&Sea.PassageCost(-1,a,prop,9)==expected[a],"launch");
+                Check(Sea.PassageCost(a,-1,prop,0)==0&&Sea.PassageCost(a,a,prop,3)==0,"free return or stay");
+                for(int b=0;b<5;b++)
+                {
+                    if(a==b)continue;
+                    int Hop(int nights)=>Sea.PassageCost(a,b,prop,nights);
+                    Check(Hop(0)>Hop(1)&&Hop(1)>Hop(2)&&Hop(2)>Hop(3)&&Hop(3)==Hop(90)&&Hop(3)>0,"overnight price");
+                    Check(expected[a]+Hop(0)>=expected[b],"split departure bypass");
+                }
+            }
+        }
         foreach(var pool in FishingPools.Areas)
             foreach(var visitor in pool)
                 Check(!ItemRegistry.GetDataOrErrorItem("(O)"+visitor.ItemId).IsErrorItem,"pool fish");
@@ -981,43 +1144,113 @@ internal sealed partial class Voyage
         Player.experiencePoints[1]=87500;
         ModEntry.RefreshFarmRankFixture();
         Check(ModEntry.FarmRank==20,"shared rank promoted from real farmer XP");
-        Player.Money=50000;
+        int budget=Sea.Parts.Sum(p=>p.Cost);
+        Check(budget==500_000,"full ship fitting cost");
+        Player.Money=budget;
+        CheckDailySchools();
         int baseFare=Energy(4);
         var rough=new Site(0,2,0,false,0);
         int baseCurrent=CurrentAt(rough);
-        Check(baseFare==chart!.Cost(-1,4,false)&&baseCurrent>=2,"standard equipment");
-        for(int i=0;i<7;i++)
+        Check(baseFare==220&&baseCurrent>=2,"standard equipment");
+        for(int i=0;i<Sea.Parts.Length;i++)
         {
             int cash=Player.Money;
+            var part=Sea.Parts[i];
+            void Submit()=>ModEntry.Send("buy",i,count:ModEntry.Trip.Leg);
+            Submit();
+            Check(ModEntry.Refit==null&&Player.Money==cash,"missing materials accepted");
+            var names=new Dictionary<string,string>{{"336","Gold Bar"},{"709","Hardwood"},{"335","Iron Bar"},
+                {"337","Iridium Bar"},{"338","Refined Quartz"},{"787","Battery Pack"},{"848","Cinder Shard"},
+                {"852","Dragon Tooth"},{"74","Prismatic Shard"},{"428","Cloth"},{"910","Radioactive Bar"},{"896","Galaxy Soul"}};
+            foreach(var m in part.Materials)
+            {
+                Check(Game1.objectData[m.Id].Name==names[m.Id],"Wrong fitting material "+m.Id);
+                Player.addItemToInventoryBool(ItemRegistry.Create(m.Key,m.Count));
+            }
+            Player.Money=part.Cost-1;
+            Go(View.Yard);selected=i;Accept();
+            Check(!commands[7].Enabled,"underfunded installation");
+            Submit();
+            Check(ModEntry.Refit==null&&Player.Money==part.Cost-1&&part.Materials.All(m=>Player.Items.CountId(m.Key)==m.Count),"host rejected underfunded purchase");
+            Player.Money=cash;
+            ModEntry.CheckInvalidOrders(i);
             Go(View.Yard);
             selected=i;
             Accept();
-            Check(Player.Money==cash&&commands[selected].Label.StartsWith("Install "),"preview before spending");
+            Check(Player.Money==cash&&selected==7&&commands[7].Enabled,"preview before spending "+i);
             Accept();
-            Buy(i);
-            Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
+            Submit();
+            int due=Game1.Date.TotalDays+part.Nights;
+            Check(!Has(i)&&ModEntry.Refit==(i,due)&&cash-Player.Money==part.Cost&&
+                part.Materials.All(m=>Player.Items.CountId(m.Key)==0),"deferred single charge: "+part.Name);
+            float before=Player.Stamina;
+            Go(View.Chart);
+            Check(!commands[chart!.Regions.Length+5].Enabled,"chart allowed crossing during refit");
+            var order=ModEntry.CreateSailOrder(0,Guid.NewGuid().ToString("N"));
+            ModEntry.Dispatch(order);
+            Check(ModEntry.ReadSailReply(Player.UniqueMultiplayerID) is {Accepted:false} denial&&denial.Token==order.Item&&
+                denial.Reason==ModEntry.YardHold&&ModEntry.Trip.Area<0&&before==Player.Stamina,"host allowed crossing during refit");
+            ModEntry.AdvanceRefit(due-1);
+            Check(!Has(i)&&ModEntry.Refit!=null,"early work");
+            ModEntry.AdvanceRefit(due);
+            ModEntry.AdvanceRefit(due);
+            Submit();
+            Check(Has(i)&&ModEntry.Refit==null&&cash-Player.Money==part.Cost,"completion: "+part.Name);
         }
+        Check(Player.Money==0,"all fittings installed for the exact budget");
         Go(View.Deck);
-        Check(Energy(4)==(baseFare+1)/2&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
+        Check(Energy(4)==130&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
         float startingEnergy=Player.Stamina;
         int fare=Energy(4);
         var originalLocation=Player.currentLocation;
         try
         {
         // These tightly synchronous calculator assertions use an explicitly
-        // already-aboard farmer fixture. The real two-player port staging and
-        // async warp are exercised by the native crew acceptance.
+        // already-aboard farmer fixture. The real two-player physical lobby
+        // and async boarding are exercised by the native crew acceptance.
         Player.currentLocation=Game1.getLocationFromName(ModEntry.Boat);
+        Player.Stamina=fare;
         Sail(4);
+        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"insufficient energy spent by chart");
+        ModEntry.Dispatch(ModEntry.CreateSailOrder(4,Guid.NewGuid().ToString("N")));
+        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"host accepted exhausted navigator");
+        Player.Stamina=startingEnergy;
+        var preNetItems=Player.Items.ToArray();
+        for(int slot=0;slot<Player.Items.Count;slot++)Player.Items[slot]=ItemRegistry.Create("(O)388",999);
+        Sail(4);
+        Check(Player.Items.All(i=>i?.ItemId=="388"&&i.Stack==999),"full backpack unchanged by net");
+        for(int slot=0;slot<preNetItems.Length;slot++)Player.Items[slot]=preNetItems[slot];
         Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
         // The actual port-to-deck handoff is asynchronous and exercised by the
         // native crew test. This synchronous chart/gear/catch calculator test
         // deliberately advances its local voyage model to the accepted state.
         SyncSite(ModEntry.Trip.Area);
-        Check(index==4 && MaxDepth==300 && Count(0)==1,"travel");
+        var net=TrawlHaul.Select(sites[4],300,Game1.currentSeason,Game1.timeOfDay,Game1.isRaining,false)
+            ??throw new Exception("Missing Abyss trawl candidate");
+        Check(ModEntry.RefitBlocker(Player,0)=="Return to port to install upgrades.","offshore refit lock");
+        var netLot=ModEntry.Trip.Cargo.Single();
+        Check(index==4&&MaxDepth==300&&ModEntry.Trip.TrawlDay==Game1.Date.TotalDays
+            &&(net.ItemId==Sea.Id(9)||net.ItemId==Sea.Id(10))&&netLot.Owner==Player.UniqueMultiplayerID
+            &&netLot.Id=="(O)"+net.ItemId&&netLot.Quality==0&&netLot.Count==net.Count
+            &&netLot.Price==ModEntry.PortPrice((StardewValley.Object)net.Stack(),Player.UniqueMultiplayerID),"Abyss trawl cargo");
+        ModEntry.PayPassage();
+        Check(ModEntry.Trip.Cargo.Single()==netLot&&ModEntry.Trip.LastPacked.Count==0,"duplicate trawl or fake manual deposit");
+        // Leave the autonomous haul for the native multiplayer settlement
+        // test; the remaining solo fixture tests manual shipping in isolation.
+        ModEntry.ClearTrawlFixture();
+        var coast=sites[0] with {School=3};
+        Check(TrawlHaul.Select(coast,15,"spring",900,false,false)==new TrawlHaul("129",2,true)
+            &&TrawlHaul.Select(coast,15,"spring",900,false,true)==new TrawlHaul("129",4,true),"seasonal trawl pair + Captain");
+        Check(TrawlHaul.Select(coast,15,"winter",900,false,true) is {Count:2,School:false,ItemId:not "129"}
+            &&TrawlHaul.Select(coast,8,"spring",900,false,false) is {Count:1,School:false,ItemId:not "129"},"inactive or deep school");
+        Check(TrawlHaul.Select(sites[4],40,"spring",900,false,false)==null
+            &&TrawlHaul.Select(sites[4] with {School=0},300,"spring",1200,false,false)==new TrawlHaul(Sea.Id(10),1,false),
+            "no out-of-reach, timed, submarine or special trawl catches");
+        CheckSchoolOdds();
+        CheckSonar(rod);
         // Passive observation from the pier does not reveal an anchored
-        // region; the accepted captain crossing does.
-        Player.currentLocation=originalLocation;
+        // region; the accepted navigator crossing does.
+        Player.currentLocation=Game1.getLocationFromName("Beach");
         if(!ModEntry.Aboard(Player.currentLocation.Name))
         {
             const string note="NsTut.ValleySkills/Notes/Fishing/tidefin.area4";
@@ -1025,7 +1258,7 @@ internal sealed partial class Voyage
             ObserveRegion();
             Check(!Player.modData.ContainsKey(note),"shore chart does not discover region");
             ObserveRegion(true);
-            Check(Player.modData.ContainsKey(note),"captain crossing discovers region");
+            Check(Player.modData.ContainsKey(note),"navigator crossing discovers region");
         }
         // Subsequent synthetic crossings exercise the real host admission from
         // an already-aboard farmer fixture, not an illegal offshore shore join.
@@ -1066,6 +1299,10 @@ internal sealed partial class Voyage
             }
             index=prior;
         }
+        // The regional net no longer guarantees a minnow. Supply the two
+        // distinct grades explicitly for this independent livewell check.
+        if(Count(0)>0)Consume(0,Count(0));
+        Give(0);
         Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(0),1,2));
         Tank();
         Check(Read("pair")!="","stock");
@@ -1101,6 +1338,8 @@ internal sealed partial class Voyage
         int before=Count(0);
         Tank();Tank();
         Check(Count(0)==before+1,"breed");
+        // Start the independent four-leg hunt fixture with a rested navigator.
+        Player.Stamina=Player.MaxStamina;
         for(int i=0;i<3;i++)
         {
             Sail(track+1);
@@ -1117,7 +1356,10 @@ internal sealed partial class Voyage
         depth=285;
         Check(Bite(rod).ItemId!=Sea.Id(Boss),"no bait");
         Give(Bait);
-        Check(Bite(rod).ItemId==Sea.Id(Boss) && Count(Bait)==0,"bait");
+        drifting=rod;
+        for(int i=0;i<120;i++)schoolTrack.Step(3,1,0,.05f);
+        Check(schoolTrack.Accuracy==0&&Bite(rod).ItemId==Sea.Id(Boss) && Count(Bait)==0,"bait in full drift");
+        ResetDrift();
         var boss=new BobberBar(Sea.Id(Boss),.8f,false,new(),null,true);
         foreach(float progress in new[]{.3f,.6f,.9f}) {boss.distanceFromCatching=progress;Tune(boss);}
         Check(phase==3 && boss.motionType==1,"three stages");
@@ -1153,13 +1395,13 @@ internal sealed partial class Voyage
         {
             if(drifting!=null)rod.bobber.Set(splash);
             drifting=null;
-            for(int i=0;i<80;i++)MoveFloat(rod,2,sign,false,.05f);
-            if(sign*pull<70)throw new Exception("Directional drift");
+            for(int i=0;i<80;i++)MoveFloat(rod,2,sign,0,.05f);
+            if(sign*schoolTrack.Pull<70)throw new Exception("Directional drift");
         }
         else
         {
-            for(int i=0;i<40;i++)MoveFloat(rod,2,1,true,.05f);
-            if(pull!=0||WorkingDepth!=depth)throw new Exception("Recenter");
+            for(int i=0;i<120;i++)MoveFloat(rod,2,1,schoolTrack.Error>4?-1:0,.05f);
+            if(Math.Abs(schoolTrack.Error)>SchoolTrack.Radius||schoolTrack.Accuracy<.98)throw new Exception("Recenter");
         }
     }
     internal void EndDriftCheck(FishingRod rod)
@@ -1167,18 +1409,33 @@ internal sealed partial class Voyage
         sites[index]=savedSite!;
         depth=savedDepth;
         rod.bobber.Set(splash);
-        drifting=null;pull=0;
+        ResetDrift();
     }
     internal void VerifyDrift(FishingRod rod)
     {
         var start=rod.bobber.Value;
-        for(int i=0;i<120;i++)MoveFloat(rod,3,1,false,.05f);
-        if(rod.bobber.X!=start.X+108||WorkingDepth>=depth)throw new Exception("Storm drift");
-        for(int i=0;i<60;i++)MoveFloat(rod,3,1,true,.05f);
-        if(rod.bobber.Value!=start||WorkingDepth!=depth)throw new Exception("Mending");
-        MoveFloat(rod,0,-1,false,.05f);
-        if(rod.bobber.Value!=start)throw new Exception("Calm drift");
-        drifting=null;
+        for(int i=0;i<120;i++)MoveFloat(rod,3,1,0,.05f);
+        if(rod.bobber.X!=start.X+108||WorkingDepth>=depth||schoolTrack.Accuracy!=0)
+            throw new Exception("Storm drift");
+        float offshoreDepth=WorkingDepth;
+        // Tidefin row 18: one pixel of clearance before the west edge of the deck.
+        // The sprite cannot cross the hull, but blocked motion must not erase tension.
+        ResetDrift();
+        rod.bobber.Set(new Vector2(18*64-11,18*64+32));
+        for(int i=0;i<120;i++)MoveFloat(rod,3,1,0,.05f);
+        if(rod.bobber.X>=18*64-10||schoolTrack.Accuracy!=0||WorkingDepth!=offshoreDepth)
+            throw new Exception("Hull incorrectly shelters line");
+        for(int i=0;i<35;i++)MoveFloat(rod,3,1,-1,.05f);
+        if(Math.Abs(schoolTrack.Error)>SchoolTrack.Radius||schoolTrack.Accuracy>.2)
+            throw new Exception("Last-second steering erased drift");
+        for(int i=0;i<60;i++)MoveFloat(rod,3,1,-1,.05f);
+        if(schoolTrack.Pull>-100)throw new Exception("Holding should overshoot");
+        ResetDrift();
+        rod.bobber.Set(start);
+        MoveFloat(rod,0,-1,1,.05f);
+        if(rod.bobber.Value!=start||WorkingDepth!=depth||schoolTrack.Accuracy!=1)
+            throw new Exception("Calm or recast");
+        ResetDrift();
     }
     internal string CheckDrag(bool surface)
     {
@@ -1194,6 +1451,7 @@ internal sealed partial class Voyage
     }
     internal void PreviewFitting()
     {
+        foreach(var s in Sea.Parts[1].Materials)Player.addItemToInventoryBool(ItemRegistry.Create(s.Key,s.Count));
         Go(View.Yard);
         receiveGamePadButton(Microsoft.Xna.Framework.Input.Buttons.DPadRight);
         if(selected!=1)throw new Exception("Shipyard directional navigation");
@@ -1223,12 +1481,12 @@ internal sealed partial class Voyage
                 commands.Single(c=>c.Label=="Track wake").Run();OpenChart();PickRegion(4);return "Clue";
             case 9: Write("salvage","");Visit(4);return "Wreck";
             case 10: Rescue();Go(View.Log);page=1;return "Medal";
-            case 11: depth=285;Go(View.Cast);return "Giant";
+            case 11: depth=285;trackedLane=3;Go(View.Cast);return "Giant";
             case 12: Visit(0);Go(View.Tank);return "Minnow";
             case 13: ReturnPair();Give(1);Give(1);commands[1].Run();Tank();return "Mullet";
             case 14: Visit(1);ReturnPair();pairIndex=0;Tank();return "Reef";
             case 15: Player.modData["NsTut.ValleySkills/Fishing/15"]="biology";Go(View.Career);return "Biology";
-            case 16: Visit(2);depth=142;Go(View.Cast);return "Shelf";
+            case 16: Visit(2);trackedLane=6;depth=142;Go(View.Cast);return "Shelf";
             case 17: Visit(3);depth=88;Go(View.Cast);return "Night";
             case 18: Visit(4);depth=267;Go(View.Cast);return "Deep";
             case 19: Visit(0);Go(View.Deck);commands.Single(c=>c.Label.StartsWith("Boat motion")).Run();return "Still";
@@ -1277,8 +1535,24 @@ internal sealed partial class Voyage
         if(i>9) return null;
         var mode=(View)(i-1);
 
-        Go(mode);
-        if(mode==View.Chart){ClickMap(3);ClickMap(chart!.Regions.Length+1);}
+        // The route change cleared the last catch. Enter release through
+        // its real deck action with an owned fish, never a -1 species index.
+        if(mode==View.Release)
+        {
+            if(Count(0)==0)Give(0);
+            pending=0;
+            Record("(O)"+Sea.Id(0));
+            Go(View.Deck);
+            commands.Single(c=>c.Label=="Release one").Run();
+        }
+        else Go(mode);
+        Game1.setMousePosition(10,10);
+        if(mode==View.Chart)
+        {
+            ClickMap(3);
+            sites[3]=sites[3] with {School=1};
+            ClickMap(chart!.Regions.Length+1);
+        }
         return mode.ToString();
     }
 }

@@ -12,6 +12,34 @@ internal sealed partial class Voyage
     private int DepthY(float meters)=>SurfaceY+(int)Math.Round(meters*WaterHeight/Floor);
     private void SetLine(int y)=>SelectDepth((y-SurfaceY)*Floor/(float)WaterHeight);
 
+    // One real pool row, five sprites. Keep the cluster on the same
+    // depth as the chart entry, clear of the lure, scale and line grips.
+    private Rectangle ShoalBounds()=>new(139,DepthY(DailySchool(Here.Area).Depth)-31,144,62);
+    private static Rectangle ShoalMember(Rectangle group,int n,float time)
+    {
+        int size=n==0?42:n<=2?30:24;
+        int x=group.Center.X+(int)(7*MathF.Sin(time*.82f))+(n==0?0:n<=2?-40:40);
+        int y=group.Center.Y+(n==0?0:n%2==0?15:-15);
+        return new(x-size/2,y-size/2,size,size);
+    }
+
+    // Keep the original lane when there is room. A school mustn't hide a
+    // neighbouring species at the same depth, or displace it vertically.
+    private static int SounderColumn(int preferred,int y,int size,ReadOnlySpan<Rectangle> taken)
+    {
+        int best=preferred,score=int.MaxValue;
+        ReadOnlySpan<int> slots=stackalloc int[]{preferred,150,198,246,294,340,435,483,531,579,627};
+        foreach(int x in slots)
+        {
+            if(x-size/2<126||x+size/2>650||Math.Abs(x-LineX)<size/2+23)continue;
+            var rect=new Rectangle(x-size/2-4,y-size/2-2,size+8,size+4);
+            int penalty=Math.Abs(x-preferred);
+            foreach(var other in taken)if(rect.Intersects(other))penalty+=other.Width>100?10000:1000;
+            if(penalty<score){score=penalty;best=x;}
+        }
+        return best;
+    }
+
     private void DrawSounder(SpriteBatch b)
     {
         sounder??=helper.ModContent.Load<Texture2D>("assets/sounder.png");

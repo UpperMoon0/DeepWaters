@@ -16,6 +16,8 @@ public sealed partial class ModEntry
     private void InstallFishing()
     {
         var harmony=new Harmony(ModManifest.UniqueID);
+        harmony.Patch(AccessTools.Method(typeof(BobberBar),nameof(BobberBar.update)),
+            transpiler:new HarmonyMethod(typeof(ModEntry),nameof(AdjustReelGain)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.getFish)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(OffshoreBite)));
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.beginUsing)),
@@ -24,10 +26,10 @@ public sealed partial class ModEntry
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(AllowFishingAction)));
         Helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(Context.IsWorldReady&&Game1.currentLocation?.Name==Boat&&Game1.player.CurrentTool is FishingRod
-                &&e.Button.IsUseToolButton()&&!AtSea(Game1.player))
+                &&e.Button.IsUseToolButton()&&!OnShip(Game1.player))
             {
                 Helper.Input.Suppress(e.Button);
-                Game1.showRedMessage("Wait for the Tidefin to depart before fishing.");
+                Game1.showRedMessage("Board the Tidefin at the gangway before fishing.");
             }
         };
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.playerCaughtFishEndFunction)),
@@ -48,7 +50,7 @@ public sealed partial class ModEntry
     {
         if(location.Name!=Boat)return false;
         if(who==null)return Trip.Area<0;
-        if(AtSea(who))return false;
+        if(OnShip(who))return false;
         // Match vanilla FishingRod.beginUsing's exhausted early-return
         // cleanup. No animation, stamina, bait/tackle, or fishing catch.
         if(who.IsLocalPlayer)
@@ -62,6 +64,8 @@ public sealed partial class ModEntry
     }
     private static bool AllowCast(FishingRod __instance,GameLocation location,Farmer who,ref bool __result)
     {
+        if(who==Game1.player&&location.Name==Boat&&!__instance.isFishing&&!__instance.isNibbling)
+            Active.Value?.ResetDrift();
         if(!BlockDockedFishing(__instance,location,who))return true;
         __result=true;
         return false;
@@ -69,11 +73,22 @@ public sealed partial class ModEntry
     private static bool AllowFishingAction(FishingRod __instance,GameLocation location,Farmer? who)
         =>!BlockDockedFishing(__instance,location,who);
 
-    private static bool OffshoreBite(GameLocation __instance, Farmer who, float millisecondsAfterNibble, ref Item __result)
+    private static bool OffshoreBite(GameLocation __instance, Farmer who, float millisecondsAfterNibble, string bait, int waterDepth, double baitPotency, Vector2 bobberTile, ref Item __result)
     {
-        if (__instance.Name!=Boat || who!=Game1.player || millisecondsAfterNibble<0 ||
-            who.CurrentTool is not FishingRod rod || !rod.isNibbling || Active.Value is not { } trip) return true;
-        if(!AtSea(who)){__result=ItemRegistry.Create("(O)152");return false;} // defensive: normal cast paths are blocked above
+        if (__instance.Name!=Boat || who!=Game1.player) return true;
+        if(!OnShip(who)){__result=ItemRegistry.Create("(O)152");return false;}
+        if(!AtSea(who))
+        {
+            // Map the docked deck bobber to the adjacent Beach waters,
+            // retaining vanilla season/weather/zone/bait logic. The prefix
+            // ignores the Beach invocation, so offshore pools never leak here.
+            var beach=Game1.getLocationFromName("Beach");
+            var tile=new Vector2(Math.Clamp(bobberTile.X+Berth.X-17,0,beach.Map.Layers[0].LayerWidth-1),
+                Math.Clamp(bobberTile.Y+Berth.Y-13,0,beach.Map.Layers[0].LayerHeight-1));
+            __result=beach.getFish(millisecondsAfterNibble,bait,waterDepth,who,baitPotency,tile,"Beach");
+            return false;
+        }
+        if(millisecondsAfterNibble<0||who.CurrentTool is not FishingRod rod||!rod.isNibbling||Active.Value is not {} trip)return true;
         __result=trip.Bite(rod);
         return false;
     }
@@ -81,7 +96,7 @@ public sealed partial class ModEntry
     private static void RecordCatch(FishingRod __instance)
     {
         if(Game1.player?.CurrentTool!=__instance || !__instance.fishCaught) return;
-        if(Game1.currentLocation?.Name==Boat&&!AtSea(Game1.player))return;
+        if(Game1.currentLocation?.Name==Boat&&!OnShip(Game1.player))return;
         int index=Array.FindIndex(Rarity.All,f=>"(O)"+f.ItemId==__instance.whichFish.QualifiedItemId);
         if(index>=0) Game1.player.modData[Rarity.All[index].TodayKey]=Game1.stats.DaysPlayed.ToString();
         if (Game1.currentLocation?.Name==Boat&&AtSea(Game1.player))
@@ -95,7 +110,7 @@ internal sealed partial class Voyage
     private BobberBar? tuned;
     private int pending=-1, last=-1, releaseXp;
     private int phase;
-    internal static readonly int[] Difficulty={55,63,71,67,76,79,79,81,82,81,83,84,83,85,87,98,100};
+    internal static readonly int[] Difficulty={65,71,76,75,80,85,85,89,92,90,94,98,96,101,105,110,120};
     private static readonly string[] Motion={"smooth","mixed","sinker","dart","floater","smooth","dart","dart","mixed","floater","mixed","sinker","smooth","mixed","sinker","mixed","mixed"};
     internal static string FishData(int id) =>
         $"{Sea.Species[id].Name}/{Difficulty[id]}/{Motion[id]}/{5+id*2}/{14+id*4}/600 2600/spring summer fall winter/both/1 .1 2 .1/0/.1/.1/0";
@@ -108,7 +123,6 @@ internal sealed partial class Voyage
 
     private void FishFromDeck()
     {
-        if(Departing){OpenChart();return;}
         if (Player.CurrentTool is not FishingRod)
         {
             int slot=Player.Items.ToList().FindIndex(i=>i is FishingRod);
@@ -124,15 +138,17 @@ internal sealed partial class Voyage
     {
         if(Departing)
         {
-            ModEntry.Send("cancelBoarding");
+            if(ModEntry.DockedExitBlocker() is {} blocker){notice=blocker;Game1.showRedMessage(blocker);return;}
+            ModEntry.LeaveDockedShip();
             return;
         }
-        if(!ModEntry.AtHelm){notice="Only the captain can return the crew.";return;}
+        if(ModEntry.Trip.Course!=null){notice="Another crossing is pending.";return;}
+        var order=ModEntry.CreateReturnOrder();
         exitThisMenu();
         var map=Game1.currentLocation;
         map.createQuestionDialogue("Return everyone to port and sell all packed fish?",map.createYesNoResponses(),
             (_,answer)=>{
-                if(answer=="Yes"){ModEntry.Send("return");return;}
+                if(answer=="Yes"){ModEntry.Dispatch(order);return;}
                 // Replacing the question inside answerDialogue skips Stardew's movement cleanup.
                 Game1.afterDialogues+=()=>{
                     if(Game1.currentLocation==map && Game1.activeClickableMenu==null &&
@@ -141,49 +157,91 @@ internal sealed partial class Voyage
             });
     }
 
-    private int Nearest(bool includeGiant)
+    private static bool InGiantBand(float setting)=>Math.Abs(setting-285)<=6;
+    private bool GiantWindow(float setting)=>Giant&&MaxDepth>=285&&InGiantBand(setting);
+    private bool GiantReady(FishingRod? rod)=>rod is {UpgradeLevel:not 1}&&Giant&&MaxDepth>=285&&(BaitCost==0||Count(Bait)>0);
+
+    private FishingRod? PreviewRod=>Player.CurrentTool as FishingRod??Player.Items.OfType<FishingRod>().FirstOrDefault();
+
+    private static bool RodAllows(FishingRod? rod,int id)
     {
-        int best=0;
-        float distance=float.MaxValue;
-        for(int lane=0;lane<Pool.Length+4;lane++)
-        {
-            if(!Visible(lane) || LaneDepth(lane)>MaxDepth || (lane==3 && (!includeGiant || Math.Abs(depth-285)>6))) continue;
-            float delta=Math.Abs((lane==3?depth:WorkingDepth)-LaneDepth(lane));
-            if(lane==3)return 3;
-            if(delta<distance) { best=lane;distance=delta; }
-        }
-        return best;
+        if(rod?.UpgradeLevel!=1)return true;
+        if(id<18)return Difficulty[id]<50;
+        return Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(id.ToString(),out var data)
+            &&int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)&&difficulty<50;
     }
 
     // Every eligible species gets a baseline chance plus a smooth peak around its
     // preferred depth. Current widens that peak. The daily school adds a small bonus.
     private double DepthSpread=>Math.Max(1,Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0)));
-    private IEnumerable<(int Lane,double Weight)> Mix(FishingRod? rod,bool? attract=null)
+    // Resolve the gear, weather and pool once. A scan evaluates the same roll
+    // at many line settings without touching the player's depth, inventory or RNG.
+    private readonly record struct LaneEntry(int Lane,float Meters,double Boost,bool Common);
+    private LaneEntry[] Entries(FishingRod? rod,bool? attract=null)
     {
-        int nearest=Nearest(false);
         string? bait=rod?.GetBait() is {QualifiedItemId:"(O)SpecificBait"} lure?lure.preservedParentSheetIndex.Value:null;
-        double spread=DepthSpread;
         int? predator=(attract??Attracting)?Predator()?.Id:null;
+        int limit=MaxDepth;
+        var rows=new List<LaneEntry>(Pool.Length+2);
         for(int i=0;i<Pool.Length+4;i++)
         {
-            if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
+            if(i==3||!Visible(i)||LaneDepth(i)>limit)continue;
             int id=Fish(i);
-            string key=id<18?Sea.Id(id):id.ToString();
-            if(rod?.UpgradeLevel==1)
-            {
-                if(id<18){if(Difficulty[id]>=50)continue;}
-                else if(!Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(key,out var data)
-                    ||!int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)||difficulty>=50)continue;
-            }
-            double gap=(WorkingDepth-LaneDepth(i))/spread;
-            double w=.10+1/(1+gap*gap);
-            if(i==FishingPools.Lane(Here.School))w*=1.22;
-            if(i==nearest)w*=1.28;
-            if(id==predator)w*=2;
-            if(bait==key)w*=6;
-            yield return (i,w);
+            double boost=RodAllows(rod,id)?1:0;
+            if(i==FishingPools.Lane(Here.School))boost*=1+SchoolBonusPercent/100d;
+            if(id==predator)boost*=2;
+            if(bait==(id<18?Sea.Id(id):id.ToString()))boost*=6;
+            rows.Add(new(i,LaneDepth(i),boost,(i<3||i>=7)&&Pool[FishingPools.Row(i)].Bycatch));
         }
+        return rows.ToArray();
     }
+
+    private static int RollWeights(ReadOnlySpan<LaneEntry> rows, double spread, float meters, double share,
+        Span<(int Lane,double Weight)> choices)
+    {
+        // Preserve the original nearest-lane tie break even for training rods.
+        int nearest=-1,common=0,count=0;
+        float distance=float.MaxValue;
+        foreach(var row in rows)
+        {
+            float delta=Math.Abs(meters-row.Meters);
+            if(delta<distance){nearest=row.Lane;distance=delta;}
+        }
+        double total=0;
+        foreach(var row in rows)
+        {
+            if(row.Boost==0)continue;
+            double gap=(meters-row.Meters)/spread;
+            double w=(.10+1/(1+gap*gap))*row.Boost;
+            if(row.Lane==nearest)w*=1.28;
+            choices[count++]=(row.Lane,w);
+            total+=w;
+            if(row.Common)common++;
+        }
+        if(share<1&&common>0)
+        {
+            double extra=total*(1-share)/common;
+            int j=0;
+            foreach(var row in rows)
+            {
+                if(row.Boost==0)continue;
+                choices[j].Weight=choices[j].Weight*share+(row.Common?extra:0);
+                j++;
+            }
+        }
+        return count;
+    }
+
+    private (int Lane,double Weight)[] Mix(FishingRod? rod,bool? attract=null,double share=1)
+    {
+        var rows=Entries(rod,attract);
+        Span<(int Lane,double Weight)> choices=stackalloc (int,double)[rows.Length];
+        int n=RollWeights(rows,DepthSpread,WorkingDepth,share,choices);
+        return choices[..n].ToArray();
+    }
+
+    private (int Lane,double Weight)[] BiteMix(FishingRod rod)=>
+        Mix(rod,share:drifting==rod&&Current>0?schoolTrack.TargetShare:1);
 
     private string? vanillaHook;
     internal Item Bite(FishingRod rod)
@@ -193,20 +251,20 @@ internal sealed partial class Voyage
             pending=-1;
             return ItemRegistry.Create("(O)152");
         }
-        int lane=Nearest(rod.UpgradeLevel!=1);
+        int lane=rod.UpgradeLevel!=1&&GiantWindow(depth)?3:-1;
         if (lane==3 && BaitCost>0)
         {
             if(Count(Bait)>0) Consume(Bait,1);
             else
             {
                 Game1.showRedMessage($"The giant needs a {Sea.Species[Bait].Name}.");
-                lane=Nearest(false);
+                lane=-1;
             }
         }
         vanillaHook=null;
         if(lane!=3)
         {
-            var mix=Mix(rod).ToArray();
+            var mix=BiteMix(rod);
             if(mix.Length==0)return Seaweed();
             double roll=Game1.random.NextDouble()*mix.Sum(c=>c.Weight);
             foreach(var choice in mix)
@@ -238,11 +296,11 @@ internal sealed partial class Voyage
             fight=new OffshoreFight(bar,pending);
             phase=0;
             if (Career=="angler") bar.distanceFromCatchPenaltyModifier*=.75f;
-            if (Has(5))
-            {
-                bar.bobberBarHeight+=12;
-                bar.bobberBarPos=Math.Min(bar.bobberBarPos,568-bar.bobberBarHeight);
-            }
+            int oldHeight=bar.bobberBarHeight;
+            int height=ReelZone.OffshoreHeight(oldHeight+(Has(5)?12:0));
+            float fraction=bar.bobberBarPos/Math.Max(1,ReelZone.Track-oldHeight);
+            bar.bobberBarHeight=height;
+            bar.bobberBarPos=Math.Clamp(fraction,0,1)*(ReelZone.Track-height);
         }
         fight?.Advance();
         if(pending<15) return;

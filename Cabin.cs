@@ -16,7 +16,7 @@ public sealed partial class ModEntry
     private static Rectangle BinArea(Furniture bin)=>new((int)bin.TileLocation.X,(int)bin.TileLocation.Y,2,1);
     private static IEnumerable<Rectangle> Bins(GameLocation room)=>room.furniture.Where(f=>f.ItemId==BinId).Select(BinArea);
     private static bool AtBin(Farmer farmer)=>farmer.currentLocation is {Name:Cabin} room&&Bins(room).Any(area=>Close(farmer,area));
-    internal static bool CanUseShipBin(Farmer farmer)=>AtSea(farmer)&&AtBin(farmer);
+    internal static bool CanUseShipBin(Farmer farmer)=>OnShip(farmer)&&AtBin(farmer)&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+farmer.UniqueMultiplayerID);
 
     // Both the placement preview and the final furniture placement call this check.
     private static bool CabinOnly(Furniture __instance,GameLocation location,ref int __result)
@@ -53,9 +53,9 @@ public sealed partial class ModEntry
     {
         var room=Game1.currentLocation;
         if(room?.Name!=Cabin||area.IsEmpty||!Near(area)||Active.Value==null)return;
-        if(!AtSea(Game1.player)){Game1.showRedMessage("The Tidefin must depart before using the cabin.");return;}
+        if(!OnShip(Game1.player))return;
         if(area==Helm)Active.Value.OpenChart();
-        else if(Bins(room).Contains(area))Game1.activeClickableMenu=new ShipBinMenu();
+        else if(Bins(room).Contains(area)&&CanUseShipBin(Game1.player))Game1.activeClickableMenu=new ShipBinMenu();
         else if(room.furniture.OfType<BedFurniture>().FirstOrDefault(b=>b.TileLocation==area.Location.ToVector2()) is {} bed)
         {
             Game1.player.setTileLocation(bed.GetBedSpot().ToVector2());
@@ -66,9 +66,9 @@ public sealed partial class ModEntry
 
     private static bool AllowCabinSleep(GameLocation __instance,string questionAndAnswer,ref bool __result)
     {
-        if(__instance.Name!=Cabin||AtSea(Game1.player)||!questionAndAnswer.StartsWith("Sleep_",StringComparison.Ordinal))return true;
+        if(__instance.Name!=Cabin||OnShip(Game1.player)||!questionAndAnswer.StartsWith("Sleep_",StringComparison.Ordinal))return true;
         __result=false;
-        Game1.showRedMessage("The Tidefin must depart before sleeping aboard.");
+        Game1.showRedMessage("You must be aboard the Tidefin to sleep here.");
         return false;
     }
 
@@ -168,7 +168,7 @@ public sealed partial class ModEntry
                 {Helper.Input.Suppress(e.Button);Interact(area);return;}
         };
         Helper.Events.Display.RenderedHud+=(_,e)=>{
-            if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin||!AtSea(Game1.player))return;
+            if(!Context.IsPlayerFree||Game1.currentLocation?.Name!=Cabin||!OnShip(Game1.player))return;
             if(Near(Helm))ShipHint(e.SpriteBatch,4,"Navigation");
             else if(AtBin(Game1.player))ShipHint(e.SpriteBatch,5,"Ship Bin");
         };
@@ -261,7 +261,7 @@ internal sealed class Ledger : IClickableMenu
         var art=ItemRegistry.GetDataOrErrorItem("(F)NsTut_DeepWaters_ShipBin");
         b.Draw(art.GetTexture(),R(38,13,64,64),art.GetSourceRect(),Color.White);
         Text(report!=null?"Expedition earnings":"Crew cargo",114,30,394,1.26f);
-        Text($"{days} {(days==1?"day":"days")}    {trip.Crew.Count} crew    {trip.Cargo.Sum(l=>l.Count)} fish",505,34,272);
+        Text($"{days} {(days==1?"day":"days")}    {(report!=null?trip.Crew.Count:ModEntry.Occupants().Count)} crew    {trip.Cargo.Sum(l=>l.Count)} fish",505,34,272);
         if(rows.Count==0)Text("The hold is empty.",276,126,360,1.1f);
         else
         {

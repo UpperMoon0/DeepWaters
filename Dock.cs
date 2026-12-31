@@ -13,6 +13,12 @@ public sealed partial class ModEntry
     private static readonly Rectangle Berth=new(46,30,14,9);
     private static readonly Rectangle Gangway=new(44,35,4,1);
     private static readonly Rectangle Wheelhouse=new(18,16,4,2);
+    private static readonly Point BoardingTile=new(45,35), DeckGangway=new(18,18), PierExit=new(43,35);
+    private static readonly StardewModdingAPI.Utilities.PerScreen<long> nextBoardAttempt=new(()=>0L);
+    private static bool Docked=>Trip.Area<0;
+    private static bool WalkingEast(Farmer f)=>f.FacingDirection==1&&(f.isMoving()||f.movementDirections.Contains(1));
+    private static bool WalkingWest(Farmer f)=>f.FacingDirection==3&&(f.isMoving()||f.movementDirections.Contains(3));
+    private static bool AtDeckGangway(Farmer f)=>f.currentLocation?.Name==Boat&&f.TilePoint==DeckGangway;
     private Texture2D? hull,mooring,construction;
     private Texture2D Flag => flag??=Helper.ModContent.Load<Texture2D>("assets/pennant.png");
     private Texture2D? flag;
@@ -28,50 +34,77 @@ public sealed partial class ModEntry
         b.DrawString(Game1.smallFont,text,new Vector2(84,115),Game1.textColor,0,Vector2.Zero,
             Math.Min(1,(width-90)/Game1.smallFont.MeasureString(text).X),SpriteEffects.None,1);
     }
+    // The Beach and the ship both paint the hull before Stardew applies
+    // weather and its lightmap. A post-world overlay would stay bright in rain.
+    private void DrawMooring(SpriteBatch b)
+    {
+        if(!IsPier()||!ConstructionUnlocked)return;
+        mooring??=Helper.ModContent.Load<Texture2D>("assets/mooring.png");
+        var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
+        if(!ClearBerth(Game1.currentLocation)||!Docked)
+        {
+            b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            return;
+        }
+        var origin=Game1.GlobalToLocal(Game1.viewport,new Vector2(Berth.X*64,Berth.Y*64));
+        if(!Built)
+        {
+            construction??=Helper.ModContent.Load<Texture2D>("assets/construction.png");
+            b.Draw(construction,origin,new Rectangle(0,Stage*144,224,144),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            return;
+        }
+        DrawBerthedShip(b,origin);
+    }
+
+    private void DrawBerthedShip(SpriteBatch b,Vector2 origin)
+    {
+        hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png");
+        mooring??=Helper.ModContent.Load<Texture2D>("assets/mooring.png");
+        DrawVessel(b,origin,Color.White);
+        b.Draw(mooring,origin+new Vector2(-72,320),new Rectangle(16,2,27,20),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+    }
+
     private void InstallDock(IModHelper helper)
     {
-        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
-        helper.Events.GameLoop.DayStarted+=(_,_)=>{RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
-        helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
-        helper.Events.Display.RenderedWorld+=DrawMooring;
-        void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
+        void RefreshYard()
         {
-            if(!Context.IsWorldReady) return;
-            if(!IsPier() || !ConstructionUnlocked) return;
-            mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
-            var b=e.SpriteBatch;
-            var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
-            if(!ClearBerth(Game1.currentLocation)||(Trip.Crew.Count>0&&Trip.Area>=0))
-            {
-                b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
-                return;
-            }
-            hull??=helper.ModContent.Load<Texture2D>("assets/boat.png");
-            Vector2 origin=Game1.GlobalToLocal(Game1.viewport,new Vector2(Berth.X*64,Berth.Y*64));
-            var tint=BoatTint;
-            if(!Built)
-            {
-                construction??=helper.ModContent.Load<Texture2D>("assets/construction.png");
-                b.Draw(construction,origin,new Rectangle(0,Stage*144,224,144),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-                b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-                return;
-            }
-            DrawVessel(b,origin+new Vector2(0,Heave/2),tint);
-            b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
+            RefreshConstructionUnlock();
+            AdvanceBuild(Game1.Date.TotalDays);
+            AdvanceRefit(Game1.Date.TotalDays);
         }
+        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat();RefreshYard();};
+        helper.Events.GameLoop.DayStarted+=(_,_)=>RefreshYard();
+        helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
         helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsWorldReady||!Game1.displayHUD||Game1.game1.takingMapScreenshot||Game1.activeClickableMenu!=null)return;
+            if(IsPier()&&Context.IsPlayerFree&&Built&&Docked&&Near(Gangway)&&ClearBerth(Game1.currentLocation))
+            {
+                ShipHint(e.SpriteBatch,3,"Walk east onto the gangway to board");
+                return;
+            }
             if(Game1.currentLocation?.Name==Boat)
             {
-                if(Context.IsPlayerFree&&Near(Wheelhouse))ShipHint(e.SpriteBatch,3,AtSea(Game1.player)?"Enter cabin":"Ship menu");
+                if(Context.IsPlayerFree&&Docked&&Environment.TickCount64<welcomeEnds.Value)
+                {
+                    DrawChristening(e.SpriteBatch);
+                    return;
+                }
+                if(Context.IsPlayerFree&&Docked&&AtDeckGangway(Game1.player))ShipHint(e.SpriteBatch,3,"Walk west to leave the ship");
+                else if(Context.IsPlayerFree&&Game1.player.CurrentTool is not FishingRod {isFishing:true}&&Near(Wheelhouse)&&OnShip(Game1.player))ShipHint(e.SpriteBatch,3,"Enter cabin");
                 else if(AtSea(Game1.player))Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
         };
+        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>welcomeEnds.ResetAllScreens();
+        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{TryWalkGangway();WelcomeAboard();};
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;
             bool offshore=Game1.currentLocation?.Name==Boat;
             if(!offshore && (!IsPier() || !ConstructionUnlocked)) return;
+            if(offshore&&Docked&&OnShip(Game1.player)&&AtDeckGangway(Game1.player)&&
+                (e.Cursor.GrabTile.ToPoint()==DeckGangway||Game1.player.GetGrabTile().ToPoint()==DeckGangway))
+            {helper.Input.Suppress(e.Button);LeaveDockedShip();return;}
             var target=offshore?Wheelhouse:Gangway;
             if(!Near(target)) return;
             if(!target.Contains(e.Cursor.GrabTile.ToPoint()) && !target.Contains(e.Cursor.Tile.ToPoint())
@@ -80,6 +113,46 @@ public sealed partial class ModEntry
             if(offshore) UseCabin();
             else UsePier();
         };
+    }
+
+    // A local christening on the first real boarding, never a modal cutscene
+    // which would block a crew vote, warp or another fisher's controls.
+    private const string WelcomeKey=Sea.Key+"christening";
+    private static readonly StardewModdingAPI.Utilities.PerScreen<long> welcomeEnds=new(()=>0L);
+    private void DrawChristening(SpriteBatch b)
+    {
+        int width=Math.Min(570,Game1.uiViewport.Width-32);
+        if(width<180)return;
+        int x=(Game1.uiViewport.Width-width)/2;
+        IClickableMenu.drawTextureBox(b,x,20,width,108,Color.White);
+        DrawVessel(b,hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png"),Flag,new Rectangle(x+17,44,104,56),Color.White);
+        void Text(string message,int y,Color color,float size)
+        {
+            var font=Game1.smallFont;
+            size=Math.Min(size,(width-152)/font.MeasureString(message).X);
+            b.DrawString(font,message,new Vector2(x+131,y),color,0,Vector2.Zero,size,SpriteEffects.None,1);
+        }
+        Text("Launch of the Tidefin",37,new Color(29,94,86),1.15f);
+        Text("Willy: 'Fair winds, crew. Bring her home full!'",78,Game1.textColor,.92f);
+    }
+    private static void WelcomeAboard()
+    {
+        if(!Context.IsWorldReady||Game1.currentLocation?.Name!=Boat||!Docked||Game1.fadeToBlack||
+            Game1.locationRequest!=null||!Context.IsPlayerFree||!OnShip(Game1.player)||
+            Game1.player.modData.ContainsKey(WelcomeKey)||ReadBuild("launched")<=0)return;
+        Game1.player.modData[WelcomeKey]="1";
+        Game1.playSound("Ship");
+        welcomeEnds.Value=Environment.TickCount64+5500;
+    }
+
+    private void TryWalkGangway()
+    {
+        if(!Context.IsWorldReady||!Context.IsPlayerFree||!Built||Game1.player.UsingTool||Game1.locationRequest!=null||Game1.fadeToBlack)return;
+        var f=Game1.player;
+        if(IsPier()&&ConstructionUnlocked&&Docked&&f.TilePoint==BoardingTile&&WalkingEast(f))
+            UsePier();
+        else if(Docked&&OnShip(f)&&AtDeckGangway(f)&&WalkingWest(f))
+            LeaveDockedShip();
     }
 
     private static void MigrateBoat()
@@ -101,10 +174,22 @@ public sealed partial class ModEntry
 
     private static void UseCabin()
     {
-        if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)) return;
-        if(Active.Value!=null&&AtSea(Game1.player))Game1.warpFarmer(Cabin,7,9,0);
-        else if(Active.Value!=null&&Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value.OpenChart();
-        else Game1.warpFarmer("Beach",43,35,1);
+        if(Game1.currentLocation?.Name!=Boat || !Near(Wheelhouse)||!OnShip(Game1.player))return;
+        Game1.warpFarmer(Cabin,7,9,0);
+    }
+
+    internal static string? DockedExitBlocker()
+        =>!Docked?"The Tidefin has already set sail.":!OnShip(Game1.player)?"You are not aboard the Tidefin.":
+          Game1.player.UsingTool?"Reel in or finish using your tool first.":
+          TransferPending?"Wait for the ship's ledger to settle.":null;
+
+    internal static void LeaveDockedShip()
+    {
+        if(DockedExitBlocker() is {} blocker){Game1.showRedMessage(blocker);return;}
+        if(Game1.activeClickableMenu is Voyage or ShipBinMenu)Game1.exitActiveMenu();
+        // Occupancy, not a menu, releases the seat. The host sees the actual
+        // shore warp, and will never include a disembarking sailor in a leg.
+        Game1.warpFarmer("Beach",PierExit.X,PierExit.Y,3);
     }
 
     private static bool IsPier()=>Game1.currentLocation?.Name=="Beach" && !Game1.eventUp && !Game1.isFestival()
@@ -138,8 +223,11 @@ public sealed partial class ModEntry
             Game1.showRedMessage("The Tidefin is at sea. Wait for it to return.");
             return;
         }
-        if(Trip.Includes(Game1.player.UniqueMultiplayerID))Active.Value?.OpenChart();
-        else Send("join");
+        if(Trip.Includes(Game1.player.UniqueMultiplayerID))return;
+        long now=Environment.TickCount64;
+        if(now<nextBoardAttempt.Value)return;
+        nextBoardAttempt.Value=now+750;
+        Send("join");
     }
 
 }

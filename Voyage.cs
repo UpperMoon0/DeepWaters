@@ -45,7 +45,7 @@ internal sealed partial class Voyage : IClickableMenu
     private bool Giant => Rank>=20 && track==3 && index==4 && Read("giant")!=day.ToString();
     private int Bait => Boss==15 ? 7 : 10;
     private int BaitCost => Spec=="Hunter" ? 0 : 1;
-    private int Energy(int area)=>chart!.Cost(index,area,Has(0));
+    private int Energy(int area)=>ModEntry.Trip.PassageCost(area);
     private bool Give(int id) => Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(id)));
     private int Count(int id) => Player.Items.CountId("(O)"+Sea.Id(id));
     private void Consume(int id,int amount) => Player.Items.ReduceId("(O)"+Sea.Id(id),amount);
@@ -75,7 +75,7 @@ internal sealed partial class Voyage : IClickableMenu
                 depth=Math.Clamp(meters,0,MaxDepth);
         }
         Layout();
-        Go(View.Deck,"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
+        Go(View.Deck,index<0?"Docked at Stardew Valley. Use the chart to sail, or fish from the deck.":"Welcome aboard! Choose Chart to sail or Depth to rig your line.");
     }
 
     // Only the player's selected line setting is durable; actual current
@@ -93,6 +93,7 @@ internal sealed partial class Voyage : IClickableMenu
     {
         if(target==View.Chart){destinationSite=Here.Area;aim=-1;firstFish=0;draggingList=false;}
         draggingDepth=false;
+        echoes.Clear();
         fitting=-1;
         view=target;
         ObserveMenu();
@@ -126,11 +127,12 @@ internal sealed partial class Voyage : IClickableMenu
             }
             return;
         }
+        if(trip.Course is {} plan&&plan.Sailor==Player.UniqueMultiplayerID&&plan.Request.Item==order.Item)
+        {sailSent=sailRetried=Environment.TickCount64;return;}
         long now=Environment.TickCount64;
         if(trip.Id!=order.Trip||trip.Leg!=order.Count)
         {pendingSail=null;return;}
-        bool reservation=trip.Departure?.Order.Item==order.Item&&trip.Departure.Captain==Player.UniqueMultiplayerID;
-        if(now-sailSent>=(reservation?20000:SailTimeoutMs))
+        if(now-sailSent>=SailTimeoutMs)
         {
             pendingSail=null;
             notice="No route confirmation. Try again.";
@@ -150,10 +152,12 @@ internal sealed partial class Voyage : IClickableMenu
         UpdateSailingRequest();
         if(pendingSail!=null){notice="Waiting for route confirmation.";return;}
         var site=sites[destination];
+        if(Departing&&ModEntry.YardHold is {} hold){notice=hold;return;}
         if (!ModEntry.RouteUnlocked(site.Area) || destination==index) return;
         int cost=Energy(destination);
-        if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
-        if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
+        if (Player.Stamina<=cost) { notice=Sea.Tired(cost,index>=0); return; }
+        if(!ModEntry.OnShip(Player)){notice="Board the ship first.";return;}
+        if(ModEntry.Trip.Course!=null){notice="Another crossing is pending.";return;}
         var trip=ModEntry.Trip;
         bool fromChart=view==View.Chart&&Game1.activeClickableMenu==this&&destinationSite==destination;
         string token=Guid.NewGuid().ToString("N");
@@ -166,33 +170,33 @@ internal sealed partial class Voyage : IClickableMenu
     internal void SyncSite(int destination)
     {
         if(index==destination||destination<0)return;
+        ResetDrift();
         var site=sites[destination];
         index=destination;
+        trackedLane=-1;
         // The release bonus belongs to the last catch in the departed region.
         last=-1;
         releaseXp=0;
-        ObserveRegion(ModEntry.AtHelm);
+        var trip=ModEntry.Trip;
+        bool steering=trip.Navigator==Player.UniqueMultiplayerID;
+        ObserveRegion(steering);
         SelectDepth(Pool[0].Depth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
-        if (ModEntry.AtHelm && Has(4) && Read("net"+index)!=day.ToString())
-        {
-            int n=0;
-            while (n<(Spec=="Captain"?2:1) && Give(0)) n++;
-            if (n>0) Write("net"+index,day);
-            result+=n==0 ? " Backpack full. Net empty." : $" Netted {n} minnow(s).";
-        }
-        var trip=ModEntry.Trip;
         sailingAims.TryGetValue(trip.NavigationRequest,out var request);
         bool accepted=request!=null&&request.TripId==trip.Id&&request.Leg==trip.Leg
             &&request.Destination==destination&&trip.Navigator==Player.UniqueMultiplayerID;
         foreach(string key in sailingAims.Where(pair=>pair.Value.TripId!=trip.Id||pair.Value.Leg<=trip.Leg).Select(pair=>pair.Key).ToArray())
             sailingAims.Remove(key);
         // A selection is for exactly one accepted leg and one fisher. It is
-        // never inferred from a stale open chart or a different captain's sail.
+        // never inferred from a stale open chart or a different sailor's crossing.
         if(accepted&&request is {Row:>=0}&&request.Row<Pool.Length)
         {
             var target=Pool[request.Row];
-            if(target.Active&&target.Depth<=MaxDepth)SelectDepth(target.Depth);
+            if(target.Active&&target.Depth<=MaxDepth)
+            {
+                SelectDepth(target.Depth);
+                trackedLane=FishingPools.Lane(request.Row);
+            }
         }
         bool toDeck=accepted&&request!.FromChart&&(Game1.activeClickableMenu==this||Context.IsPlayerFree);
         Go(View.Deck,result);
@@ -205,10 +209,8 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Buy(int part)
     {
-        var gear=Sea.Parts[part];
-        if (Has(part) || ModEntry.FarmRank<gear.Rank) return;
-        if (Player.Money<gear.Cost) { notice="Not enough gold."; return; }
-        ModEntry.Send("buy",part);
+        if(ModEntry.RefitBlocker(Player,part)!=null||ModEntry.TransferPending)return;
+        ModEntry.Send("buy",part,count:ModEntry.Trip.Leg);
         Go(View.Yard);
     }
 
@@ -231,14 +233,14 @@ internal sealed partial class Voyage : IClickableMenu
 
     private int Fish(int lane) => lane switch {3=>Boss,5=>Here.Area==0?4:(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
     private float LaneDepth(int lane) => lane switch {3=>285,5=>Floor*.38f,6=>142,_=>Pool[FishingPools.Row(lane)].Depth};
-    private (int,bool,bool,bool,bool,int) menuState;
-    private (int,bool,bool,bool,bool,int) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.AtHelm,Has(2),Has(5),ModEntry.FarmRank);
+    private (int,bool,bool,bool,bool,int,bool) menuState;
+    private (int,bool,bool,bool,bool,int,bool) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.OnShip(Player),Has(2),Has(5),ModEntry.FarmRank,ModEntry.Refit!=null);
     public override void update(GameTime time)
     {
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
         if((view is View.Chart or View.Deck or View.Tank)&&MenuState()!=menuState)Actions();
-        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&ModEntry.FarmRank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
+        if(view==View.Yard&&fitting>=0&&commands[7].Enabled!=ReadyToInstall)Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));
@@ -250,6 +252,7 @@ internal sealed partial class Voyage : IClickableMenu
         }
         if (view==View.Cast)
         {
+            if(sonarControls!=Has(3)){Layout();Actions();}
             int dir=(Held(SButton.S,SButton.Down,SButton.DPadDown)?1:0)-(Held(SButton.W,SButton.Up,SButton.DPadUp)?1:0);
             if(dir!=0)SelectDepth(depth+dir*dt*Floor*.47f);
         }
