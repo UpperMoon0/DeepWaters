@@ -22,10 +22,21 @@ internal sealed partial class Voyage
                 throw new Exception("Daily school not identified on final page");
             sites[area]=original;
         }
-        if(SchoolStatus(new PoolFish(0,8),7)!="Beyond your line"||
-            SchoolStatus(new PoolFish(0,8),8)!="Active now"||
-            SchoolStatus(new PoolFish(2,35,"After 6 pm"),40)!="Inactive now")
-            throw new Exception("Daily school status");
+        var crab=FishingPools.Areas[0][2];
+        var rod=new FishingRod(3);
+        int hour=Game1.timeOfDay;
+        try
+        {
+            Game1.timeOfDay=1750;
+            if(SchoolStatus(crab,40,rod)!="Inactive now")throw new Exception("Early Bell Crab");
+            Game1.timeOfDay=1800;
+            if(SchoolStatus(crab,Sea.Limit(11,false),rod)!="Beyond your line"||
+                SchoolStatus(crab,Sea.Limit(12,false),rod)!="Active now"||
+                SchoolStatus(crab,40,null)!="Need a rod"||
+                SchoolStatus(crab,40,new FishingRod(1))!="Change training rod")
+                throw new Exception("Daily school ignored personal line or rod");
+        }
+        finally{Game1.timeOfDay=hour;}
         OpenChart();
     }
 

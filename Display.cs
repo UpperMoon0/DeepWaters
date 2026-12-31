@@ -154,7 +154,7 @@ internal sealed partial class Voyage
                 Water(98,94,576,390);
                 DrawSounder(b);
                 int target=Nearest(true);
-                var rod=Player.CurrentTool as StardewValley.Tools.FishingRod??Player.Items.OfType<StardewValley.Tools.FishingRod>().FirstOrDefault();
+                var rod=PreviewRod;
                 bool bossReady=target==3&&rod?.UpgradeLevel!=1&&(BaitCost==0||Count(Bait)>0);
                 var mix=Mix(rod).OrderByDescending(c=>c.Weight).ToArray();
                 double total=mix.Sum(c=>c.Weight);

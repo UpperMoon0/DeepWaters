@@ -2,6 +2,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using StardewValley.WorldMaps;
+using StardewValley.Tools;
 
 namespace DeepWaters;
 
@@ -91,9 +92,11 @@ internal sealed partial class Voyage
     private static readonly Rectangle SchoolSummary=new(730,130,360,51);
     private PoolFish DailySchool(int area)=>FishingPools.Areas[area][sites[area].School];
     private bool IsDailySchool(int area,int row)=>sites[area].School==row;
-    private static string SchoolStatus(PoolFish fish,int lineLimit)=>!fish.Active?"Inactive now":fish.Depth>lineLimit?"Beyond your line":"Active now";
-    private static string SchoolTip(PoolFish fish,int lineLimit)=>
-        $"Today's school: {fish.Name} at {fish.Depth} m\n+{SchoolBonusPercent}% encounter weight when eligible\n{SchoolStatus(fish,lineLimit)} ({fish.Rule})"
+    private static string SchoolStatus(PoolFish fish,int lineLimit,FishingRod? rod)=>
+        !fish.Active?"Inactive now":fish.Depth>lineLimit?"Beyond your line":
+        rod==null?"Need a rod":!RodAllows(rod,fish.Id)?"Change training rod":"Active now";
+    private string SchoolTip(PoolFish fish,int lineLimit)=>
+        $"Today's school: {fish.Name} at {fish.Depth} m\n+{SchoolBonusPercent}% encounter weight when eligible\n{SchoolStatus(fish,lineLimit,PreviewRod)} ({fish.Rule})"
         +(fish.Depth>lineLimit?$"\nYour line limit: {lineLimit} m.":"");
     private int firstFish,dragOffset;
     private bool draggingList;
@@ -436,11 +439,12 @@ internal sealed partial class Voyage
             // inactive in this weather/time, or beyond this fisher's line.
             // Region selection makes these details accessible without a mouse.
             var school=DailySchool(area);
+            string status=SchoolStatus(school,lineLimit,PreviewRod);
             Inset(SchoolSummary,schoolBlue,ivory);
             SchoolMark(SchoolSummary.X+13,SchoolSummary.Y+8,schoolBlue);
             Label($"Today's school: {school.Name} ({school.Depth} m)",SchoolSummary.X+43,SchoolSummary.Y+3,SchoolSummary.Width-52,schoolBlue,.87f);
-            Label($"+{SchoolBonusPercent}% weight · {SchoolStatus(school,lineLimit)} · {school.Rule}",SchoolSummary.X+13,SchoolSummary.Y+24,SchoolSummary.Width-26,
-                school.Active&&school.Depth<=lineLimit?green:rust,.81f);
+            Label($"+{SchoolBonusPercent}% weight · {status} · {school.Rule}",SchoolSummary.X+13,SchoolSummary.Y+24,SchoolSummary.Width-26,
+                status=="Active now"?green:rust,.81f);
             if(SchoolSummary.Contains(mouse))tip=SchoolTip(school,lineLimit);
         }
         if(open&&MaxFirst>0)

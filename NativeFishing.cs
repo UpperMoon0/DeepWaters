@@ -172,6 +172,16 @@ internal sealed partial class Voyage
         return best;
     }
 
+    private FishingRod? PreviewRod=>Player.CurrentTool as FishingRod??Player.Items.OfType<FishingRod>().FirstOrDefault();
+
+    private static bool RodAllows(FishingRod? rod,int id)
+    {
+        if(rod?.UpgradeLevel!=1)return true;
+        if(id<18)return Difficulty[id]<50;
+        return Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(id.ToString(),out var data)
+            &&int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)&&difficulty<50;
+    }
+
     // Every eligible species gets a baseline chance plus a smooth peak around its
     // preferred depth. Current widens that peak. The daily school adds a small bonus.
     private double DepthSpread=>Math.Max(1,Math.Min(Sea.Floors[Here.Area],MaxDepth)*(.23+.045*Current-(Has(6)&&Here.Area>=3?.04:0)));
@@ -186,12 +196,7 @@ internal sealed partial class Voyage
             if(i==3||!Visible(i)||LaneDepth(i)>MaxDepth)continue;
             int id=Fish(i);
             string key=id<18?Sea.Id(id):id.ToString();
-            if(rod?.UpgradeLevel==1)
-            {
-                if(id<18){if(Difficulty[id]>=50)continue;}
-                else if(!Game1.content.Load<Dictionary<string,string>>("Data/Fish").TryGetValue(key,out var data)
-                    ||!int.TryParse(data.Split('/').ElementAtOrDefault(1),out int difficulty)||difficulty>=50)continue;
-            }
+            if(!RodAllows(rod,id))continue;
             double gap=(WorkingDepth-LaneDepth(i))/spread;
             double w=.10+1/(1+gap*gap);
             if(i==FishingPools.Lane(Here.School))w*=1+SchoolBonusPercent/100d;
