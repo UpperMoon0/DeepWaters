@@ -36,8 +36,14 @@ public sealed partial class ModEntry
     }
     private void InstallDock(IModHelper helper)
     {
-        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat(); RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
-        helper.Events.GameLoop.DayStarted+=(_,_)=>{RefreshConstructionUnlock(); AdvanceBuild(Game1.Date.TotalDays);};
+        void RefreshYard()
+        {
+            RefreshConstructionUnlock();
+            AdvanceBuild(Game1.Date.TotalDays);
+            AdvanceRefit(Game1.Date.TotalDays);
+        }
+        helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat();RefreshYard();};
+        helper.Events.GameLoop.DayStarted+=(_,_)=>RefreshYard();
         helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
         helper.Events.Display.RenderedWorld+=DrawMooring;
         void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
@@ -74,13 +80,19 @@ public sealed partial class ModEntry
             }
             if(Game1.currentLocation?.Name==Boat)
             {
+                if(Context.IsPlayerFree&&Docked&&Environment.TickCount64<welcomeEnds.Value)
+                {
+                    DrawChristening(e.SpriteBatch);
+                    return;
+                }
                 if(Context.IsPlayerFree&&Docked&&AtDeckGangway(Game1.player))ShipHint(e.SpriteBatch,3,"Walk west to leave the ship");
                 else if(Context.IsPlayerFree&&Game1.player.CurrentTool is not FishingRod {isFishing:true}&&Near(Wheelhouse)&&OnShip(Game1.player))ShipHint(e.SpriteBatch,3,"Enter cabin");
                 else if(AtSea(Game1.player))Active.Value?.DrawCurrent(e.SpriteBatch);
                 return;
             }
         };
-        helper.Events.GameLoop.UpdateTicked+=(_,_)=>TryWalkGangway();
+        helper.Events.GameLoop.ReturnedToTitle+=(_,_)=>welcomeEnds.ResetAllScreens();
+        helper.Events.GameLoop.UpdateTicked+=(_,_)=>{TryWalkGangway();WelcomeAboard();};
         helper.Events.Input.ButtonPressed+=(_,e)=>{
             if(!Context.IsPlayerFree || !e.Button.IsActionButton() || helper.Input.IsSuppressed(e.Button)) return;
             bool offshore=Game1.currentLocation?.Name==Boat;
@@ -96,6 +108,36 @@ public sealed partial class ModEntry
             if(offshore) UseCabin();
             else UsePier();
         };
+    }
+
+    // A local christening on the first real boarding, never a modal cutscene
+    // which would block a crew vote, warp or another fisher's controls.
+    private const string WelcomeKey=Sea.Key+"christening";
+    private static readonly StardewModdingAPI.Utilities.PerScreen<long> welcomeEnds=new(()=>0L);
+    private void DrawChristening(SpriteBatch b)
+    {
+        int width=Math.Min(570,Game1.uiViewport.Width-32);
+        if(width<180)return;
+        int x=(Game1.uiViewport.Width-width)/2;
+        IClickableMenu.drawTextureBox(b,x,20,width,108,Color.White);
+        DrawVessel(b,hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png"),Flag,new Rectangle(x+17,44,104,56),Color.White);
+        void Text(string message,int y,Color color,float size)
+        {
+            var font=Game1.smallFont;
+            size=Math.Min(size,(width-152)/font.MeasureString(message).X);
+            b.DrawString(font,message,new Vector2(x+131,y),color,0,Vector2.Zero,size,SpriteEffects.None,1);
+        }
+        Text("Launch of the Tidefin",37,new Color(29,94,86),1.15f);
+        Text("Willy: 'Fair winds, crew. Bring her home full!'",78,Game1.textColor,.92f);
+    }
+    private static void WelcomeAboard()
+    {
+        if(!Context.IsWorldReady||Game1.currentLocation?.Name!=Boat||!Docked||Game1.fadeToBlack||
+            Game1.locationRequest!=null||!Context.IsPlayerFree||!OnShip(Game1.player)||
+            Game1.player.modData.ContainsKey(WelcomeKey)||ReadBuild("launched")<=0)return;
+        Game1.player.modData[WelcomeKey]="1";
+        Game1.playSound("Ship");
+        welcomeEnds.Value=Environment.TickCount64+5500;
     }
 
     private void TryWalkGangway()

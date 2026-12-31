@@ -18,18 +18,18 @@ For comparison, ordinary shipping pays 100g for Tuna, 200g for Sturgeon, 250g fo
 
 Fittings are optional, shared across the farm, and paid for once. You can buy them in any order when the farm reaches the required Fishing level. Existing fittings remain installed.
 
-| Fitting | Fishing | Gold |
-|---|---:|---:|
-| Bronze propeller | 11 | 15,000g |
-| Keel plates | 12 | 25,000g |
-| Livewell | 13 | 40,000g |
-| Sonar | 14 | 65,000g |
-| Trawl | 16 | 15,000g |
-| Winch | 17 | 140,000g |
-| Lights | 18 | 200,000g |
-| **All fittings** | | **500,000g** |
+| Fitting | Fishing | Gold | Materials | Nights |
+|---|---:|---:|---|---:|
+| Bronze propeller | 11 | 15,000g | 10 Gold Bars, 40 Hardwood | 1 |
+| Keel plates | 12 | 25,000g | 5 Iridium Bars, 15 Iron Bars, 50 Hardwood | 2 |
+| Livewell | 13 | 40,000g | 10 Refined Quartz, 5 Battery Packs, 20 Cinder Shards | 2 |
+| Sonar | 14 | 65,000g | 30 Cinder Shards, 2 Dragon Teeth, 1 Prismatic Shard | 3 |
+| Trawl | 16 | 15,000g | 10 Cloth, 3 Dragon Teeth, 1 Radioactive Bar | 3 |
+| Winch | 17 | 140,000g | 60 Cinder Shards, 5 Dragon Teeth, 3 Radioactive Bars | 4 |
+| Lights | 18 | 200,000g | 5 Radioactive Bars, 2 Prismatic Shards, 1 Galaxy Soul | 5 |
+| **All fittings** | | **500,000g** | | **20** |
 
-The trawl is a low-cost utility net, not a requirement for the winch or lights. Building the boat itself costs another 25,000g plus materials. For scale, the full set of fittings costs as much gold as a [Water Obelisk](https://stardewvalleywiki.com/Water_Obelisk), without the obelisk's material costs.
+The trawl is a low-cost utility net, not a requirement for the winch or lights. Building the boat itself costs another 100,000g plus materials and ten nights. For scale, the full set of fittings costs as much gold as a [Water Obelisk](https://stardewvalleywiki.com/Water_Obelisk), with a separate set of crafting materials.
 
 At the modeled Abyss rate above, 20 normal-quality catches earn about 10,800g in the Ship Bin. At the other extreme, an Angler selling 20 iridium-quality Vault Lobsters would earn 42,000g. These examples are gross sales, not guaranteed hauls.
 

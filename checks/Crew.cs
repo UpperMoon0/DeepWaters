@@ -17,7 +17,7 @@ public sealed partial class ModEntry
         int[] filled=Array.Empty<int>();
         bool seenDeck=false,seenCargo=false,guestAtDockBin=false;
         int[] buildPhase=new int[2];
-        int houseCash=0;
+        int houseCash=0,refitTest=0,refitCash=0;
         long[] crewIds=new long[2];
         bool rejoined=false,postTickRegistered=false,hostEventFixture=false,hostEventPrevious=false,busyReturnObserved=false;
         int settledTick=0,rosterTick=0;
@@ -129,20 +129,20 @@ public sealed partial class ModEntry
                     if(Level(p)!=0)throw new Exception("Host unexpectedly qualified");
                     p.Items[2]=ItemRegistry.Create("(O)388",42);
                     Donate();
-                    if(ReadBuild("(O)388")!=42||p.Items.CountId("(O)388")!=0)throw new Exception("Unqualified host delivery");
-                    if(DeliverParts(p,"v2:200,0,0")||ReadBuild("(O)388")!=42||Pending)
+                    if(ReadBuild("parts/0/(O)388")!=42||p.Items.CountId("(O)388")!=0)throw new Exception("Unqualified host delivery");
+                    if(DeliverParts(p,"v2:400,0,0")||ReadBuild("parts/0/(O)388")!=42||Pending)
                         throw new Exception("Stale overlapping offer changed construction");
                     if(DeliverParts(p,"0,0,0")||DeliverParts(p,"v2:0,0,0"))
                         throw new Exception("Legacy/empty donation accepted");
                     buildPhase[0]=1;return;
                 }
-                if(i==1&&buildPhase[i]==0&&ReadBuild("(O)388")==42)
+                if(i==1&&buildPhase[i]==0&&ReadBuild("parts/0/(O)388")==42)
                 {
                     if(FarmRank<13)throw new Exception("Qualifying farmhand's route unlock was not shared");
                     p.fishingLevel.Value=0;p.experiencePoints[1]=0;
-                    p.Items[2]=ItemRegistry.Create("(O)388",158);
-                    p.Items[3]=ItemRegistry.Create("(O)709",50);
-                    p.Items[4]=ItemRegistry.Create("(O)335",10);
+                    p.Items[2]=ItemRegistry.Create("(O)388",358);
+                    p.Items[3]=ItemRegistry.Create("(O)709",150);
+                    p.Items[4]=ItemRegistry.Create("(O)335",15);
                     Donate();buildPhase[1]=1;return;
                 }
                 if(i==1&&buildPhase[i]==1&&Pending&&!TransferPending)
@@ -155,32 +155,31 @@ public sealed partial class ModEntry
                 {
                     if(!Pending||!ConstructionUnlocked||!Game1.MasterPlayer.modData.ContainsKey(BuildUnlockKey))
                         throw new Exception("Shared unlock was not persisted");
-                    AdvanceBuild(Game1.Date.TotalDays+1);
                     for(int n=1;n<=2;n++)
                     {
-                        if(Stage!=n)throw new Exception("Incorrect shared stage");
+                        if(Stage!=0||DeliveryStage!=n)throw new Exception("Incorrect shared stage");
                         foreach(var part in Steps[n].Parts)p.addItemToInventoryBool(ItemRegistry.Create(part.Id,part.Count));
                         Donate();if(!Pending)throw new Exception("Shared stage delivery");
-                        AdvanceBuild(Game1.Date.TotalDays+1);
+                        if(ReadBuild("due")!=Game1.Date.TotalDays+3)throw new Exception("Prepayment changed hull deadline");
                     }
                     // First use the separate wallet for a partial gold payment.
                     buildPhase[0]=2;return;
                 }
-                if(i==1&&buildPhase[i]==2&&Stage==3)
+                if(i==1&&buildPhase[i]==2&&DeliveryStage==3)
                 {
                     p.Money=10000;Donate();buildPhase[1]=3;return;
                 }
-                if(i==1&&buildPhase[i]==3&&ReadBuild("g")==10000&&!TransferPending)
+                if(i==1&&buildPhase[i]==3&&ReadBuild("parts/3/g")==10000&&!TransferPending)
                 {
                     if(p.Money!=0)throw new Exception("Separate wallet was not charged once");
                     buildPhase[i]=5;return;
                 }
                 if(i==0&&buildPhase[i]==2&&buildPhase[1]==5)
                 {
-                    p.useSeparateWallets=false;p.Money=20000;
+                    p.useSeparateWallets=false;p.Money=95000;
                     houseCash=p.Money;buildPhase[0]=3;return;
                 }
-                if(i==1&&buildPhase[i]==5&&!p.useSeparateWallets&&p.Money==20000)
+                if(i==1&&buildPhase[i]==5&&!p.useSeparateWallets&&p.Money==95000)
                 {
                     Donate();buildPhase[1]=6;return;
                 }
@@ -193,9 +192,12 @@ public sealed partial class ModEntry
                 }
                 if(i==0&&buildPhase[i]==3&&buildPhase[1]==4)
                 {
-                    if(!Pending||p.Money!=houseCash-15000)throw new Exception("Shared wallet payment");
+                    if(!Pending||p.Money!=houseCash-90000)throw new Exception("Shared wallet payment");
                     if(!Game1.getAllFarmers().Any(f=>f!=p&&f.modData.ContainsKey(Sea.Key+"seen-migration-fixture")))return;
-                    AdvanceBuild(Game1.Date.TotalDays+1);
+                    if(LaunchDay()!=Game1.Date.TotalDays+10)throw new Exception("Missing launch forecast");
+                    AdvanceBuild(Game1.Date.TotalDays+9);
+                    if(Built||Stage!=3||CanFund(3))throw new Exception("Early launch or duplicate charge");
+                    AdvanceBuild(Game1.Date.TotalDays+10);
                     if(!Built||!ConstructionUnlocked)throw new Exception("Completed farm boat lost visibility");
                     // Reproduce loading a legacy save where only the remote
                     // farmer has boat-use evidence. The host has no built key.
@@ -241,6 +243,35 @@ public sealed partial class ModEntry
                     throw new Exception("Expected rodless novice in crew");
                 if(Game1.currentLocation.Name!=Boat||Game1.activeClickableMenu!=null||!OnShip(p))
                     throw new Exception("Walk aboard must leave the novice on a usable deck without a menu");
+                if(refitTest<3)
+                {
+                    var part=Sea.Parts[1];
+                    if(i==1&&refitTest==0)
+                    {
+                        refitCash=p.Money;p.Money=part.Cost;
+                        foreach(var m in part.Materials)p.addItemToInventoryBool(ItemRegistry.Create(m.Key,m.Count));
+                        Send("buy",1,count:Trip.Leg);
+                        if(!TransferPending)throw new Exception("No owner refit ticket");
+                        refitTest=1;
+                    }
+                    else if(i==1&&refitTest==1&&!TransferPending)
+                    {
+                        if(Refit?.Part!=1||p.Money!=0||part.Materials.Any(m=>p.Items.CountId(m.Key)!=0))
+                            throw new Exception("Remote refit debits");
+                        p.Money=refitCash;refitTest=2;
+                    }
+                    else if(i==0&&refitTest==2)
+                    {
+                        var order=CreateSailOrder(0,Guid.NewGuid().ToString("N"));
+                        Dispatch(order);
+                        if(ReadSailReply(p.UniqueMultiplayerID)?.Reason!=YardHold||Refit==null||Trip.Area>=0)
+                            throw new Exception("Crew left during work");
+                        AdvanceRefit(Game1.Date.TotalDays+part.Nights);
+                        if(Refit!=null||Shared("part1")!="1")throw new Exception("Remote refit did not finish");
+                        refitTest=3;Log("Guest materials and money charged once; host departure held until ready");
+                    }
+                    return;
+                }
                 if(i==1)
                 {
                     // A cabin occupant takes the crossing, even with the
@@ -459,8 +490,11 @@ public sealed partial class ModEntry
                 if(i==0&&p.Stamina!=hostEnergy)throw new Exception("Host paid a passenger fare");
                 if(i==1)
                 {
-                    if(passengerEnergy-p.Stamina!=60||p.Items.CountId("(O)"+Sea.Id(0))!=1)
-                        throw new Exception($"Guest fare or trawl wrong: {passengerEnergy} -> {p.Stamina}, {p.Items.CountId("(O)"+Sea.Id(0))}");
+                    var haul=PendingFare(p.UniqueMultiplayerID)?.Haul;
+                    if(passengerEnergy-p.Stamina!=60||haul==null||Trip.TrawlDay!=Game1.Date.TotalDays
+                        ||!FishingPools.Areas[1].Any(row=>row.Bycatch&&row.ItemId==haul.ItemId)
+                        ||haul.Count!=(haul.School?2:1)||p.Items.CountId("(O)"+haul.ItemId)!=haul.Count)
+                        throw new Exception($"Guest fare or reef trawl wrong: {passengerEnergy} -> {p.Stamina}, {haul}");
                     Log("Guest steered with host aboard, paid 60 and took the trawl");
                     if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
                     if(Game1.currentLocation.Name==Boat){Game1.warpFarmer(Cabin,10,7,2);stage[i]=64;return;}

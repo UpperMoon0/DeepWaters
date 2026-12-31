@@ -198,8 +198,8 @@ internal sealed partial class Voyage
             },unlocked&&fish.Active&&fish.Depth<=Sea.Limit(Rank,Has(5)));
         }
         bool here=destinationSite==index;
-        Button(new(730,552,360,62),here?"Go to deck":!unlocked?"Locked":"Set sail",
-            ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.OnShip(Player)));
+        Button(new(730,552,360,62),here?"Go to deck":!unlocked?"Locked":Departing&&ModEntry.Refit!=null?"In shipyard":"Set sail",
+            ()=>{if(here){ApplyAim();FishFromDeck();}else Sail(destinationSite);},here||(unlocked&&ModEntry.OnShip(Player)&&(!Departing||ModEntry.Refit==null)));
         Button(new(496,552,204,62),"Ship menu",Back);
         Button(new(28,552,222,62),Departing?"Leave ship":"Return to port",Ashore,Departing||ModEntry.OnShip(Player));
         Button(new(730,24,56,52),"<",()=>StepRegion(-1));
@@ -285,7 +285,24 @@ internal sealed partial class Voyage
         Fill(MapX-3,MapY-3,678,450,new Color(152,72,33));
         var at=Departing?"Stardew Valley":Sea.Areas[Here.Area];
         ModEntry.DrawVessel(b,boat,pennant,R(30,26,94,50),Color.White);
-        Label(at,140,35,310,brown,1.22f);
+        bool previewNet=view==View.Chart&&Has(4)&&ModEntry.RouteUnlocked(DestinationArea);
+        Label(at,140,35,previewNet?184:310,brown,1.22f);
+        if(previewNet)
+        {
+            var site=sites[DestinationArea];
+            var haul=TrawlHaul.Select(site,Sea.Limit(Rank,Has(5)),Game1.currentSeason,Game1.timeOfDay,Game1.isRaining,Spec=="Captain");
+            bool spent=ModEntry.Shared("shipNet/"+site.Area)==Game1.Date.TotalDays.ToString();
+            Inset(new(333,24,193,53),edge,pale);
+            b.Draw(equipment,R(339,29,42,42),new Rectangle(96,0,24,24),Color.White);
+            if(spent||haul==null)Label(spent?"Netted today":"Out of reach",385,36,132,rust,.86f);
+            else
+            {
+                var catchData=ItemRegistry.GetDataOrErrorItem("(O)"+haul.ItemId);
+                b.Draw(catchData.GetTexture(),R(383,30,38,38),catchData.GetSourceRect(),Color.White);
+                Label(haul.School?"School":"Net",426,27,94,haul.School?schoolBlue:green,.77f);
+                Label($"{haul.Count}x {catchData.DisplayName}",426,48,94,brown,.8f);
+            }
+        }
         Icon(0,540,32,32);
         Label($"{(int)Player.Stamina} energy",580,35,120,green,1);
         if(view==View.Deck)
@@ -488,7 +505,10 @@ internal sealed partial class Voyage
         }
         string hint=Rank>=20&&Read("giant")!=day.ToString()?(track==3?"Abyss   285 m":$"Wake   {Sea.Areas[track+1]}"):
             area==4&&Read("salvage")!=day.ToString()?"Wreck nearby":$"Fishing level {Rank}";
+        if(Departing&&ModEntry.YardHold is {} due)hint=due;
         Label(hint,260,569,226,brown,.95f,true);
+        if(previewNet&&new Rectangle(333,24,193,53).Contains(mouse))
+            tip="First eligible crossing here today.\nMatching schools double the net. Keep room aboard.";
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];
@@ -508,6 +528,10 @@ internal sealed partial class Voyage
         }
         if(Rank>=20&&Read("giant")!=day.ToString()&&new Rectangle(260,552,226,62).Contains(mouse))
             tip=track==3?$"Fish at 285 m. Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}":$"Choose Track wake in the ship menu.  {track}/3";
+        if(Departing&&ModEntry.YardHold is {} hold)
+        {
+            if(hover==count+5)tip=hold;
+        }
         if(notice!="")tip=notice;
         if(tip!=null)drawHoverText(b,tip,font);
     }

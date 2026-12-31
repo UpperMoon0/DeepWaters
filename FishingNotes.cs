@@ -26,7 +26,7 @@ public sealed partial class ModEntry
         if(IsPier()&&Near(Gangway))
         {
             Learn("pier");
-            if(Stage>0||Pending||Built||Steps[0].Parts.Any(p=>ReadBuild(p.Id)>0))Learn("build");
+            if(Started||Built)Learn("build");
             if(Built)Learn("board");
         }
         if(rank>=15)Learn("branch");
@@ -64,8 +64,8 @@ public sealed partial class ModEntry
             ("letter1","Check the time and location in the letter."),("pier","Willy also points you to the anchor sign."));
         Add(10,"pier","Willy's pier",pier,"Use the anchor sign east of the shop. Any farmer reaching Fishing 10 unlocks construction for the entire farm. Everyone can contribute to the same boat.",
             ("pier","Face the sign beside the lamp."),("donate","Donate what you have. Partial payments stay."),("materials","The green amount shows what you can add."));
-        Add(10,"build","Building Tidefin","Contribute materials or visit a working berth.","Finish each delivery and sleep. The next stage appears in the morning.",
-            ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin next. Bring wood, refined quartz and gold."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay 25,000g for final assembly."));
+        Add(10,"build","Building Tidefin","Contribute materials or visit a working berth.","New builds take ten nights. Stock the next phase while work continues. Pay all four to see launch day.",
+            ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin: deliver the materials on the sign."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay the remaining gold to finish the ship."));
         Add(11,"board","Boarding","Visit the completed ship.","Once the boat is built, any player can board and travel. Bring a rod only if you want to fish. Keep the berth clear. The pier closes during festivals and the Night Market.",
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
         Add(11,"chart","Sea chart",helm,"Deeper regions cost more. Only the player who sets sail pays. Departing costs 40 extra. Returning is free.",
@@ -98,11 +98,11 @@ public sealed partial class ModEntry
             ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
         Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
             ("hold","Check the total before heading home."),("port","All aboard agree to return with Y or R3."),("report","Only crew see the report. Split wallets pay by owner."));
-        Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",
-            ("parts","Half sailing energy, not the launch fee."),("install","Confirm the selected fitting to spend gold."),("check","Green checks mean installed for everyone."));
+        Add(11,"gear","Shipyard",yard,"Bring gold and materials aboard in port. You can fish and sleep, but nobody sails until work ends.",
+            ("parts","Half sailing energy, not the launch fee."),("refit","Confirm materials, price and time in port."),("check","Green checks mean installed for everyone."));
         Add(12,"keel","Keel plates",yard,"At Fishing 12 your line reaches 40 m. Keel plates soften the current by one step.",
             ("install","Select keel plates and confirm the price."),("+center","Less drift makes it easier to stay centered."));
-        Add(13,"pair","Stock a pair",tank,"Install a livewell. Pick two matching regular offshore fish. Lower grades go in first.",
+        Add(13,"pair","Stock a pair",tank,"Fit a livewell at port. Pick two matching regular offshore fish. Lower grades go in first.",
             ("+pairs","Choose a bright slot with at least two fish."),("+put","Check the species and put both fish in."),("+stock","Both remain aboard when you sell cargo."));
         Add(13,"lure","Predator lures","Stock a pair or open the lure guide.","Compare the bite chances with the lure off and on. The parents stay safe. Conditions change the target.",
             ("minnow","Coastal minnows draw Halibut at 33 m."),("mullet","Before 2 pm, mullet draw Flounder at 24 m."),("reef","On the reef, minnows draw Mosaic Ray at 35 m."));
@@ -114,8 +114,8 @@ public sealed partial class ModEntry
             ("devices","Fit sonar at the shipyard."),("odds","Top three bite chances assume steady aim."),("compare","X sets the best depth. Compare full drift."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
-        Add(16,"trawl","Trawl net",yard,"The sailor at the helm gets a Spray Minnow. Once per ship, region and day. Keep a slot free.",
-            ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
+        Add(16,"trawl","Trawl net",yard,"One local catch per region daily. An eligible school gives a pair. Captain doubles the haul.",
+            ("deepgear","Fit the trawl at Fishing 16."),("trawl","Check the net preview for a school bonus."),("+pairs","Keep matching offshore pairs to breed."));
         Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the safe edges. It also reveals a deep school.",
             ("deepgear","Fit the winch at Fishing 17."),("shelf","Try 142 m in Open Ocean."),("reel","The wider bar helps on difficult catches."));
         Add(18,"lights","Deck lights",yard,"Lights narrow the spread around your chosen depth in Midnight Waters and the Abyss. Keel plates handle physical drift.",

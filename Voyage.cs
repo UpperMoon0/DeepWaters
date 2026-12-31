@@ -152,6 +152,7 @@ internal sealed partial class Voyage : IClickableMenu
         UpdateSailingRequest();
         if(pendingSail!=null){notice="Waiting for route confirmation.";return;}
         var site=sites[destination];
+        if(Departing&&ModEntry.YardHold is {} hold){notice=hold;return;}
         if (!ModEntry.RouteUnlocked(site.Area) || destination==index) return;
         int cost=Energy(destination);
         if (Player.Stamina<=cost) { notice=Sea.Tired(cost,index>=0); return; }
@@ -181,13 +182,6 @@ internal sealed partial class Voyage : IClickableMenu
         ObserveRegion(steering);
         SelectDepth(Pool[0].Depth);
         string result="Arrived at "+Sea.Areas[Here.Area]+".";
-        if (steering && trip.TrawlDay==Game1.Date.TotalDays && Read("net"+index)!=day.ToString())
-        {
-            int n=0;
-            while (n<(Spec=="Captain"?2:1) && Give(0)) n++;
-            if (n>0) Write("net"+index,day);
-            result+=n==0 ? " Backpack full. Net empty." : $" Netted {n} minnow(s).";
-        }
         sailingAims.TryGetValue(trip.NavigationRequest,out var request);
         bool accepted=request!=null&&request.TripId==trip.Id&&request.Leg==trip.Leg
             &&request.Destination==destination&&trip.Navigator==Player.UniqueMultiplayerID;
@@ -215,10 +209,8 @@ internal sealed partial class Voyage : IClickableMenu
 
     private void Buy(int part)
     {
-        var gear=Sea.Parts[part];
-        if (Has(part) || ModEntry.FarmRank<gear.Rank) return;
-        if (Player.Money<gear.Cost) { notice="Not enough gold."; return; }
-        ModEntry.Send("buy",part);
+        if(ModEntry.RefitBlocker(Player,part)!=null||ModEntry.TransferPending)return;
+        ModEntry.Send("buy",part,count:ModEntry.Trip.Leg);
         Go(View.Yard);
     }
 
@@ -241,14 +233,14 @@ internal sealed partial class Voyage : IClickableMenu
 
     private int Fish(int lane) => lane switch {3=>Boss,5=>Here.Area==0?4:(Here.Area+1)*3,6=>10,_=>Pool[FishingPools.Row(lane)].Id};
     private float LaneDepth(int lane) => lane switch {3=>285,5=>Floor*.38f,6=>142,_=>Pool[FishingPools.Row(lane)].Depth};
-    private (int,bool,bool,bool,bool,int) menuState;
-    private (int,bool,bool,bool,bool,int) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.OnShip(Player),Has(2),Has(5),ModEntry.FarmRank);
+    private (int,bool,bool,bool,bool,int,bool) menuState;
+    private (int,bool,bool,bool,bool,int,bool) MenuState()=>(Game1.timeOfDay,Game1.isRaining,ModEntry.OnShip(Player),Has(2),Has(5),ModEntry.FarmRank,ModEntry.Refit!=null);
     public override void update(GameTime time)
     {
         base.update(time);
         if ((int)Game1.stats.DaysPlayed!=day || (Game1.currentLocation.Name!="Beach" && !ModEntry.Aboard(Game1.currentLocation.Name))) { exitThisMenu(); return; }
         if((view is View.Chart or View.Deck or View.Tank)&&MenuState()!=menuState)Actions();
-        if(view==View.Yard&&commands.Take(Sea.Parts.Length).Where((c,i)=>c.Enabled!=(!Has(i)&&ModEntry.FarmRank>=Sea.Parts[i].Rank&&Player.Money>=Sea.Parts[i].Cost)).Any())Actions();
+        if(view==View.Yard&&fitting>=0&&commands[7].Enabled!=ReadyToInstall)Actions();
         float dt=Math.Min(.05f,(float)time.ElapsedGameTime.TotalSeconds);
         clock+=dt;
         bool Held(params SButton[] keys) => keys.Any(k=>helper.Input.IsDown(k));

@@ -26,13 +26,19 @@ public sealed partial class ModEntry
             if(item.Stack==order.Count)f.Items[order.Arg]=null;
             else item.Stack-=order.Count;
         }
+        else if(order.Action=="buy")
+        {
+            if(!CanOrder(f,order,true))return;
+            foreach(var m in Sea.Parts[order.Arg].Materials)items.Add(m.Key,m.Count);
+            foreach(var pair in items)f.Items.ReduceId(pair.Key,pair.Value);
+        }
         else if(order.Action=="donate")
         {
             if(!CanDeliver(f,order))return;
-            var parts=Steps[Stage].Parts;
+            var parts=Steps[order.Arg].Parts;
             if(!TryDonationCounts(order.Item,parts.Length,out var counts)||!counts.Any(n=>n>0))return;
             for(int i=0;i<parts.Length;i++)
-                if(counts[i]>Remaining(parts[i])||counts[i]>Held(parts[i]))return;
+                if(counts[i]>Remaining(order.Arg,parts[i])||counts[i]>Held(parts[i]))return;
             for(int i=0;i<parts.Length;i++)
                 if(counts[i]>0&&parts[i].Id!="g")items.Add(parts[i].Id,counts[i]);
             foreach(var pair in items)f.Items.ReduceId(pair.Key,pair.Value);
@@ -59,6 +65,7 @@ public sealed partial class ModEntry
                 accepted=Pack(f,fish,cmd.Count);
             if((cmd.Action is "undo" or "withdraw")&&CanUseShipBin(f)&&Trip.Id==cmd.Trip)
                 accepted=Unpack(f,cmd);
+            if(cmd.Action=="buy")accepted=StartRefit(f,cmd,ticket.Items);
             if(cmd.Action=="donate")RefreshConstructionUnlock();
             if(cmd.Action=="donate"&&CanDeliver(f,cmd))
                 accepted=DeliverParts(f,cmd.Item,ticket.Items);

@@ -10,6 +10,7 @@ internal sealed partial class Voyage
     private readonly List<Command> commands=new();
 
     private int fitting=-1;
+    private bool ReadyToInstall=>fitting>=0&&!ModEntry.TransferPending&&ModEntry.RefitBlocker(Player,fitting)==null;
     private static Rectangle YardSlot(int i)=>new(32+i%4*226,82+i/4*201,216,188);
     private void Actions()
     {
@@ -52,12 +53,13 @@ internal sealed partial class Voyage
                 {
                     int part=i;
                     var gear=Sea.Parts[i];
-                    commands.Add(new(YardSlot(i),gear.Name,()=>{fitting=part;selected=7;Actions();},!Has(i)&&ModEntry.FarmRank>=gear.Rank&&Player.Money>=gear.Cost));
+                    commands.Add(new(YardSlot(i),gear.Name,()=>{
+                        fitting=part;selected=ReadyToInstall?7:part;Actions();
+                    },true));
                 }
-                if(fitting>=0&&commands[fitting].Enabled)
-                    Add(374,505,368,$"Install {Sea.Parts[fitting].Name}   {Sea.Parts[fitting].Cost:N0}g",()=>Buy(fitting));
-                else fitting=-1;
-                BackButton();
+                if(fitting>=0)
+                    Add(374,599,368,$"Install {Sea.Parts[fitting].Name}   {Sea.Parts[fitting].Cost:N0}g",()=>Buy(fitting),ReadyToInstall);
+                Add(780,599,144,"Back",Back);
                 break;
             case View.Log:
                 Add(36,505,156,page==0?"Next  >":"<  Previous",()=>{page=1-page;Actions();});
@@ -158,6 +160,11 @@ internal sealed partial class Voyage
             best=along+across*2;
         }
         selected=next;
+        if(view==View.Yard&&next<7&&fitting>=0&&fitting!=next)
+        {
+            fitting=-1;
+            Actions();
+        }
         if(view==View.Guide&&selected<15)guideFish=selected;
         var r=commands[next].Rect;
         var pt=R(r.X+10,r.Y+10,1,1).Location;

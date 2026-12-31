@@ -26,12 +26,14 @@ All three appear in every season at permanent Fishing 10 or above. The base spaw
 
 Install SMAPI and Valley Skills, then unpack the DeepWaters folder into Mods. Once any farmer reaches permanent Fishing 10, the shipyard unlocks permanently for the entire farm. Any farmer can walk east on the pier outside Willy's Fish Shop and contribute, regardless of individual Fishing level. Use the anchor sign beside the lamp to see the current stage and confirm a delivery. Each payment takes up to the amount still needed from your backpack or wallet. Partial payments carry over. The work float holds plans and lumber until the first stage is ready.
 
-| Stage | Delivery | Visible the next morning after full payment |
-| --- | --- | --- |
-| Hull | 200 Wood, 50 Hardwood, 10 Iron Bars | Unpainted hull with exposed framing |
-| Cabin | 100 Wood, 10 Refined Quartz, 5 Gold Bars | Wheelhouse with a green roof |
-| Engine | 5 Battery Packs, 10 Iron Bars, 1 Iridium Bar | Smokestack, painted hull and portholes |
-| Final assembly | 25,000g | Flag, life rings and boarding plank |
+| Stage | Delivery | Nights | Visible when complete |
+| --- | --- | ---: | --- |
+| Hull | 400 Wood, 150 Hardwood, 15 Iron Bars | 3 | Exposed framing |
+| Cabin | 250 Wood, 50 Hardwood, 15 Refined Quartz, 10 Gold Bars | 3 | Wheelhouse with a green roof |
+| Engine | 5 Battery Packs, 15 Iron Bars, 5 Iridium Bars | 2 | Smokestack and portholes |
+| Final assembly | 100,000g | 2 | Flag, life rings and boarding plank |
+
+Once a delivery is complete, check the sign again to stock the following stage while work continues. Each phase starts automatically once its supplies and the previous phase are complete. Fund everything on Spring 1 and the Tidefin launches on Spring 11. The sign shows the next completion date, then the launch date when fully funded. A build already underway under the original agreement keeps its old materials, price and one-night stages. Existing ships are unaffected. Your first boarding after launch gets a brief christening from Willy without interrupting play.
 
 Once the boat is complete, walk east onto its gangplank to board the shared Tidefin deck, regardless of personal Fishing level or whether you carry a rod. You can also interact with the gangplank. While docked you can fish in local Beach waters, use the cabin, sleep, pack fish and manage installed equipment. Walk west off the gangplank to return to the pier.
 
@@ -196,7 +198,13 @@ The pair and any uncollected young remain in the livewell between trips. Nights 
 
 ### Fittings
 
-Construction includes the working engine and hull. All seven optional fittings cost **500,000g** together, separate from assembly. See the [shipyard price list and fishing income examples](PRICES.md#shipyard-budget). A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. In the shipyard, choose a fitting and confirm its price with **Install**. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a personal livewell once the farm buys the upgrade. The trawl rewards the sailor who starts the crossing. Keep backpack space free. The ship nets one catch per region per day, even if you switch drivers or return to port.
+Construction includes the working engine and hull. All seven optional fittings cost **500,000g** together, separate from the 100,000g build. See the [shipyard price list and fishing income examples](PRICES.md#shipyard-budget). A bronze propeller improves travel efficiency and keel plates reduce the effective current by one step. Existing engine and hull upgrade purchases carry over automatically. Preview any fitting in **Shipyard** to see the materials in your backpack, gold cost and time in port. At the pier, board the ship and confirm with **Install**. One farmer supplies the full order. The crew can still board, fish, use the cabin and sleep aboard, but **nobody can depart** until the fitting is ready. Only one fitting can be installed at a time. The chart shows the completion date. The effect starts that morning. A green check marks equipment already installed for the whole farm. The seven original fitting sprites are drawn from [tools/gear.cjs](tools/gear.cjs) with Node and pngjs. Each crew member has a personal livewell once the farm buys the upgrade.
+
+### Trawling
+
+Check the net in the chart header before sailing. The first qualifying crossing to each region each day gives the navigator one common local catch. If the daily school is a net species within your reach and active when you sail, you get **two of that species**. The Fishing 20 Captain specialty doubles either haul. The trawl never grants special fights, submarine fish, fishing XP or research credit.
+
+Keep backpack space free. If no fish is eligible or the net will not fit, the boat still sails and another crossing can claim that region later. Switching drivers or returning to port cannot duplicate a haul.
 
 ### Level 20
 

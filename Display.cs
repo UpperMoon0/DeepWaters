@@ -13,7 +13,7 @@ internal sealed partial class Voyage
     private int left,top;
     private void Layout()
     {
-        int w=view is View.Chart or View.Deck?1120:960,h=view is View.Chart or View.Deck?640:view==View.Cast&&Has(3)?654:570;
+        int w=view is View.Chart or View.Deck?1120:960,h=view is View.Chart or View.Deck?640:view==View.Yard?666:view==View.Cast&&Has(3)?654:570;
         scale=Math.Min(1.35f,Math.Min(Game1.uiViewport.Width/(w+20f),Game1.uiViewport.Height/(h+20f)));
         left=(int)((Game1.uiViewport.Width-w*scale)/2);
         top=(int)((Game1.uiViewport.Height-h*scale)/2);
@@ -73,7 +73,7 @@ internal sealed partial class Voyage
             Box(x+2,y+2,filled,10,Aqua);
             Box(x+2,y+2,filled,3,Color.LightGreen*.7f);
         }
-        var panel=R(-6,-5,972,view==View.Cast&&Has(3)?664:580);
+        var panel=R(-6,-5,972,view==View.Yard?676:view==View.Cast&&Has(3)?664:580);
         drawTextureBox(b,panel.X,panel.Y,panel.Width,panel.Height,Color.White);
         Box(26,67,908,3,edge);
         string title=view switch {
@@ -103,21 +103,26 @@ internal sealed partial class Voyage
         switch(view)
         {
             case View.Yard:
+                int inspecting=fitting>=0?fitting:focusIndex is >=0 and <7?focusIndex:0;
                 for(int i=0;i<Sea.Parts.Length;i++)
                 {
                     var part=Sea.Parts[i];
                     var slot=YardSlot(i);
                     int x=slot.X,y=slot.Y,mid=slot.Center.X;
                     bool installed=Has(i),locked=ModEntry.FarmRank<part.Rank;
-                    bool focus=fitting==i||focusIndex==i&&commands[i].Enabled;
+                    bool focus=inspecting==i;
                     Card(slot,focus);
                     Gear(i,mid-46,y+4,92);
                     if(installed)Mark(8,x+167,y+11,36);
                     else if(locked)Mark(7,x+168,y+11,34);
                     Center(part.Name,mid,y+93,192,Paper,1.12f);
                     Center(part.Effect,mid,y+123,196,Dim,.87f);
-                    if(!installed)Center(locked?$"Fishing {part.Rank}":$"{part.Cost:N0}g",mid,y+149,186,commands[i].Enabled?Aqua:Color.Firebrick,.94f);
-                    if(slot.Contains(mouse)&&!installed&&fitting<0)tip=locked?$"Any farmer reaches Fishing {part.Rank}":commands[i].Enabled?$"Select {part.Name}":$"Need {part.Cost-Player.Money:N0}g more";
+                    if(!installed)
+                    {
+                        bool busy=ModEntry.Refit?.Part==i;
+                        Center(busy?"Installing":locked?$"Fishing {part.Rank}":$"{part.Cost:N0}g   {part.Nights} night{(part.Nights==1?"":"s")}",
+                            mid,y+149,189,busy?Color.DarkSlateBlue:locked||Player.Money<part.Cost?Color.Firebrick:Aqua,.94f);
+                    }
                 }
                 var summary=YardSlot(7);
                 Card(summary);
@@ -125,11 +130,21 @@ internal sealed partial class Voyage
                 int fitted=Enumerable.Range(0,7).Count(Has);
                 Center($"{fitted} / 7 upgrades",summary.Center.X,summary.Y+120,194,Aqua);
                 Gauge(summary.X+24,summary.Y+155,168,fitted/7f);
-                if(notice=="")Text(fitting switch {
-                    0=>"Upgrade engine",1=>"Reinforce hull",>=2=>"Confirm installation",
-                    _=>tip??(fitted==7?"Fully upgraded":"Standard engine and hull included")
-                },36,514,Aqua,fitting>=0?318:692);
-                tip=null;
+                var job=Sea.Parts[inspecting];
+                Card(new(32,484,894,101));
+                Text($"{job.Name}   {job.Cost:N0}g   {job.Nights} night{(job.Nights==1?"":"s")} in port",46,491,Paper,856,.95f);
+                for(int m=0;m<job.Materials.Length;m++)
+                {
+                    var supply=job.Materials[m];
+                    int x=46+m*292,held=Player.Items.CountId(supply.Key);
+                    var obj=ItemRegistry.GetDataOrErrorItem(supply.Key);
+                    b.Draw(obj.GetTexture(),R(x,523,46,46),obj.GetSourceRect(),Color.White);
+                    Text(supply.Name,x+53,519,Dim,213,.9f);
+                    Text($"{held} / {supply.Count}",x+53,546,held>=supply.Count?Aqua:Color.Firebrick,206,.87f);
+                }
+                string? reason=ModEntry.TransferPending?"Waiting for the shipyard...":ModEntry.RefitBlocker(Player,inspecting);
+                Text(reason??(fitting<0?"Select a fitting to review.":"Confirm to start work."),36,606,
+                    reason!=null?Gold:Aqua,fitting>=0?318:694,.91f);
                 break;
             case View.Log:
                 for(int i=0;i<9;i++)
@@ -390,6 +405,12 @@ internal sealed partial class Voyage
             bool hot=cmd.Enabled&&i==focusIndex;
             if(view==View.Yard&&fitting>=0&&i==7)
             {
+                if(!cmd.Enabled)
+                {
+                    Box(r.X,r.Y,r.Width,r.Height,Gold*.13f);
+                    Center(Has(fitting)?"Already installed":"Cannot install",r.Center.X,r.Y+9,r.Width-22,Dim);
+                    continue;
+                }
                 Box(r.X,r.Y,r.Width,r.Height,new Color(21,68,52));
                 Box(r.X+3,r.Y+3,r.Width-6,r.Height-6,hot?new Color(49,133,95):Aqua);
                 Center(cmd.Label,r.Center.X,r.Y+9,r.Width-22,pale);

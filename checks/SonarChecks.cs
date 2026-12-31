@@ -108,6 +108,28 @@ internal sealed partial class Voyage
         if(Scan(PreviewRod).Band?.Best!=depth)throw new Exception("Click best");
     }
 
+    private string? oldUse;
+    private int oldSchool;
+    internal void NetPreview(bool show)
+    {
+        var data=Game1.MasterPlayer.modData;
+        string key=Sea.Key+"shipNet/1";
+        if(show)
+        {
+            oldSchool=sites[1].School;
+            if(data.TryGetValue(key,out var used))oldUse=used;
+            data.Remove(key);
+            sites[1]=sites[1] with {School=0};
+            OpenChart();PickRegion(1);Game1.setMousePosition(8,8);
+        }
+        else
+        {
+            if(oldUse!=null)data[key]=oldUse;
+            sites[1]=sites[1] with {School=oldSchool};
+            Go(View.Deck);
+        }
+    }
+
     internal void PreviewBasic(bool basic)
     {
         Game1.MasterPlayer.modData[Sea.Key+"part3"]=basic?"0":"1";
@@ -119,8 +141,10 @@ internal sealed partial class Voyage
         if(shot=="Fitting")
         {
             yield return(PartsPanel(),"parts");
-            yield return(R(364,492,388,69),"install");
+            yield return(R(31,480,897,166),"refit");
+            yield return(R(364,585,388,69),"install");
         }
+        if(shot=="NetPreview")yield return(R(328,19,203,64),"trawl");
         if(shot=="Yard")
         {
             yield return(PartsPanel(),"check");
