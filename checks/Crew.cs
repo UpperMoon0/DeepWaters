@@ -430,6 +430,9 @@ public sealed partial class ModEntry
             if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
                 if(Active.Value.TestDepth!=(i==0?12:25))throw new Exception("Personal depth lost overnight");
                 if(Trip.NightsAtSea!=1||Trip.PassageCost(0)!=27)throw new Exception("Missing first night discount");
+                // Stand at the helm before measuring energy. Staying in bed
+                // in multiplayer regenerates stamina during the network delay.
+                if(i==1){p.setTileLocation(new Vector2(7,7));p.isInBed.Value=false;}
                 Log("awake in cabin at saved depth "+Active.Value.TestDepth);
                 stage[i]=9;
             }
@@ -471,7 +474,8 @@ public sealed partial class ModEntry
                 // exercises the host's exact leg rejection.
                 passengerEnergy=p.Stamina;
                 remoteCourseLeg=Trip.Leg+1;
-                Active.Value!.OpenChart();
+                Interact(Helm);
+                if(Active.Value==null||Game1.activeClickableMenu!=Active.Value)throw new Exception("Remote helm did not open");
                 Active.Value.RequestChartTrip(0,3);
                 remoteCourseToken=Active.Value.TestPendingSailToken??throw new Exception("Missing pending remote course");
                 Active.Value.OpenChart();
