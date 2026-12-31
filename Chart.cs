@@ -345,7 +345,7 @@ internal sealed partial class Voyage
             Fill(28,90,672,48,Ink*.72f);
             Icon(2,45,96,34);
             Label(Departing?"Docked":$"{(int)depth} m line",88,101,200,ivory);
-            Label($"{ModEntry.Trip.Crew.Count} aboard",477,101,200,ivory,1,true);
+            Label($"{ModEntry.Occupants().Count} aboard",477,101,200,ivory,1,true);
             Fill(28,438,672,96,Ink*.72f);
             for(int j=0;j<Pool.Length&&!Departing;j++)
             {
@@ -359,7 +359,7 @@ internal sealed partial class Voyage
             Label($"Fishing {Rank}",255,570,190,brown,1,true);
             if(commands.Count==9)
             {
-                Label($"Crew aboard: {ModEntry.Trip.Crew.Count}",730,442,360,green,1.1f,true);
+                Label($"Crew aboard: {ModEntry.Occupants().Count}",730,442,360,green,1.1f,true);
                 Label(Departing?"Docked at port":$"Line limit   {MaxDepth} m",730,480,360,brown,1,true);
             }
             for(int k=0;k<commands.Count;k++)

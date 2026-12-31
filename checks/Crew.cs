@@ -679,6 +679,8 @@ public sealed partial class ModEntry
                 Execute(guest,emptyOrder);
                 if(Trip.Id!=tripA||Trip.Crew.Count!=2||!Trip.Includes(crewIds[1]))
                     throw new Exception("Concurrent empty-port orders did not share one expedition");
+                if(Occupants().Count!=0)
+                    throw new Exception("Pending shore seats counted as passengers");
                 var oldCancel=new Order("cancelBoarding",tripA,Quality:emptyOrder.Quality,Day:Game1.Date.TotalDays);
                 Execute(guest,oldCancel);
                 Execute(guest,emptyOrder);
@@ -774,12 +776,27 @@ public sealed partial class ModEntry
                 if(!OnShip(p)||Trip.Area!=-1||Trip.Crew.Count!=2)
                     throw new Exception("Docked sleep lost the shared lobby");
                 Log("Docked sleep resumed aboard");
-                Game1.warpFarmer(Boat,19,18,2);stage[i]=57;return;
+                if(i==0)Game1.warpFarmer(Boat,19,18,2);
+                stage[i]=57;return;
             }
-            if(i==1&&stage[i]==57&&Game1.currentLocation.Name==Boat&&Context.IsPlayerFree)
+            if(i==1&&stage[i]==57&&stage[0]==57&&Game1.currentLocation.Name==Cabin&&Context.IsPlayerFree)
             {
-                p.setTileLocation(DeckGangway.ToVector2());
-                p.faceDirection(3);p.movementDirections.Clear();p.movementDirections.Add(3);TryWalkGangway();
+                p.setTileLocation(Helm.Location.ToVector2());
+                Interact(Helm);
+                if(Game1.activeClickableMenu is not Voyage chart)
+                    throw new Exception("Cabin helm chart unavailable");
+                if(TransferPending)throw new Exception("Unexpected transfer before docked exit");
+                p.modData[Outbox]="pending-test";
+                try
+                {
+                    chart.Return();
+                    if(Game1.activeClickableMenu!=chart||Game1.locationRequest!=null)
+                        throw new Exception("Pending transfer allowed docked exit");
+                    if(!chart.TestExitNotice.Contains("ledger"))
+                        throw new Exception("Missing pending transfer exit feedback");
+                }
+                finally{p.modData.Remove(Outbox);}
+                chart.Return();
                 stage[i]=58;return;
             }
             if(i==0&&stage[i]==57&&stage[1]==58&&OnShip(p)&&!Trip.Includes(crewIds[1])&&Context.IsPlayerFree)

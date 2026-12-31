@@ -24,7 +24,7 @@ public sealed partial class ModEntry
     private static readonly PerScreen<string> shownCourse=new(()=>"");
     private long courseTimeout,departAt;
 
-    private static List<long> Occupants()=>Game1.getOnlineFarmers().Where(OnShip)
+    internal static List<long> Occupants()=>Game1.getOnlineFarmers().Where(OnShip)
         .Select(f=>f.UniqueMultiplayerID).OrderBy(id=>id).ToList();
 
     private void ProposeCourse(Expedition trip,long sailor,Order cmd,List<long> crew)

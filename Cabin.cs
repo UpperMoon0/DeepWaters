@@ -261,7 +261,7 @@ internal sealed class Ledger : IClickableMenu
         var art=ItemRegistry.GetDataOrErrorItem("(F)NsTut_DeepWaters_ShipBin");
         b.Draw(art.GetTexture(),R(38,13,64,64),art.GetSourceRect(),Color.White);
         Text(report!=null?"Expedition earnings":"Crew cargo",114,30,394,1.26f);
-        Text($"{days} {(days==1?"day":"days")}    {trip.Crew.Count} crew    {trip.Cargo.Sum(l=>l.Count)} fish",505,34,272);
+        Text($"{days} {(days==1?"day":"days")}    {(report!=null?trip.Crew.Count:ModEntry.Occupants().Count)} crew    {trip.Cargo.Sum(l=>l.Count)} fish",505,34,272);
         if(rows.Count==0)Text("The hold is empty.",276,126,360,1.1f);
         else
         {

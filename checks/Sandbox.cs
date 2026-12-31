@@ -1077,6 +1077,7 @@ internal sealed partial class Voyage
     internal void PromptReturn(){OpenDeck();Ashore();}
     internal void Launch(){OpenChart();ChartTrip(2,0);}
     internal void Return()=>Ashore();
+    internal string TestExitNotice=>notice;
     internal void Check(FishingRod rod)
     {
         void Check(bool ok,string msg) { if(!ok) throw new Exception(msg); }

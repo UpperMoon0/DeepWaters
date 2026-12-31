@@ -178,9 +178,14 @@ public sealed partial class ModEntry
         Game1.warpFarmer(Cabin,7,9,0);
     }
 
+    internal static string? DockedExitBlocker()
+        =>!Docked?"The Tidefin has already set sail.":!OnShip(Game1.player)?"You are not aboard the Tidefin.":
+          Game1.player.UsingTool?"Reel in or finish using your tool first.":
+          TransferPending?"Wait for the ship's ledger to settle.":null;
+
     internal static void LeaveDockedShip()
     {
-        if(!Docked||!OnShip(Game1.player)||Game1.player.UsingTool||TransferPending)return;
+        if(DockedExitBlocker() is {} blocker){Game1.showRedMessage(blocker);return;}
         if(Game1.activeClickableMenu is Voyage or ShipBinMenu)Game1.exitActiveMenu();
         // Occupancy, not a menu, releases the seat. The host sees the actual
         // shore warp, and will never include a disembarking sailor in a leg.

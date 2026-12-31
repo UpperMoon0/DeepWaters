@@ -138,12 +138,8 @@ internal sealed partial class Voyage
     {
         if(Departing)
         {
-            if(Game1.currentLocation?.Name==ModEntry.Cabin)
-            {
-                exitThisMenu();
-                Game1.warpFarmer(ModEntry.Boat,19,18,2);
-            }
-            else {exitThisMenu();ModEntry.LeaveDockedShip();}
+            if(ModEntry.DockedExitBlocker() is {} blocker){notice=blocker;Game1.showRedMessage(blocker);return;}
+            ModEntry.LeaveDockedShip();
             return;
         }
         if(ModEntry.Trip.Course!=null){notice="Another crossing is pending.";return;}
