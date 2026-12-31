@@ -93,8 +93,14 @@ public sealed partial class ModEntry
     }
     private static void MarkParticipants(Expedition trip)
     {
-        var sailors=trip.Area>=0?trip.Crew:trip.Crew.Where(id=>Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==id&&OnShip(f)));
-        foreach(long id in sailors.Concat(trip.Cargo.Select(l=>l.Owner)))
+        // Visitors at port have not sailed. Only actual cargo owners should
+        // receive a dockside settlement; keep prior unread reports intact.
+        if(trip.Area<0)
+        {
+            trip.Participants=trip.Cargo.Select(l=>l.Owner).Distinct().ToList();
+            return;
+        }
+        foreach(long id in trip.Crew.Concat(trip.Cargo.Select(l=>l.Owner)))
             if(!trip.Participants.Contains(id))trip.Participants.Add(id);
     }
 
@@ -158,7 +164,7 @@ public sealed partial class ModEntry
         if(trip.Id=="")return;
         var online=Game1.getOnlineFarmers().ToDictionary(f=>f.UniqueMultiplayerID);
         int oldParticipants=trip.Participants.Count;
-        if(trip.Area>=0||trip.Cargo.Count>0)MarkParticipants(trip);
+        if(trip.Area>=0)MarkParticipants(trip);
         bool changed=oldParticipants!=trip.Participants.Count;
         foreach(long id in trip.Crew.ToArray())
         {
@@ -268,7 +274,9 @@ public sealed partial class ModEntry
 
     private static bool LocallyReady(Expedition trip)
         =>(trip.Course==null||shownCourse.Value==trip.Course.Token)&&OnShip(Game1.player)&&!trip.Resuming.Contains(Game1.player.UniqueMultiplayerID)&&!Game1.player.UsingTool&&!Game1.fadeToBlack&&!Game1.eventUp
-            &&Game1.locationRequest==null&&Game1.player.timeWentToBed.Value==0&&!TransferPending;
+            &&Game1.locationRequest==null&&Game1.player.timeWentToBed.Value==0&&!TransferPending
+            &&!(Game1.currentLocation?.Name==Cabin&&Game1.currentLocation.lastQuestionKey=="Sleep"
+                &&Game1.activeClickableMenu is StardewValley.Menus.DialogueBox);
 
     private static void AdvertiseDepartureReadiness()
     {
@@ -710,7 +718,7 @@ public sealed partial class ModEntry
             if(trip.Crew.Count==0||!AllCrewAboard(trip)){Reply(false,"No ready crew are physically aboard.");return;}
             // Sleeping in the port lobby is not a night at sea.
             trip.Started=Game1.Date.TotalDays;
-            MarkParticipants(trip);
+            trip.Participants.Clear();
             trip.Embarking.Clear();
             trip.Resuming.Clear();
             arrivalDeadlines.Value.Clear();
@@ -721,6 +729,7 @@ public sealed partial class ModEntry
         trip.NavigationRequest=cmd.Item;
         trip.Energy=cost;
         trip.Region=cmd.Arg;
+        MarkParticipants(trip);
         ReserveTrawl(f,trip);
         data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost));
         Publish(trip);

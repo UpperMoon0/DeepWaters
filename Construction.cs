@@ -30,7 +30,7 @@ public sealed partial class ModEntry
     private const string BuildUnlockKey=BuildKey+"unlocked",FarmRankKey=BuildKey+"farmRank";
     // A ship belongs to the farm, so routes and fittings use durable farm
     // progression. Personal fishing depth, professions and encounters still
-    // use the fisher's own level. Existing completed ships can sail the coast.
+    // use the fisher's own level. Every completed ship can sail the coast.
     internal static int FarmRank=>Math.Max(Built?11:0,Math.Clamp(ReadBuild("farmRank"),0,20));
     internal static bool RouteUnlocked(int area)=>area>=0&&area<Sea.Gates.Length&&FarmRank>=Sea.Gates[area];
     private static bool ConstructionUnlocked=>Built||Game1.MasterPlayer.modData.ContainsKey(BuildUnlockKey)

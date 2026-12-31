@@ -171,7 +171,8 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | Fishing | Reward |
 | --- | --- |
 | 10 | Tidefin construction |
-| 11 | Coastal Waters, 15 m line, bronze propeller |
+| Launch | Coastal Waters, 15 m starting line and the option to buy the bronze propeller. Completing the ship gives the farm at least rank 11 for routes and fittings, not personal Fishing XP. |
+| 11 | Personal Fishing Field Notes for schools and ocean currents become available after discovery |
 | 12 | 40 m sinker, keel plates |
 | 13 | Coral Reefs, livewell |
 | 14 | Sonar: target tracking, best depths, steady and drifting bite odds |
@@ -192,7 +193,7 @@ Inspect the livewell to learn stocking. Stock a pair to discover predator lures 
 
 Select an available species in the backpack grid and choose **Put 2 in livewell**. Only the 15 regular Deep Waters species can breed. If several grades are available, the lowest grades go in first. A stocked pair can lure a local predator without consuming either parent. Toggle the lure to double that species’ relative weight when it is available at your location and within line reach. The livewell compares bite chances at your selected depth with and without the lure. The sounder includes the active bonus in its predictions.
 
-After three nights at sea (one for a Naturalist), use **Take young fish** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Take both parents** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs from early development builds return at normal quality.
+After three nights aboard, including nights in port (one for a Naturalist), use **Take young fish** to move one normal-quality offspring to your backpack. Only one offspring waits at a time. Collect it before using **Take both parents** to retrieve both parents. Newly stocked fish retain their grades. Older saves recorded only species, so pairs from early development builds return at normal quality.
 
 The pair and any uncollected young remain in the livewell between trips. Nights ashore do not advance breeding. To sell any of them, retrieve them and place them in the Ship Bin.
 
@@ -208,7 +209,7 @@ The haul goes straight into the navigator’s section of the Ship Bin, even with
 
 ### Level 20
 
-Choose a permanent specialization on deck. Marine Biologists can become a Naturalist (offspring each night at sea) or Oceanographer (extra school). Deep Sea Anglers can become a Hunter (free giant bait) or Captain (double trawl yield when steering). This profession grants no exclusive controls.
+Choose a permanent specialization on deck. Marine Biologists can become a Naturalist (offspring each night aboard, including in port) or Oceanographer (extra school). Deep Sea Anglers can become a Hunter (free giant bait) or Captain (double trawl yield when steering). This profession grants no exclusive controls.
 
 Find **Wake** on the chart. Sail there and use **Track wake** on deck. Follow all three clues in one trip, then sail to the Abyss. Set the lure to 285 m. The Tidekeeper takes a Lance Marlin in spring or summer. The Frost Maw takes a Beacon Squid in fall or winter. Hooking consumes the bait. Follow three movement patterns in one continuous catch and keep or release the giant. Each farmer can record one giant per day.
 

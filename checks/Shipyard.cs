@@ -79,5 +79,10 @@ public sealed partial class ModEntry
         }
         if(Pending||ReadBuild("launched")!=start+10||Game1.player.Items.CountId("(O)388")!=0)
             throw new Exception("Construction settlement");
+        int previous=ReadBuild("farmRank");
+        SetFarmRankFixture(10);
+        if(FarmRank!=11||!RouteUnlocked(0)||RouteUnlocked(1)||Sea.Parts[0].Rank>FarmRank||Sea.Parts[1].Rank<=FarmRank)
+            throw new Exception("Launch should unlock the coast and bronze propeller only");
+        SetFarmRankFixture(previous);
     }
 }

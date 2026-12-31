@@ -316,6 +316,16 @@ public sealed partial class ModEntry
             if(i==1&&stage[i]==50&&!TransferPending&&Trip.Cargo.Any(l=>l.Owner==p.UniqueMultiplayerID))
             {
                 var lot=Trip.Cargo.Single(l=>l.Owner==p.UniqueMultiplayerID);
+                // Both farmers are present. Settling here must not send the
+                // guest's sale report to the host or replace an unread one.
+                var dock=new Expedition{Id=Trip.Id,Region=-1,Crew=new(Trip.Crew),Cargo=new(Trip.Cargo)};
+                MarkParticipants(dock);
+                if(dock.Crew.Count!=2||!dock.Participants.SequenceEqual(new[]{p.UniqueMultiplayerID}))
+                    throw new Exception("Dock visitor incorrectly included in sale");
+                dock.Crew.Remove(p.UniqueMultiplayerID);
+                MarkParticipants(dock);
+                if(!dock.Participants.SequenceEqual(new[]{p.UniqueMultiplayerID}))
+                    throw new Exception("Departed dock cargo owner lost");
                 Send("withdraw",lot.Price,item:lot.Id,quality:lot.Quality,count:lot.Count);
                 stage[1]=51;return;
             }
@@ -331,7 +341,12 @@ public sealed partial class ModEntry
                 p.setTileLocation(new Vector2(Bunk.X,Bunk.Y+1));
                 Interact(Bunk);
                 if(Game1.activeClickableMenu is not DialogueBox)throw new Exception("Docked sleep prompt unavailable");
+                AdvertiseDepartureReadiness();
+                if(p.modData.ContainsKey(ReadyKey))throw new Exception("Departure ready during sleep prompt");
                 Game1.exitActiveMenu();Game1.dialogueUp=false;p.isInBed.Value=false;p.CanMove=true;
+                AdvertiseDepartureReadiness();
+                if(!p.modData.TryGetValue(ReadyKey,out string? readyTrip)||readyTrip!=Trip.Id)
+                    throw new Exception("Departure still blocked after cancelling sleep");
                 CheckPortSound();
                 Log("Docked cabin, bed prompt, Beach music and remote deposit/withdraw verified");
                 p.UsingTool=true;stage[1]=32;return;
@@ -403,6 +418,7 @@ public sealed partial class ModEntry
             if(i==0&&stage[0]==63&&Trip.Area==0)
             {
                 if(Environment.TickCount64-firstCountdown<10000||Trip.Course!=null)throw new Exception("Incomplete departure notice");
+                if(!Trip.Participants.ToHashSet().SetEquals(crewIds))throw new Exception("Sailors missing at departure");
                 if(Trip.Energy!=60||hostEnergy-p.Stamina!=60)throw new Exception("Wrong navigator launch fare");
                 if(Trip.Area!=0||Trip.Departure!=null)throw new Exception("Physically aboard crew could not depart");
                 stage[0]=26;return;

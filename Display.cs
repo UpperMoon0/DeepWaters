@@ -296,7 +296,7 @@ internal sealed partial class Voyage
                     else ModEntry.DrawVessel(b,boat,pennant,R(mid-112,160,224,128),Color.White);
                     if(Spec==name)Mark(8,r.Right-59,r.Y+16,44);
                     Center(name,mid,311,350,Paper,1.28f);
-                    Center(bio?(j==0?"Breed each night at sea":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
+                    Center(bio?(j==0?"Breed each night aboard":"Find a bonus school"):(j==0?"Giants require no bait":"Double trawl yield"),mid,358,364,Aqua);
                 }
                 break;
             case View.Guide:
@@ -356,7 +356,7 @@ internal sealed partial class Voyage
                         Text(predator.Name,610,104,Paper,214,1.12f);
                         Text(Attracting?"ON":"OFF",850,106,Attracting?Aqua:Dim,66);
                         Text(AttractionOdds(predator),610,143,Aqua,304);
-                        Text($"Line {WorkingDepth:0.#} m   /   Best {predator.Depth} m",610,177,Dim,300,.92f);
+                        Text($"Line {WorkingDepth:0.#} m   /   Preferred {predator.Depth} m",610,177,Dim,300,.92f);
                     }
                     else
                     {
