@@ -35,7 +35,7 @@ At the modeled Abyss rate above, 20 normal-quality catches earn about 10,800g in
 
 ## Leviathan rewards
 
-**Tidekeeper: 5,000g. Frost Maw: 6,000g.** The target is to beat the 3,800g Wickfin after a typical bait bill while keeping regular fishing competitive. Nothing about the fight, hook chance or daily limit changes.
+**Tidekeeper: 5,000g. Frost Maw: 6,000g.** The target is to beat the 3,800g Wickfin after a typical bait bill while keeping regular fishing competitive. Prepared hunts still guarantee the hook and the daily limit stays the same. Reel difficulty is now 110 for Tidekeeper and 120 for Frost Maw.
 
 - Hunting requires personal Fishing 20 and three ordered wakes in one voyage. From port, the reef, ocean, midnight and Abyss legs cost 100 + 60 + 60 + 60 = 280 stamina without upgrades, or 70 + 30 + 30 + 30 = 160 with a propeller before overnight discounts. That's 60 or 30 more than a direct trip to the Abyss, not an extra 280. Co-op drivers can share the travel burden.
 - Once prepared, the seasonal giant takes priority at 285 m (within 6 m). There is no further random encounter roll. A failed reel still spends the bait. Hunter waives it. One giant can be landed per farmer per day; sleeping offshore keeps that trip's wake progress. The model does not bill the entire route on every day, and it ignores incidental income from other catches and the trawl.

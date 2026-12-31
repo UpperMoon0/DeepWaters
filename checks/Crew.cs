@@ -822,6 +822,11 @@ public sealed partial class ModEntry
             {
                 if(Game1.activeClickableMenu is Ledger){Game1.activeClickableMenu.exitThisMenu();return;}
                 if(!Context.IsPlayerFree||Game1.MasterPlayer.modData.ContainsKey(Receipt+p.UniqueMultiplayerID))return;
+                var docked=Trip;
+                docked.Cargo.Add(new Lot(p.UniqueMultiplayerID,"(O)"+Sea.Id(0),0,2,125));
+                Publish(docked);
+                cash[0]=p.Money;
+                completedTrip=docked.Id;
                 LeaveDockedShip();stage[0]=40;return;
             }
             if(i==1&&stage[i]==40)
@@ -830,6 +835,14 @@ public sealed partial class ModEntry
             }
             if(i==0&&stage[0]==40&&stage[1]==41&&Trip.Id==""&&!Game1.getOnlineFarmers().Any(f=>f.UniqueMultiplayerID==crewIds[1]))
             {
+                ReconcileCrew();
+                if(p.Money!=cash[0]+250||!Game1.MasterPlayer.modData.TryGetValue(Receipt+crewIds[0],out var dockedReport)
+                    ||System.Text.Json.JsonSerializer.Deserialize<Expedition>(dockedReport)?.Id!=completedTrip
+                    ||Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
+                    throw new Exception("Last walk-off did not settle docked cargo exactly once for its owner");
+                if(Game1.activeClickableMenu is Ledger)Game1.activeClickableMenu.exitThisMenu();
+                Execute(p,new Order("ack","",Item:completedTrip,Day:Game1.Date.TotalDays));
+                Log("Last walk-off settled docked cargo once for its owner");
                 // 0.0.2 stored shore registrations using the same Region=-1
                 // value; never turn those old registrations into a cabin stay
                 // or grant a free night's livewell breeding on migration.

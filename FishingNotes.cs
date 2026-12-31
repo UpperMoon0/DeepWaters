@@ -96,7 +96,7 @@ public sealed partial class ModEntry
             ("bed","Use the bunk. All players must end the day."),("helm","Keep your cargo. No new launch fee."));
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
             ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
-        Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
+        Add(11,"sale","Selling at port","Pack a fish for sale.","Fish lock in +25% when packed. They sell on return or when the last sailor leaves, even in port.",
             ("hold","Check the total before heading home."),("port","All aboard agree to return with Y or R3."),("report","Only crew see the report. Split wallets pay by owner."));
         Add(11,"gear","Shipyard",yard,"Bring gold and materials aboard in port. You can fish and sleep, but nobody sails until work ends.",
             ("parts","Half sailing energy, not the launch fee."),("refit","Confirm materials, price and time in port."),("check","Green checks mean installed for everyone."));
