@@ -16,6 +16,8 @@ public sealed partial class ModEntry
     private void InstallFishing()
     {
         var harmony=new Harmony(ModManifest.UniqueID);
+        harmony.Patch(AccessTools.Method(typeof(BobberBar),nameof(BobberBar.update)),
+            transpiler:new HarmonyMethod(typeof(ModEntry),nameof(AdjustReelGain)));
         harmony.Patch(AccessTools.Method(typeof(GameLocation),nameof(GameLocation.getFish)),
             prefix:new HarmonyMethod(typeof(ModEntry),nameof(OffshoreBite)));
         harmony.Patch(AccessTools.Method(typeof(FishingRod),nameof(FishingRod.beginUsing)),
@@ -280,11 +282,11 @@ internal sealed partial class Voyage
             fight=new OffshoreFight(bar,pending);
             phase=0;
             if (Career=="angler") bar.distanceFromCatchPenaltyModifier*=.75f;
-            if (Has(5))
-            {
-                bar.bobberBarHeight+=12;
-                bar.bobberBarPos=Math.Min(bar.bobberBarPos,568-bar.bobberBarHeight);
-            }
+            int oldHeight=bar.bobberBarHeight;
+            int height=ReelZone.OffshoreHeight(oldHeight+(Has(5)?12:0));
+            float fraction=bar.bobberBarPos/Math.Max(1,ReelZone.Track-oldHeight);
+            bar.bobberBarHeight=height;
+            bar.bobberBarPos=Math.Clamp(fraction,0,1)*(ReelZone.Track-height);
         }
         fight?.Advance();
         if(pending<15) return;

@@ -533,10 +533,11 @@ public sealed partial class ModEntry
                         step++;wait=28;break;
                     case 11:
                         var native=(BobberBar)Game1.activeClickableMenu;
-                        if(native.bobberBarHeight!=96+80+24+12+12) throw new Exception("Bar "+native.bobberBarHeight);
+                        if(native.bobberBarHeight!=200) throw new Exception("Bar "+native.bobberBarHeight);
                         File.WriteAllText(Path.Combine(Helper.DirectoryPath,"music.txt"),$"{location.GetLocationSpecificMusic()} {Game1.getMusicTrackName()} {Game1.currentSong?.Name} {Game1.currentSong?.IsPlaying}");
                         if(location.GetLocationSpecificMusic()!=OffshoreTheme||!Game1.soundBank.Exists(OffshoreTheme))throw new Exception("Deck theme");
                         OffshoreFight.Verify();
+                        trip!.CheckReelRate(native);
                         capture="Native";step=160;wait=5;break;
                     case 160: case 161: case 162:
                         trip!.StageHazard(step-160);
@@ -545,10 +546,12 @@ public sealed partial class ModEntry
                         if(!File.Exists(Path.Combine(Helper.DirectoryPath,"test-mine"))){step=12;break;}
                         trip!.StageHazard(0);step=164;timeout=0;break;
                     case 164:
-                        if(++timeout>200)throw new Exception("Mine did not end fight");
+                        // The shared frame counter above already advances once per tick.
+                        if(timeout>200)throw new Exception("Mine did not end fight");
                         if(Game1.activeClickableMenu is BobberBar mined)
                         {
                             mined.bobberBarPos=204;mined.bobberBarSpeed=0;
+                            if(timeout>60&&!mined.fadeOut)throw new Exception("Mine fuse failed to detonate under continuous contact");
                             if(mined.fadeOut&&mined.distanceFromCatching>=0)throw new Exception("Not a mine loss");
                             return;
                         }
@@ -893,6 +896,14 @@ public sealed partial class ModEntry
             var rt=(RenderTarget2D)e.SpriteBatch.GraphicsDevice.GetRenderTargets()[0].RenderTarget;
             using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
             rt.SaveAsPng(output,rt.Width,rt.Height);
+            if(capture is "Native" or "Mine" or "Jelly" or "Vortex" && Game1.activeClickableMenu is BobberBar bar)
+            {
+                int w=capture=="Native"?520:406,h=capture=="Native"?322:290;
+                int x=bar.xPositionOnScreen+82-w/2;
+                int y=bar.yPositionOnScreen+12+(int)bar.bobberBarPos+bar.bobberBarHeight/2-h/2;
+                if(rt.Width>=w&&rt.Height>=h)SavePanel(rt,new Rectangle(Math.Clamp(x,0,rt.Width-w),Math.Clamp(y,0,rt.Height-h),w,h),
+                    "lesson-"+(capture=="Native"?"reel":capture.ToLowerInvariant()));
+            }
             capture=null;
         };
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{

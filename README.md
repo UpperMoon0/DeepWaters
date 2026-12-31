@@ -50,7 +50,9 @@ Each of the five regions has one fishing spot. Each regular pool has ten species
 
 ### Reeling offshore
 
-A mine, jellyfish or whirlpool can show up while you reel in any fish aboard the Tidefin. Watch the pointer on the left. When a fish or treasure crosses the hazard, its icon moves aside so you can still see the target. Each warning lasts half a second before the hazard becomes active. Move the green bar away from the pointer to avoid the effect. Your first encounter unlocks **Reeling hazards** in Fishing Field Notes.
+Keep the fish inside the **bright center** for full reel speed. The **pale edges** still earn 35% progress but ignore hazards. The bright section is 96 pixels tall and shifts toward the ends of the track so you can reach fish hugging the surface or bottom. Every two pixels of bar size above 176 add one pixel offshore. A 256-pixel bar becomes 216. Fishing on land or at port is unchanged.
+
+A mine, jellyfish or whirlpool can show up while you reel in any fish offshore. Watch the pointer on the left. When a fish or treasure crosses the hazard, its icon moves aside so you can still see the target. Each warning lasts half a second before the hazard becomes active. Move just the bright center away from the pointer to avoid the effect. Your first encounter unlocks **Reeling hazards** in Fishing Field Notes.
 
 * **Mine** ticks while covered. A full fuse costs the catch and consumes bait and tackle as on a normal escape. Move off it to cool the fuse twice as fast as it fills.
 * **Jellyfish** slows progress toward landing the fish, up to a full stall.
@@ -162,7 +164,7 @@ Fishing 1–10, vanilla professions and Mastery stay with the base game. Valley 
 | 14 | Sonar identifies fish behind the depth sounder silhouettes |
 | 15 | Choose Marine Biologist (+25% research XP) or Deep Sea Angler (25% less progress loss when the fish leaves the green bar) in Skills |
 | 16 | Open Ocean, 80 m line, trawl |
-| 17 | Power winch adds 12 pixels to the native fishing bar and adds a 142 m school in the Open Ocean |
+| 17 | Power winch adds 12 pixels before diminishing returns (6 above the threshold) and adds a 142 m school in the Open Ocean |
 | 18 | Midnight Waters, 160 m line, deck lights narrow the bite spread here and in the Abyss |
 | 19 | The Abyss, 300 m line, daily wreck salvage |
 | 20 | Specialization and seasonal leviathans |

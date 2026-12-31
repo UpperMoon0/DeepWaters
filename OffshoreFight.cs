@@ -32,7 +32,8 @@ internal sealed partial class OffshoreFight
     private int cycle,origin,lastTick=-15;
     private float launch;
     private readonly Queue<float> trail=new();
-    private bool Inside=>y>=bar.bobberBarPos&&y<bar.bobberBarPos+bar.bobberBarHeight;
+    private ReelZone Zone=>ReelZone.At(bar.bobberBarPos,bar.bobberBarHeight);
+    private bool Inside=>Zone.Covers(y);
     private int Fuse=>(int)MathHelper.Lerp(145,78,strength);
     private bool Active=>bar.scale>=1&&!bar.fadeIn&&!bar.fadeOut&&!bar.handledFishResult;
 
@@ -92,7 +93,7 @@ internal sealed partial class OffshoreFight
         else if(Inside)
         {
             if(kind==Hazard.Jelly&&bar.bobberInBar)
-                bar.distanceFromCatching=Math.Max(.001f,bar.distanceFromCatching-.002f*(.5f+.5f*strength));
+                bar.distanceFromCatching=Math.Max(.001f,bar.distanceFromCatching-.002f*Zone.Rate(bar.bobberPosition+24)*(.5f+.5f*strength));
             if(kind==Hazard.Vortex)
                 bar.bobberBarSpeed+= (y<284?1:-1)*(.14f+.22f*strength);
         }
@@ -152,7 +153,7 @@ internal sealed partial class OffshoreFight
 
     internal void Draw(SpriteBatch b,Texture2D sheet)
     {
-        if((!Active&&burst==0)||(fish<12&&remaining==0&&burst==0))return;
+        if(!Active&&burst==0)return;
         Game1.StartWorldDrawInUI(b);
         try
         {
@@ -162,6 +163,23 @@ internal sealed partial class OffshoreFight
             void Line(int x,int h,int w,int height,Color c)=>
                 b.Draw(Game1.staminaRect,new Rectangle((int)root.X+x,(int)root.Y+h,w,height),c);
             if(burst>0){Icon(3,0,y,2+(24-burst)*.16f,Math.Min(1,burst/10f));return;}
+            // Preserve the native fish and treasure sprites. Translucent
+            // wings plus high-contrast side ticks distinguish both boundaries.
+            var zone=Zone;
+            int top=(int)bar.bobberBarPos, bottom=top+bar.bobberBarHeight;
+            int low=(int)zone.Top, high=low+zone.Height;
+            var pale=new Color(196,237,231)*.53f;
+            if(low>top)Line(-18,top,36,low-top,pale);
+            if(high<bottom)Line(-18,high,36,bottom-high,pale);
+            for(int side=-1;side<=1;side+=2)
+            {
+                int x=side<0?-21:17;
+                Line(x,low,4,zone.Height,new Color(23,85,60));
+                Line(x+1,low+1,2,zone.Height-2,new Color(226,255,132));
+                int tick=side<0?-21:10;
+                Line(tick,low,11,3,Color.White);
+                Line(tick,high-3,11,3,Color.White);
+            }
             if(fish>=12&&cycle>=36&&cycle<169)
             {
                 Icon(fish-8,-84,bar.bobberPosition+24,2,cycle<68?.6f:1);

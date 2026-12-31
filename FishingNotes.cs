@@ -73,8 +73,8 @@ public sealed partial class ModEntry
         Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. Anyone can steer. Cancel within 10 seconds with N or L3. The empty ship returns home.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
         Add(11,"deck","Fishing on deck","Arrive at sea.","Choose Fish on deck and cast over the rail. Your rod, tackle, bait and fishing controls still work.",
-            ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Keep the green bar behind the fish."));
-        Add(11,"hazards","Reeling hazards","Encounter a hazard while reeling offshore.","Move the green bar off the marked row. Harder fish can bring several hazards in a row.",
+            ("fish","Leave the menu with Fish on deck."),("cast","Hook a bite as you would at the beach."),("reel","Bright center: full speed. Pale edges: 35%."));
+        Add(11,"hazards","Reeling hazards","Encounter a hazard while reeling offshore.","Only the bright center triggers hazards. Move it off the marker. The pale edges still reel at 35% speed.",
             ("mine","Leave the mine to cool it. A full fuse ends the catch."),
             ("jelly","The jelly slows your catch while covered."),
             ("vortex","The whirlpool pulls your bar toward the middle."));
@@ -116,7 +116,7 @@ public sealed partial class ModEntry
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
         Add(16,"trawl","Trawl net",yard,"The sailor at the helm gets a Spray Minnow. Once per ship, region and day. Keep a slot free.",
             ("deepgear","Fit the trawl at Fishing 16."),("map","Sail to a new region to check the net."),("+pairs","Save two minnows for the livewell."));
-        Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the green bar by 12 pixels. It also reveals a deep school.",
+        Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the safe edges. It also reveals a deep school.",
             ("deepgear","Fit the winch at Fishing 17."),("shelf","Try 142 m in Open Ocean."),("reel","The wider bar helps on difficult catches."));
         Add(18,"lights","Deck lights",yard,"Lights narrow the spread around your chosen depth in Midnight Waters and the Abyss. Keel plates handle physical drift.",
             ("deepgear","Install deck lights at Fishing 18."),("fish3","Set the line near your target's depth."));
