@@ -7,7 +7,9 @@ namespace DeepWaters;
 internal sealed partial class Voyage
 {
     internal SchoolTrack TestTrack=>schoolTrack;
-    internal Rectangle SchoolPanel()=>R(SchoolSummary.X,SchoolSummary.Y,SchoolSummary.Width,FishListTop+2*FishRowPitch-SchoolSummary.Y);
+    internal Rectangle SailPanel()=>R(725,545,370,76);
+    internal Rectangle PartsPanel()=>R(28,78,450,196);
+    internal Rectangle SchoolPanel()=>R(730,FishListTop,329,FishRowPitch+FishRowHeight);
 
     private void CheckDailySchools()
     {
@@ -28,6 +30,14 @@ internal sealed partial class Voyage
         try
         {
             Game1.timeOfDay=1750;
+            var coast=sites[0];
+            sites[0]=coast with {School=2};
+            PickRegion(0);StepFish(1);StepFish(1);StepFish(1);
+            if(aim!=1||selected!=chart!.Regions.Length+2||commands[selected].Enabled)
+                throw new Exception("Inactive school must be inspectable without changing aim");
+            StepFish(1);
+            if(aim<=2)throw new Exception("School trapped keyboard navigation");
+            sites[0]=coast;
             if(SchoolStatus(crab,40,rod)!="Inactive now")throw new Exception("Early Bell Crab");
             Game1.timeOfDay=1800;
             if(SchoolStatus(crab,Sea.Limit(11,false),rod)!="Beyond your line"||

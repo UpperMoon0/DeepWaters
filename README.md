@@ -46,7 +46,7 @@ There is one Tidefin per farm. Everyone sees the same construction stages and co
 
 Each of the five regions has one fishing spot. Each regular pool has ten species, including three regional fish, visitors from other regions and vanilla ocean species. The offshore rules can differ from shore fishing. Check [FishingPools.cs](FishingPools.cs) for every condition. The daily current and favored school change each morning.
 
-**Today’s school** on the chart identifies one favored species per unlocked region, with its preferred depth and conditions. The blue three-fish mark stays distinct from the green selection check and gold best bite. You can read the summary without Sonar, even when the fish is off the current page. A favored species gets **22% more weight**, not 22 extra percentage points, in the normal bite roll. It still needs the right season, weather, time, rod and line length. Check **Reading schools** in the Fishing Field Notes after inspecting the chart at Fishing 11. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
+**Today’s school** on the chart identifies one favored species per unlocked region, with its preferred depth and conditions. The blue three-fish mark stays distinct from the green selection check and gold best bite. Scroll the catch list and hover the marked fish or focus it with the arrow keys or D-pad. No Sonar is needed. A favored species gets **22% more weight**, not 22 extra percentage points, in the normal bite roll. It still needs the right season, weather, time, rod and line length. Check **Reading schools** in the Fishing Field Notes after inspecting the chart at Fishing 11. Rain strengthens currents. A training rod or a short line can bring up seaweed when the fish is out of reach.
 
 ### Reeling offshore
 
@@ -108,11 +108,25 @@ The cabin uses the same interior tiles, walls, flooring and furniture system as 
 
 ## Sea chart
 
-Walk aboard at the pier and use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. The fare is the straight-line distance from the current pin or pier divided by 32, rounded up. The optional bronze propeller halves that cost, rounded up. Returning to Stardew Valley is always free. The captain sets the shared course. Crew members can inspect the chart; new passengers can board only at port. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
+Walk aboard at the pier and use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. Only the captain pays for sailing. The chart shows the total by the lightning bolt. Returning to Stardew Valley is always free. The captain sets the shared course. Crew members can inspect the chart; new passengers can board only at port. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
 
 ### Reading the chart
 
 Use the region arrows or Left and Right on the keyboard or D-pad. Scroll with the wheel, drag the handle, or click the track to page through the fish. Up and Down select a reachable fish and keep it in view. Enter or controller A focuses the sail button, then a second press confirms. Esc or B opens the ship menu. Y opens the return prompt.
+
+### Plan a multi-day voyage
+
+| From port | Energy | With bronze propeller |
+| --- | ---: | ---: |
+| Coastal Waters | 60 | 50 |
+| Coral Reefs | 100 | 70 |
+| Open Ocean | 140 | 90 |
+| Midnight Waters | 180 | 110 |
+| The Abyss | 220 | 130 |
+
+Every departure includes 40 energy for launching. Sailing costs 20 plus 40 per region deeper, or 10 per region shallower, following the order above. The bronze propeller halves the sailing portion, not the launch. The captain needs more energy than the fare. The trip home is free even if everyone is exhausted.
+
+**Sleep in the cabin at sea** to wake in the same region without paying again. Offshore crossings get 10% cheaper per night, up to 30% after three nights. A one-region trip deeper costs 60, then 54, 48 and 42 energy on successive days before the propeller. The game rounds the final cost up once. The crew keeps the discount across captain changes until returning to port. Nights spent docked don't count.
 
 The wave, sounding weight and lightning bolt show current strength, maximum depth and travel energy. Dim portraits indicate fish unavailable in this season, time or weather. Red depths exceed your line length. Sonar identifies targets on the depth sounder.
 

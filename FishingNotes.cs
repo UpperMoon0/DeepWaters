@@ -68,7 +68,7 @@ public sealed partial class ModEntry
             ("hull","Hull first. Bring wood, hardwood and iron."),("house","Cabin next. Bring wood, refined quartz and gold."),("engine","Fit the engine with batteries, iron and iridium."),("boat","Pay 25,000g for final assembly."));
         Add(11,"board","Boarding","Visit the completed ship.","Once the boat is built, any player can board and travel. Bring a rod only if you want to fish. Keep the berth clear. The pier closes during festivals and the Night Market.",
             ("boat","Use the plank beside the lamp."),("map","Choose a flag to plan your crossing."));
-        Add(11,"chart","Sea chart",helm,"Choose a region, then a fish. The captain spends energy based on distance. Returning is free.",
+        Add(11,"chart","Sea chart",helm,"Deeper regions cost more. Only the captain pays. Departing costs 40 extra. Returning is free.",
             ("map","Pick a flag or use the left and right keys."),("aim","Select a fish to set the depth on arrival."),("sail","Check the bolt for energy cost, then sail."));
         Add(11,"crew","Fishing together","Board with another fisher.","One ship serves the farm. Join only at the port. The first active crew member leads the trip; the ship returns automatically when no crew remains.",
             ("crew","Check the crew count aboard."),("manifest","Each fisher can withdraw only their own fish."),("report","Shared wallets get one payment at port."));
@@ -85,21 +85,21 @@ public sealed partial class ModEntry
         Add(11,"current","Ocean currents","Cast into moving water at sea.","Follow the green band. Low aim over the last 3 seconds favors common fish, even with bait.",
             ("+west","Tap D, Right or D-pad right to move right."),("+east","Tap A, Left or D-pad left to move left."),("+center","Watch your aim. Holding can overshoot."));
         Add(11,"habitat","Reading schools","Inspect the regional catch list.","Today's school gets +22% weight if eligible. Gold marks the best odds. Matching bait gives 6x weight.",
-            ("+school","Blue marks today's school. No Sonar needed."),("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."));
+            ("+school","Hover over the blue school icon for details."),("aim","Dim fish are unavailable. Read the rule."),("scroll","Scroll to see the rest of the pool."));
         Add(11,"log","Catch research","Land an offshore species.","First discoveries earn extra Fishing XP. Use Field log to revisit your discoveries.",
             ("menu","Open Field log from the ship menu."),("logged","A recorded catch shows its name and home depth."));
         Add(11,"release","Release a catch","Land an offshore species.","Before your next catch or departure, return one matching fish for 20% more research XP.",
             ("caught","Choose Release one while you have the fish."),("choice","Check the XP reward, then keep or release."));
         Add(11,"cabin","Cabin and helm",cabin,"Enter under the cabin lantern. The model ship opens navigation. The helm stays in place.",
             ("deck","Use the wheelhouse door on the left."),("helm","Use the table with the model ship."),("door","Walk south to return to the deck."));
-        Add(11,"sleep","Sleeping at sea",cabin,"Use the bed to sleep aboard. In co-op everyone must finish the day. Packed fish stay aboard overnight.",
-            ("bed","Use the bunk on the left and confirm sleep."),("helm","Resume the trip from the cabin next morning."));
+        Add(11,"sleep","Sleeping at sea",cabin,"Wake in the same waters. Each night offshore cuts sailing costs by 10%, up to 30% until port.",
+            ("bed","Use the bunk. All players must end the day."),("helm","Keep your cargo. No new launch fee."));
         Add(11,"bin","Ship Bin","Inspect the blue cabin bin.","The bin starts with 120 slots per fisher and expands. Move it only inside the cabin. Your cargo stays safe.",
             ("bin","Use the blue chest in the cabin."),("pack","Click a fish stack or right-click for one."),("hold","Click stored fish to take them back."),("cargo","Z undoes a deposit here. Crew cargo shows totals."));
         Add(11,"sale","Selling at port","Pack a fish for sale.","All raw fish in the bin earn 25% extra, including vanilla catches. The price locks when packed.",
             ("hold","Check the total before heading home."),("port","Finish fishing. The captain confirms return."),("report","Only crew see the report. Split wallets pay by owner."));
         Add(11,"gear","Shipyard",yard,"The boat already has an engine and hull. Choose a fitting, check its price and confirm once for the farm.",
-            ("parts","The propeller halves the energy fare."),("install","Confirm the selected fitting to spend gold."),("check","Green checks mean installed for everyone."));
+            ("parts","Half sailing energy, not the launch fee."),("install","Confirm the selected fitting to spend gold."),("check","Green checks mean installed for everyone."));
         Add(12,"keel","Keel plates",yard,"At Fishing 12 your line reaches 40 m. Keel plates soften the current by one step.",
             ("install","Select keel plates and confirm the price."),("+center","Less drift makes it easier to stay centered."));
         Add(13,"pair","Stock a pair",tank,"Install a livewell. Pick two matching regular offshore fish. Lower grades go in first.",

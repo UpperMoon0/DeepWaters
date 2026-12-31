@@ -25,6 +25,7 @@ public sealed partial class ModEntry
         int remoteCourseLeg=0,dockedDay=0;
         Order? blockedCourseA=null;
         var crewTracks=new SchoolTrack?[2];
+        float passengerEnergy=0;
         SailReply? blockedReplyA=null;
         Helper.Events.Display.RenderedActiveMenu+=(_,e)=>{
             if(Context.ScreenId!=0||stage[0] is not (16 or 17))return;
@@ -302,6 +303,7 @@ public sealed partial class ModEntry
             if(i==1&&stage[i]==32&&stage[0]==31)
             {
                 p.UsingTool=false;
+                passengerEnergy=p.Stamina;
                 Active.Value!.OpenChart();stage[1]=53;return;
             }
             if(i==0&&stage[i]==31&&stage[1]==53&&DepartureBlocker(Trip)==null)
@@ -333,14 +335,17 @@ public sealed partial class ModEntry
                 Send("sail",2);
                 if(Trip.Area>=0)throw new Exception("Locked route accepted");
                 Active.Value!.OpenChart();
+                float beforeLaunch=p.Stamina;
                 Active.Value.RequestChartTrip(0,3);
+                if(Trip.Energy!=60||beforeLaunch-p.Stamina!=60)throw new Exception("Wrong captain launch fare");
                 if(Trip.Area!=0||Trip.Departure!=null)throw new Exception("Physically aboard crew could not depart");
                 stage[0]=26;return;
             }
             if(i==1&&stage[i]==53&&Trip.Area==0&&Active.Value?.TestArea==0)
             {
                 if(Game1.currentLocation.Name!=Cabin)throw new Exception("Cabin guest was displaced during crossing");
-                Log("Cabin guest sailed in place");
+                if(p.Stamina!=passengerEnergy)throw new Exception("Passenger paid launch fare");
+                Log("Cabin guest sailed in place without paying the captain's fare");
                 if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
                 Game1.warpFarmer(Boat,24,18,2);stage[1]=26;return;
             }
@@ -424,6 +429,7 @@ public sealed partial class ModEntry
             }
             if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
                 if(Active.Value.TestDepth!=(i==0?12:25))throw new Exception("Personal depth lost overnight");
+                if(Trip.NightsAtSea!=1||Trip.PassageCost(0)!=27)throw new Exception("Missing first night discount");
                 Log("awake in cabin at saved depth "+Active.Value.TestDepth);
                 stage[i]=9;
             }
@@ -463,6 +469,7 @@ public sealed partial class ModEntry
                 // this remote screen. The second UI click must not replace
                 // request A. A directly injected stale order B separately
                 // exercises the host's exact leg rejection.
+                passengerEnergy=p.Stamina;
                 remoteCourseLeg=Trip.Leg+1;
                 Active.Value!.OpenChart();
                 Active.Value.RequestChartTrip(0,3);
@@ -484,6 +491,8 @@ public sealed partial class ModEntry
                 var reply=ReadSailReply(p.UniqueMultiplayerID);
                 if(reply?.Token!=staleCourseToken||reply.Accepted)
                     return;
+                if(Trip.Energy!=27||passengerEnergy-p.Stamina!=27)
+                    throw new Exception($"New captain must pay the discounted fare once: {passengerEnergy} -> {p.Stamina}");
                 Log("Rapid remote course A retained; stale B rejected");
                 // Stardew's real local multiplayer disconnect path. The
                 // last sailor disappears while still on the boat.
@@ -639,6 +648,7 @@ public sealed partial class ModEntry
             {
                 Send("sail",0);
                 if(Trip.Area!=0||Trip.Crew.Count!=1)throw new Exception("Shore farmer affected solo departure");
+                if(Trip.NightsAtSea!=0||Trip.Energy!=60)throw new Exception("Port sleep discounted launch");
                 stage[0]=59;return;
             }
             if(i==1&&stage[i]==58&&Trip.Area==0)

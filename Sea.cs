@@ -32,7 +32,7 @@ internal static class Sea
         new("Wreck Medallion",650,"A brass token from a lost expedition.")
     };
     internal static readonly Gear[] Parts = {
-        new("Bronze propeller",11,1800,"Half travel energy"),
+        new("Bronze propeller",11,1800,"Half sailing cost"),
         new("Keel plates",12,2400,"Reduce current by 1"),
         new("Livewell",13,3200,"Attract predators"),
         new("Sonar",14,4000,"Identify passing fish"),
@@ -40,6 +40,25 @@ internal static class Sea
         new("Winch",17,7500,"160 m line, wider bar"),
         new("Lights",18,8500,"Focus deep bites")
     };
+
+    // Regions are ordered from coastal to deep. Chart artwork and the
+    // positions of the flags are cosmetic, not the cost of a voyage.
+    internal const int LaunchEnergy=40;
+    internal static string Tired(int cost,bool offshore)=>offshore
+        ?$"Need more than {cost} energy. Sleep in the cabin or return for free."
+        :$"Need more than {cost} energy to depart.";
+    internal static int NightDiscount(int nights)=>Math.Clamp(nights,0,3)*10;
+    internal static int PassageCost(int from,int to,bool propeller,int nights)
+    {
+        if(to<0||from==to)return 0;
+        bool launch=from<0;
+        int tiers=to-Math.Max(0,from);
+        int sailing=20+(tiers>=0?40*tiers:10*Math.Abs(tiers));
+        int discount=launch?0:NightDiscount(nights);
+        // One rounding step. The propeller discounts sailing, never the launch.
+        int travel=(int)Math.Ceiling(sailing*(100-discount)/(propeller?200d:100d));
+        return (launch?LaunchEnergy:0)+travel;
+    }
 
     internal static Site[] Chart(long farm, int day)
     {

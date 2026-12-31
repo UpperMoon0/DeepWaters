@@ -902,7 +902,12 @@ public sealed partial class ModEntry
                 var d=e.SpriteBatch.GraphicsDevice;
                 var rt=(RenderTarget2D)d.GetRenderTargets()[0].RenderTarget;
                 using var output=File.Create(Path.Combine(Helper.DirectoryPath,capture+".png"));
-                if(capture=="Chart"&&trip!=null)SavePanel(rt,trip.SchoolPanel(),"note-school");
+                if(capture=="Chart"&&trip!=null)
+                {
+                    SavePanel(rt,trip.SchoolPanel(),"note-school");
+                    SavePanel(rt,trip.SailPanel(),"lesson-sail");
+                }
+                if(capture=="Fitting"&&trip!=null)SavePanel(rt,trip.PartsPanel(),"lesson-parts");
                 // Capture only the lesson panel from the 1920x1080 test viewport.
                 if(capture is "Careers" or "Giant")
                 {
@@ -969,7 +974,23 @@ internal sealed partial class Voyage
             var chart=Sea.Chart(123,i);
             Check(chart.SequenceEqual(Sea.Chart(123,i)) && chart.Count(s=>s.Wreck)==1,"chart");
         }
-        Check(sites.Length==5&&chart!.Cost(3,-1,false)==0&&chart.Cost(1,4,false)>chart.Cost(2,4,false),"distance fares");
+        Check(sites.Length==5,"regions");
+        foreach(bool prop in new[]{false,true})
+        {
+            int[] expected=prop?new[]{50,70,90,110,130}:new[]{60,100,140,180,220};
+            for(int a=0;a<5;a++)
+            {
+                Check(Sea.PassageCost(-1,a,prop,0)==expected[a]&&Sea.PassageCost(-1,a,prop,9)==expected[a],"launch");
+                Check(Sea.PassageCost(a,-1,prop,0)==0&&Sea.PassageCost(a,a,prop,3)==0,"free return or stay");
+                for(int b=0;b<5;b++)
+                {
+                    if(a==b)continue;
+                    int Hop(int nights)=>Sea.PassageCost(a,b,prop,nights);
+                    Check(Hop(0)>Hop(1)&&Hop(1)>Hop(2)&&Hop(2)>Hop(3)&&Hop(3)==Hop(90)&&Hop(3)>0,"overnight price");
+                    Check(expected[a]+Hop(0)>=expected[b],"split departure bypass");
+                }
+            }
+        }
         foreach(var pool in FishingPools.Areas)
             foreach(var visitor in pool)
                 Check(!ItemRegistry.GetDataOrErrorItem("(O)"+visitor.ItemId).IsErrorItem,"pool fish");
@@ -1011,7 +1032,7 @@ internal sealed partial class Voyage
         int baseFare=Energy(4);
         var rough=new Site(0,2,0,false,0);
         int baseCurrent=CurrentAt(rough);
-        Check(baseFare==chart!.Cost(-1,4,false)&&baseCurrent>=2,"standard equipment");
+        Check(baseFare==220&&baseCurrent>=2,"standard equipment");
         for(int i=0;i<7;i++)
         {
             int cash=Player.Money;
@@ -1024,7 +1045,7 @@ internal sealed partial class Voyage
             Check(cash-Player.Money==Sea.Parts[i].Cost,"purchase");
         }
         Go(View.Deck);
-        Check(Energy(4)==(baseFare+1)/2&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
+        Check(Energy(4)==130&&CurrentAt(rough)==baseCurrent-1,"propeller and plates");
         float startingEnergy=Player.Stamina;
         int fare=Energy(4);
         var originalLocation=Player.currentLocation;
@@ -1034,6 +1055,12 @@ internal sealed partial class Voyage
         // already-aboard farmer fixture. The real two-player physical lobby
         // and async boarding are exercised by the native crew acceptance.
         Player.currentLocation=Game1.getLocationFromName(ModEntry.Boat);
+        Player.Stamina=fare;
+        Sail(4);
+        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"insufficient energy spent by chart");
+        ModEntry.Dispatch(ModEntry.CreateSailOrder(4,Guid.NewGuid().ToString("N")));
+        Check(ModEntry.Trip.Area==-1&&Player.Stamina==fare,"host accepted exhausted captain");
+        Player.Stamina=startingEnergy;
         Sail(4);
         Check(Player.Stamina==startingEnergy-fare&&ModEntry.Trip.Area==4,"departure fare and accepted crossing");
         // The actual port-to-deck handoff is asynchronous and exercised by the
@@ -1128,6 +1155,8 @@ internal sealed partial class Voyage
         int before=Count(0);
         Tank();Tank();
         Check(Count(0)==before+1,"breed");
+        // Start the independent four-leg hunt fixture with a rested captain.
+        Player.Stamina=Player.MaxStamina;
         for(int i=0;i<3;i++)
         {
             Sail(track+1);

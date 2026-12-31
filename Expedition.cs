@@ -21,6 +21,9 @@ internal sealed class Expedition
     public Dictionary<long,int> JoinSequence {get;set;}=new();
     public Dictionary<long,int> SeatSequence {get;set;}=new();
     public int Started {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal int NightsAtSea=>Area<0?0:Math.Max(0,Game1.Date.TotalDays-Started);
+    internal int PassageCost(int destination)=>Sea.PassageCost(Area,destination,ModEntry.Shared("part0")=="1",NightsAtSea);
     public int Site {get;set;} // Legacy three-site save index.
     public int? Region {get;set;}
     [System.Text.Json.Serialization.JsonIgnore]
@@ -339,10 +342,8 @@ public sealed partial class ModEntry
     }
     internal static SailReply? ReadSailReply(long id)
         =>Game1.MasterPlayer.modData.TryGetValue(SailReplyKey+id,out var raw)?JsonSerializer.Deserialize<SailReply>(raw):null;
-    private ChartLayout routes=null!;
     private void InstallCrew()
     {
-        routes=Helper.Data.ReadJsonFile<ChartLayout>("assets/chart.json")!;
         Helper.Events.Multiplayer.ModMessageReceived+=(_,e)=>{
             if(e.FromModID!=ModManifest.UniqueID||!Context.IsWorldReady)return;
             if(e.Type=="crew"&&Context.IsMainPlayer&&Game1.getOnlineFarmers().FirstOrDefault(f=>f.UniqueMultiplayerID==e.FromPlayerID) is {} who)
@@ -681,11 +682,11 @@ public sealed partial class ModEntry
         {Reply(false,"Close the previous voyage reports before sailing.");return;}
         if(trip.Area<0&&DepartureBlocker(trip) is {} blocker)
         {Reply(false,"Wait for "+blocker+" to step aboard and finish their action.");return;}
-        int cost=routes.Cost(trip.Area,cmd.Arg,Shared("part0")=="1");
+        int cost=trip.PassageCost(cmd.Arg);
         PreserveLegacyFare(trip);
         var prior=PendingFare(id);
         if(prior!=null&&!FarePaid(f,prior)){Reply(false,"Wait for your previous voyage fare to settle.");return;}
-        if(f.Stamina<=cost){Reply(false,"Too tired to sail.");return;}
+        if(f.Stamina<=cost){Reply(false,Sea.Tired(cost,trip.Area>=0));return;}
         if(trip.Area<0)
         {
             var aboard=Game1.getOnlineFarmers().Where(OnShip).Select(p=>p.UniqueMultiplayerID).ToHashSet();
@@ -694,6 +695,8 @@ public sealed partial class ModEntry
                 trip.Crew.Remove(pending);trip.SeatSequence.Remove(pending);
             }
             if(trip.Crew.Count==0||!AllCrewAboard(trip)){Reply(false,"No ready crew are physically aboard.");return;}
+            // Sleeping in the port lobby is not a night at sea.
+            trip.Started=Game1.Date.TotalDays;
             MarkParticipants(trip);
             trip.Embarking.Clear();
             trip.Resuming.Clear();

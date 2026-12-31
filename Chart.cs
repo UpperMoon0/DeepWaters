@@ -19,19 +19,6 @@ internal sealed class ChartLayout
     public int[] Port {get;set;}=null!;
     public Pin[] Regions {get;set;}=null!;
 
-    // The chart and host use the same pin coordinates for passage costs.
-    internal int Cost(int from,int to,bool engine)
-    {
-        if(to<0||from==to)return 0;
-        Vector2 PointFor(int area)
-        {
-            if(area<0)return new(Port[0],Port[1]);
-            var p=Regions.Single(r=>r.Area==area);
-            return new(p.X,p.Y);
-        }
-        int cost=(int)Math.Ceiling(Vector2.Distance(PointFor(from),PointFor(to))/32);
-        return engine?(cost+1)/2:cost;
-    }
     public Texture2D RenderWater()
     {
         var colors=Palette.Select(hex=>new Color(Convert.ToInt32(hex[..2],16),
@@ -87,9 +74,8 @@ internal sealed partial class Voyage
     private ChartLayout? chart;
     private int destinationSite,aim=-1;
     private int DestinationArea=>destinationSite;
-    private const int PageSize=5,FishListTop=186,FishRowPitch=70,FishRowHeight=65;
+    private const int PageSize=5,FishListTop=146,FishRowPitch=78,FishRowHeight=73;
     private const int SchoolBonusPercent=22;
-    private static readonly Rectangle SchoolSummary=new(730,130,360,51);
     private PoolFish DailySchool(int area)=>FishingPools.Areas[area][sites[area].School];
     private bool IsDailySchool(int area,int row)=>sites[area].School==row;
     private static string SchoolStatus(PoolFish fish,int lineLimit,FishingRod? rod)=>
@@ -164,14 +150,22 @@ internal sealed partial class Voyage
         if(!ModEntry.RouteUnlocked(DestinationArea))return;
         int n=chart!.Regions.Length;
         int len=ChartPool.Length;
+        // Unavailable school cards can still be inspected with the D-pad or
+        // keyboard without setting an ineligible aim. Continue from that card
+        // instead of the last valid aim on the next directional input.
+        int from=selected>=n&&selected<n+PageSize?firstFish+selected-n:aim;
         for(int i=1;i<=len;i++)
         {
-            int row=((aim<0?(delta>0?-1:len):aim)+i*delta+len)%len;
+            int row=((from<0?(delta>0?-1:len):from)+i*delta+len)%len;
             var fish=ChartPool[row];
-            if(!fish.Active||fish.Depth>Sea.Limit(Rank,Has(5)))continue;
+            if((!fish.Active||fish.Depth>Sea.Limit(Rank,Has(5)))&&!IsDailySchool(DestinationArea,row))continue;
             ScrollList(Math.Clamp(firstFish,row-PageSize+1,row));
             selected=n+row-firstFish;
-            Accept();return;
+            Accept();
+            var rect=commands[selected].Rect;
+            var pt=R(rect.X+10,rect.Y+10,1,1).Location;
+            Game1.setMousePosition(pt.X,pt.Y);
+            return;
         }
     }
     private void ConfirmCourse()
@@ -435,17 +429,6 @@ internal sealed partial class Voyage
             Label(Flow(sites[area],CurrentAt(sites[area])),772,99,162,brown,.93f);
             Icon(2,944,95,35);
             Label($"{(area==2&&Has(5)?160:Sea.Floors[area])} m",984,98,106,brown);
-            // Always show the school, even when it is on the other list page,
-            // inactive in this weather/time, or beyond this fisher's line.
-            // Region selection makes these details accessible without a mouse.
-            var school=DailySchool(area);
-            string status=SchoolStatus(school,lineLimit,PreviewRod);
-            Inset(SchoolSummary,schoolBlue,ivory);
-            SchoolMark(SchoolSummary.X+13,SchoolSummary.Y+8,schoolBlue);
-            Label($"Today's school: {school.Name} ({school.Depth} m)",SchoolSummary.X+43,SchoolSummary.Y+3,SchoolSummary.Width-52,schoolBlue,.87f);
-            Label($"+{SchoolBonusPercent}% weight · {status} · {school.Rule}",SchoolSummary.X+13,SchoolSummary.Y+24,SchoolSummary.Width-26,
-                status=="Active now"?green:rust,.81f);
-            if(SchoolSummary.Contains(mouse))tip=SchoolTip(school,lineLimit);
         }
         if(open&&MaxFirst>0)
         {
@@ -461,16 +444,17 @@ internal sealed partial class Voyage
             bool chosen=aim==firstFish+j&&commands[k].Enabled;
             int x=r.X,y=r.Y;
             bool reachable=fish.Depth<=lineLimit;
-            Inset(r,chosen?green:Hot(k)?brown:edge,Hot(k)?ivory:pale);
+            bool cardHot=hover==k||Hot(k);
+            Inset(r,chosen?green:cardHot?brown:edge,cardHot?ivory:pale);
             if(chosen)Fill(x+3,y+3,5,r.Height-6,green);
             var data=ItemRegistry.GetDataOrErrorItem("(O)"+fish.ItemId);
-            b.Draw(data.GetTexture(),R(x+14,y+5,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
-            Label(fish.Name,x+73,y+6,160,brown,1);
-            Label(fish.Rule,x+73,y+34,158,fish.Active?green:rust,.86f);
+            b.Draw(data.GetTexture(),R(x+14,y+9,54,54),data.GetSourceRect(),fish.Active?Color.White:Color.White*.45f);
+            Label(fish.Name,x+73,y+9,160,brown,1);
+            Label(fish.Rule,x+73,y+37,158,fish.Active?green:rust,.86f);
             bool school=IsDailySchool(area,firstFish+j);
-            if(school)SchoolMark(x+238,y+7,schoolBlue);
-            if(chosen)Icon(8,x+235,y+(school?33:19),26);
-            Label($"{fish.Depth} m",x+266,y+19,59,reachable?brown:Color.Firebrick,.93f);
+            if(school)SchoolMark(x+238,y+9,schoolBlue);
+            if(chosen)Icon(8,x+235,y+(school?39:23),26);
+            Label($"{fish.Depth} m",x+264,y+24,61,reachable?brown:Color.Firebrick,.93f);
             if(hover==k)tip=school?SchoolTip(fish,lineLimit):!fish.Active?$"Available: {fish.Rule}":!reachable?$"Beyond your {lineLimit} m line.":
                 $"Favor {fish.Name} at {fish.Depth} m. Other fish can still bite.";
         }
@@ -493,8 +477,9 @@ internal sealed partial class Voyage
             if(primary&&!paid)Icon(8,r.X+22,r.Y+10,42);
             if(paid)
             {
-                Icon(0,r.Right-96,r.Y+13,36);
-                Label(Energy(destinationSite).ToString(),r.Right-52,r.Y+18,44,ivory,1);
+                int cost=Energy(destinationSite);
+                Icon(0,r.Right-111,r.Y+13,36);
+                Label(cost.ToString(),r.Right-69,r.Y+18,58,Player.Stamina>cost?ivory:Color.LightSalmon,1);
             }
             Label(cmd.Label,r.X+(sail?36:58),r.Y+17,r.Width-(paid?148:sail?72:66),primary?ivory:cmd.Enabled?brown:rust,sail?1.13f:1,true);
         }
@@ -504,13 +489,20 @@ internal sealed partial class Voyage
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];
-            tip=Sea.Areas[pin.Area]+(!ModEntry.RouteUnlocked(pin.Area)?$" (Fishing {Sea.Gates[pin.Area]})":
-                $"\n{SchoolTip(DailySchool(pin.Area),lineLimit)}");
+            tip=Sea.Areas[pin.Area]+(!ModEntry.RouteUnlocked(pin.Area)?$" (Fishing {Sea.Gates[pin.Area]})":"");
         }
         if(hover==count+8||hover==count+9)tip=hover==count+8?"Previous region":"Next region";
         if(hover==count+6)tip="Set line depth, upgrade the ship or open your log.";
         if(hover==count+7)tip=Departing?"Leave the docked ship.":ModEntry.AtHelm?"Free return. Sell packed fish.":"Only the captain can return the crew.";
-        if(hover==count+5&&open&&destinationSite!=index&&ModEntry.AtHelm)tip=$"Passage costs {Energy(destinationSite)} energy.";
+        if(hover==count+5&&open&&destinationSite!=index&&ModEntry.AtHelm)
+        {
+            int cost=Energy(destinationSite);
+            int discount=Sea.NightDiscount(ModEntry.Trip.NightsAtSea);
+            string details=Departing?$"Includes {Sea.LaunchEnergy} energy to leave port.":
+                discount>0?$"Nights at sea: {discount}% off sailing.":"Sleep aboard for cheaper sailing.";
+            tip=$"Captain: {cost} energy\n{details}\nReturn to port is free.";
+            if(Player.Stamina<=cost)tip+="\n"+Sea.Tired(cost,!Departing);
+        }
         if(Rank>=20&&Read("giant")!=day.ToString()&&new Rectangle(260,552,226,62).Contains(mouse))
             tip=track==3?$"Fish at 285 m. Bait: {(BaitCost==0?"Free":Sea.Species[Bait].Name)}":$"Choose Track wake in the ship menu.  {track}/3";
         if(notice!="")tip=notice;

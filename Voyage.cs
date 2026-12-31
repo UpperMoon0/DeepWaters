@@ -45,7 +45,7 @@ internal sealed partial class Voyage : IClickableMenu
     private bool Giant => Rank>=20 && track==3 && index==4 && Read("giant")!=day.ToString();
     private int Bait => Boss==15 ? 7 : 10;
     private int BaitCost => Spec=="Hunter" ? 0 : 1;
-    private int Energy(int area)=>chart!.Cost(index,area,Has(0));
+    private int Energy(int area)=>ModEntry.Trip.PassageCost(area);
     private bool Give(int id) => Player.addItemToInventoryBool(ItemRegistry.Create("(O)"+Sea.Id(id)));
     private int Count(int id) => Player.Items.CountId("(O)"+Sea.Id(id));
     private void Consume(int id,int amount) => Player.Items.ReduceId("(O)"+Sea.Id(id),amount);
@@ -151,7 +151,7 @@ internal sealed partial class Voyage : IClickableMenu
         var site=sites[destination];
         if (!ModEntry.RouteUnlocked(site.Area) || destination==index) return;
         int cost=Energy(destination);
-        if (Player.Stamina<=cost) { notice="Too tired to sail."; return; }
+        if (Player.Stamina<=cost) { notice=Sea.Tired(cost,index>=0); return; }
         if(!ModEntry.AtHelm){notice="Only the captain can sail.";return;}
         var trip=ModEntry.Trip;
         bool fromChart=view==View.Chart&&Game1.activeClickableMenu==this&&destinationSite==destination;
