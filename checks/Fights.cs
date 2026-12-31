@@ -20,6 +20,17 @@ internal sealed partial class OffshoreFight
 
     internal static void Verify()
     {
+        int[] expected={65,71,76,75,80,85,85,89,92,90,94,98,96,101,105,110,120};
+        for(int i=0;i<expected.Length;i++)
+        {
+            var native=new BobberBar(Sea.Id(i),.5f,false,new(),null,i>=15);
+            if(native.difficulty!=expected[i])throw new Exception($"Offshore difficulty {i}: {native.difficulty}");
+            var fight=new OffshoreFight(native,i);
+            if(fight.strength is <0 or >1||fight.Fuse<78||fight.Fuse>145||fight.count>HazardLimit(native.difficulty))
+                throw new Exception($"Offshore hazard scaling {i}");
+        }
+        foreach(var (difficulty,limit) in new[]{(44,0),(45,1),(77,1),(78,2),(94,2),(95,3),(100,3),(120,3)})
+            if(HazardLimit(difficulty)!=limit)throw new Exception($"Hazard threshold {difficulty}");
         var bar=new BobberBar(Sea.Id(16),.5f,false,new(),null,true){scale=1,fadeIn=false,bobberBarHeight=200};
         var f=new OffshoreFight(bar,16);
         f.Stage(Hazard.Mine);

@@ -108,7 +108,7 @@ internal sealed partial class Voyage
     private BobberBar? tuned;
     private int pending=-1, last=-1, releaseXp;
     private int phase;
-    internal static readonly int[] Difficulty={55,63,71,67,76,79,79,81,82,81,83,84,83,85,87,98,100};
+    internal static readonly int[] Difficulty={65,71,76,75,80,85,85,89,92,90,94,98,96,101,105,110,120};
     private static readonly string[] Motion={"smooth","mixed","sinker","dart","floater","smooth","dart","dart","mixed","floater","mixed","sinker","smooth","mixed","sinker","mixed","mixed"};
     internal static string FishData(int id) =>
         $"{Sea.Species[id].Name}/{Difficulty[id]}/{Motion[id]}/{5+id*2}/{14+id*4}/600 2600/spring summer fall winter/both/1 .1 2 .1/0/.1/.1/0";

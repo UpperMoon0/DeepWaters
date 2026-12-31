@@ -56,31 +56,31 @@ A mine, jellyfish or whirlpool can show up while you reel in any fish aboard the
 * **Jellyfish** slows progress toward landing the fish, up to a full stall.
 * **Whirlpool** pulls the green bar toward the middle. Counter it with your usual press or release.
 
-Fish below difficulty 45 get no hazards. Above that threshold the chance rises from 12% to 60% at difficulty 100. A fishing blessing reduces effective difficulty. Difficulty 45–77 allows one hazard, 78–94 up to two, and 95 or higher up to three. They come one at a time and a quick catch can skip later ones. The fuse shortens from about 2.4 to 1.3 seconds. The odds apply only to offshore casts.
+Fish below difficulty 45 get no hazards. Above that threshold the chance rises from 12% to 60% at difficulty 100, then stops increasing. A fishing blessing reduces effective difficulty. Difficulty 45–77 allows one hazard, 78–94 up to two, and 95 or higher up to three. They come one at a time and a quick catch can skip later ones. The fuse shortens from about 2.4 to 1.3 seconds. The odds apply only to offshore casts.
 
 ### Offshore prices and difficulty
 
-Base prices exclude quality, professions and the Ship Bin premium. Difficulty follows the price bands of the installed game data, including Flounder (100g, 50), Sturgeon (200g, 78), Super Cucumber (250g, 80), Ice Pip (500g, 85) and Crimsonfish (1,500g, 95). Movement style and special moves also affect difficulty.
+Base prices exclude quality, professions and the Ship Bin premium. Offshore species are tuned for repeat catches and the 25% Ship Bin premium. For example, a Vault Lobster pays 700g through the bin at difficulty 105, compared with 700g for a normally shipped vanilla Lava Eel at 90. Visiting vanilla fish keep their usual difficulty. Movement style and special moves also affect difficulty.
 
 | Fish | Base price | Difficulty | Special move |
 | --- | ---: | ---: | --- |
-| Spray Minnow | 100g | 55 | |
-| Copper Mullet | 140g | 63 | |
-| Bell Crab | 180g | 71 | |
-| Sunstripe | 160g | 67 | |
-| Rose Seahorse | 200g | 76 | |
-| Mosaic Ray | 240g | 79 | |
-| Skipfin | 240g | 79 | |
-| Lance Marlin | 300g | 81 | |
-| Crown Tuna | 360g | 82 | |
-| Moon Jelly | 320g | 81 | |
-| Beacon Squid | 380g | 83 | |
-| Starjaw | 440g | 84 | |
-| Ghost Ribbon | 400g | 83 | Faint echoes trace its previous positions. Follow the solid fish. |
-| Ember Nautilus | 480g | 85 | Swings away and returns to its starting depth. |
-| Vault Lobster | 560g | 87 | Pinches both ends of the bar twice. |
-| Tidekeeper | 1,800g | 98 | A swell pushes the bar one way, then reverses. |
-| Frost Maw | 2,000g | 100 | Ice dampens bar speed. Start moving early. |
+| Spray Minnow | 100g | 65 | |
+| Copper Mullet | 140g | 71 | |
+| Bell Crab | 180g | 76 | |
+| Sunstripe | 160g | 75 | |
+| Rose Seahorse | 200g | 80 | |
+| Mosaic Ray | 240g | 85 | |
+| Skipfin | 240g | 85 | |
+| Lance Marlin | 300g | 89 | |
+| Crown Tuna | 360g | 92 | |
+| Moon Jelly | 320g | 90 | |
+| Beacon Squid | 380g | 94 | |
+| Starjaw | 440g | 98 | |
+| Ghost Ribbon | 400g | 96 | Faint echoes trace its previous positions. Follow the solid fish. |
+| Ember Nautilus | 480g | 101 | Swings away and returns to its starting depth. |
+| Vault Lobster | 560g | 105 | Pinches both ends of the bar twice. |
+| Tidekeeper | 1,800g | 110 | A swell pushes the bar one way, then reverses. |
+| Frost Maw | 2,000g | 120 | Ice dampens bar speed. Start moving early. |
 
 ### Current and line drift
 

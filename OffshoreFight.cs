@@ -42,9 +42,11 @@ internal sealed partial class OffshoreFight
         this.fish=fish;
         strength=Math.Clamp((bar.difficulty-45)/55f,0,1);
         if(bar.difficulty>=45 && Game1.random.NextDouble()<.12+.48*strength)
-            count=bar.difficulty>=95?3:bar.difficulty>=78?2:1;
+            count=HazardLimit(bar.difficulty);
         remaining=count;
     }
+
+    private static int HazardLimit(float difficulty)=>difficulty>=95?3:difficulty>=78?2:difficulty>=45?1:0;
 
     internal void Advance()
     {
