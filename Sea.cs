@@ -32,8 +32,8 @@ internal static class Sea
         new("Ghost Ribbon",400,"Nearly transparent under pressure."),
         new("Ember Nautilus",480,"Its shell holds a spiral of warm gas."),
         new("Vault Lobster",560,"Its shell is dusted with flecks of gold."),
-        new("Tidekeeper",1800,"A gentle giant that follows the warm current."),
-        new("Frost Maw",2000,"It sings beneath the winter storms."),
+        new("Tidekeeper",5000,"A gentle giant that follows the warm current."),
+        new("Frost Maw",6000,"It sings beneath the winter storms."),
         new("Wreck Medallion",650,"A brass token from a lost expedition.")
     };
     internal static readonly Gear[] Parts = {

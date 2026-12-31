@@ -34,6 +34,37 @@ public sealed partial class ModEntry
         b.DrawString(Game1.smallFont,text,new Vector2(84,115),Game1.textColor,0,Vector2.Zero,
             Math.Min(1,(width-90)/Game1.smallFont.MeasureString(text).X),SpriteEffects.None,1);
     }
+    // The Beach and the ship both paint the hull before Stardew applies
+    // weather and its lightmap. A post-world overlay would stay bright in rain.
+    private void DrawMooring(SpriteBatch b)
+    {
+        if(!IsPier()||!ConstructionUnlocked)return;
+        mooring??=Helper.ModContent.Load<Texture2D>("assets/mooring.png");
+        var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
+        if(!ClearBerth(Game1.currentLocation)||!Docked)
+        {
+            b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            return;
+        }
+        var origin=Game1.GlobalToLocal(Game1.viewport,new Vector2(Berth.X*64,Berth.Y*64));
+        if(!Built)
+        {
+            construction??=Helper.ModContent.Load<Texture2D>("assets/construction.png");
+            b.Draw(construction,origin,new Rectangle(0,Stage*144,224,144),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
+            return;
+        }
+        DrawBerthedShip(b,origin);
+    }
+
+    private void DrawBerthedShip(SpriteBatch b,Vector2 origin)
+    {
+        hull??=Helper.ModContent.Load<Texture2D>("assets/boat.png");
+        mooring??=Helper.ModContent.Load<Texture2D>("assets/mooring.png");
+        DrawVessel(b,origin,Color.White);
+        b.Draw(mooring,origin+new Vector2(-72,320),new Rectangle(16,2,27,20),Color.White,0,Vector2.Zero,4,SpriteEffects.None,0);
+    }
+
     private void InstallDock(IModHelper helper)
     {
         void RefreshYard()
@@ -45,32 +76,6 @@ public sealed partial class ModEntry
         helper.Events.GameLoop.SaveLoaded+=(_,_)=>{MigrateBoat();RefreshYard();};
         helper.Events.GameLoop.DayStarted+=(_,_)=>RefreshYard();
         helper.Events.GameLoop.OneSecondUpdateTicked+=(_,_)=>{if(Context.IsWorldReady)RefreshConstructionUnlock();};
-        helper.Events.Display.RenderedWorld+=DrawMooring;
-        void DrawMooring(object? sender, StardewModdingAPI.Events.RenderedWorldEventArgs e)
-        {
-            if(!Context.IsWorldReady) return;
-            if(!IsPier() || !ConstructionUnlocked) return;
-            mooring??=helper.ModContent.Load<Texture2D>("assets/mooring.png");
-            var b=e.SpriteBatch;
-            var pier=Game1.GlobalToLocal(Game1.viewport,new Vector2(45*64,35*64));
-            if(!ClearBerth(Game1.currentLocation)||(Trip.Crew.Count>0&&Trip.Area>=0))
-            {
-                b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),Color.White,0,Vector2.Zero,4,SpriteEffects.None,1);
-                return;
-            }
-            hull??=helper.ModContent.Load<Texture2D>("assets/boat.png");
-            Vector2 origin=Game1.GlobalToLocal(Game1.viewport,new Vector2(Berth.X*64,Berth.Y*64));
-            var tint=BoatTint;
-            if(!Built)
-            {
-                construction??=helper.ModContent.Load<Texture2D>("assets/construction.png");
-                b.Draw(construction,origin,new Rectangle(0,Stage*144,224,144),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-                b.Draw(mooring,pier-new Vector2(32,8),new Rectangle(0,0,16,32),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-                return;
-            }
-            DrawVessel(b,origin+new Vector2(0,Heave/2),tint);
-            b.Draw(mooring,pier-new Vector2(8,0),new Rectangle(16,2,27,20),tint,0,Vector2.Zero,4,SpriteEffects.None,1);
-        }
         helper.Events.Display.RenderedHud+=(_,e)=>{
             if(!Context.IsWorldReady||!Game1.displayHUD||Game1.game1.takingMapScreenshot||Game1.activeClickableMenu!=null)return;
             if(IsPier()&&Context.IsPlayerFree&&Built&&Docked&&Near(Gangway)&&ClearBerth(Game1.currentLocation))

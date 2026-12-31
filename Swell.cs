@@ -64,7 +64,7 @@ public sealed partial class ModEntry
     private static void BeginSwell(out SeaView? __state)
     {
         __state=null;
-        if(Game1.currentLocation?.Name!=Boat)return;
+        if(Game1.currentLocation?.Name!=Boat||Docked)return;
         __state=new(Game1.viewport.Y,Game1.ambientLight,Game1.outdoorLight);
         Game1.viewport.Y-=DeckLift;
         // Stardew subtracts the squared lightmap. Limit the blue cast over deep water.

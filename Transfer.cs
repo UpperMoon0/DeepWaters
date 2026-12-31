@@ -159,6 +159,13 @@ public sealed partial class ModEntry
         return Ledger.Sellable(fish)?sale+sale/4:sale;
     }
 
+    private static void AddCargo(Expedition trip,Lot lot)
+    {
+        int n=trip.Cargo.FindIndex(l=>l.Owner==lot.Owner&&l.Id==lot.Id&&l.Price==lot.Price&&l.Quality==lot.Quality);
+        if(n<0)trip.Cargo.Add(lot);
+        else trip.Cargo[n]=lot with {Count=trip.Cargo[n].Count+lot.Count};
+    }
+
     private bool Pack(Farmer f,StardewValley.Object fish,int count)
     {
         var trip=Trip;
@@ -166,9 +173,7 @@ public sealed partial class ModEntry
         int price=PortPrice(fish,id);
         if(!CanUseShipBin(f)||!Ledger.Sellable(fish)||price<=0||count<=0||count>fish.Stack)return false;
         var lot=new Lot(id,fish.QualifiedItemId,fish.Quality,count,price);
-        int n=trip.Cargo.FindIndex(l=>l.Owner==id&&l.Id==lot.Id&&l.Price==price&&l.Quality==lot.Quality);
-        if(n<0)trip.Cargo.Add(lot);
-        else trip.Cargo[n]=lot with {Count=trip.Cargo[n].Count+lot.Count};
+        AddCargo(trip,lot);
         if(f==Game1.player)Learn("sale");
         trip.LastPacked[id]=lot;
         Publish(trip);

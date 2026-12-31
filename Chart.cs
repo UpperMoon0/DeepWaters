@@ -299,7 +299,7 @@ internal sealed partial class Voyage
             {
                 var catchData=ItemRegistry.GetDataOrErrorItem("(O)"+haul.ItemId);
                 b.Draw(catchData.GetTexture(),R(383,30,38,38),catchData.GetSourceRect(),Color.White);
-                Label(haul.School?"School":"Net",426,27,94,haul.School?schoolBlue:green,.77f);
+                Label(haul.School?"School to bin":"To bin",426,27,94,haul.School?schoolBlue:green,.77f);
                 Label($"{haul.Count}x {catchData.DisplayName}",426,48,94,brown,.8f);
             }
         }
@@ -508,7 +508,7 @@ internal sealed partial class Voyage
         if(Departing&&ModEntry.YardHold is {} due)hint=due;
         Label(hint,260,569,226,brown,.95f,true);
         if(previewNet&&new Rectangle(333,24,193,53).Contains(mouse))
-            tip="First eligible crossing here today.\nMatching schools double the net. Keep room aboard.";
+            tip="First eligible crossing here today.\nMatching schools double the haul. Sent to the ship bin.";
         if(hover>=0&&hover<count)
         {
             var pin=map.Regions[hover];

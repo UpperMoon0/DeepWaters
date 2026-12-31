@@ -47,7 +47,7 @@ internal sealed class Expedition
     public bool Separate {get;set;}
     public bool Includes(long id)=>Crew.Contains(id);
 }
-internal sealed record Fare(string Token,int Energy,TrawlHaul? Haul=null);
+internal sealed record Fare(string Token,int Energy);
 internal sealed record SailReply(string Token,bool Accepted,string Reason,int Sequence=0);
 internal sealed record PortDeparture(Order Order,long Captain,List<long> Crew);
 internal sealed class SailHistory
@@ -264,7 +264,6 @@ public sealed partial class ModEntry
         if(fare==null||FarePaid(player,fare))return;
         player.Stamina=Math.Max(0,player.Stamina-fare.Energy);
         player.modData[PaidFare]=fare.Token;
-        if(fare.Haul is {} haul)ReceiveTrawl(player,haul);
     }
 
     private static bool LocallyReady(Expedition trip)
@@ -370,7 +369,6 @@ public sealed partial class ModEntry
             if(Context.IsMainPlayer){EnsurePortEpoch();PreserveLegacyFare(Trip);ReconcileCrew();ProgressPortDeparture();ProgressCourse();}
             if(localTransition||Game1.currentLocation==null)return;
             PayPassage();
-            if(e.IsMultipleOf(60)&&Context.IsPlayerFree)RetryTrawl(Game1.player);
             Active.Value?.UpdateSailingRequest();
             var player=Game1.player;
             long id=player.UniqueMultiplayerID;
@@ -723,8 +721,8 @@ public sealed partial class ModEntry
         trip.NavigationRequest=cmd.Item;
         trip.Energy=cost;
         trip.Region=cmd.Arg;
-        var haul=ReserveTrawl(f,trip);
-        data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost,haul));
+        ReserveTrawl(f,trip);
+        data[FareKey+id]=JsonSerializer.Serialize(new Fare(trip.Id+"/"+trip.Leg,cost));
         Publish(trip);
         Reply(true);
         if(f==Game1.player){PayPassage();if(Aboard(map.Name))Active.Value?.SyncSite(cmd.Arg);}

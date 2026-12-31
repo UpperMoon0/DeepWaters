@@ -37,7 +37,7 @@ Once a delivery is complete, check the sign again to stock the following stage w
 
 Once the boat is complete, walk east onto its gangplank to board the shared Tidefin deck, regardless of personal Fishing level or whether you carry a rod. You can also interact with the gangplank. While docked you can fish in local Beach waters, use the cabin, sleep, pack fish and manage installed equipment. Walk west off the gangplank to return to the pier.
 
-Offshore, the water changes color by region. The Tidefin rocks gently as waves pass the bow. Select **Boat motion** along the bottom of the ship menu to switch between Low and Off. Off holds the deck, docked boat and menu preview steady while the water and spray continue moving. Each farmer has their own setting. Cabin windows glow at dusk as the deck cools to moonlight. Sunny Harbor loops on deck and in the cabin using the game's music volume. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
+Offshore, the water changes color by region. The Tidefin rocks gently as waves pass the bow. Select **Boat motion** along the bottom of the ship menu to switch between Low and Off. Off holds the deck, docked boat and menu preview steady while the water and spray continue moving. Each farmer has their own setting. Cabin windows glow at dusk as the deck cools to moonlight. The docked hull uses the same weather and lighting pass on both sides of the gangway. Boarding and entering the cabin keep the Beach soundtrack and the deck still looks out over the Beach water. Sunny Harbor starts only when you set sail, loops on deck and in the cabin using the game's music volume, and yields to the Beach when you return. The custom wave and hull sounds use the game's ambient volume slider and soften while you reel in a fish.
 
 There is one Tidefin per farm. Everyone sees the same construction stages and completed boat, contributes to the same construction stages and shares installed equipment. Existing completed boats and equipment are merged on load. The pier closes during the Night Market and festivals. Clear crab pots or other obstructions from the berth to let the boat dock.
 
@@ -85,8 +85,8 @@ Base prices exclude quality, professions and the Ship Bin premium. Offshore spec
 | Ghost Ribbon | 400g | 96 | Faint echoes trace its previous positions. Follow the solid fish. |
 | Ember Nautilus | 480g | 101 | Swings away and returns to its starting depth. |
 | Vault Lobster | 560g | 105 | Pinches both ends of the bar twice. |
-| Tidekeeper | 1,800g | 110 | A swell pushes the bar one way, then reverses. |
-| Frost Maw | 2,000g | 120 | Ice dampens bar speed. Start moving early. |
+| Tidekeeper | 5,000g | 110 | A swell pushes the bar one way, then reverses. |
+| Frost Maw | 6,000g | 120 | Ice dampens bar speed. Start moving early. |
 
 ### Current and line drift
 
@@ -204,7 +204,7 @@ Construction includes the working engine and hull. All seven optional fittings c
 
 Check the net in the chart header before sailing. The first qualifying crossing to each region each day gives the navigator one common local catch. If the daily school is a net species within your reach and active when you sail, you get **two of that species**. The Fishing 20 Captain specialty doubles either haul. The trawl never grants special fights, submarine fish, fishing XP or research credit.
 
-Keep backpack space free. If no fish is eligible or the net will not fit, the boat still sails and another crossing can claim that region later. Switching drivers or returning to port cannot duplicate a haul.
+The haul goes straight into the navigator’s section of the Ship Bin, even with a full backpack. Withdraw it there, or leave it to sell at the normal ship-bin premium when the voyage ends. If no fish is eligible, the boat still sails and another crossing can claim that region later. Switching drivers or returning to port cannot duplicate a haul.
 
 ### Level 20
 

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using StardewValley;
 
 namespace DeepWaters;
@@ -25,51 +24,29 @@ internal sealed record TrawlHaul(string ItemId,int Count,bool School)
 
 public sealed partial class ModEntry
 {
-    private const string PendingNet=Sea.Key+"pendingNet";
-
-    // Called by the host only on a committed leg. Nothing here can deny
-    // passage. A skipped haul leaves another crossing eligible today.
-    private TrawlHaul? ReserveTrawl(Farmer sailor,Expedition trip)
+    // Append the net to the same host-owned cargo ledger as an ordinary
+    // shipment, within the accepted leg. Backpack capacity is irrelevant;
+    // the catch can be withdrawn later through the ordinary bin transaction.
+    private void ReserveTrawl(Farmer sailor,Expedition trip)
     {
         trip.TrawlDay=null;
         string net="shipNet/"+trip.Area;
         int today=Game1.Date.TotalDays;
-        if(Shared("part4")!="1"||Shared(net)==today.ToString())return null;
+        if(Shared("part4")!="1"||Shared(net)==today.ToString())return;
         var site=Sea.Chart((long)Game1.uniqueIDForThisGame,(int)Game1.stats.DaysPlayed)[trip.Area];
         int reach=Sea.Limit(Level(sailor),Shared("part5")=="1");
         bool captain=sailor.modData.TryGetValue(Sea.Key+"specialty",out var spec)&&spec=="Captain";
         var haul=TrawlHaul.Select(site,reach,Game1.currentSeason,Game1.timeOfDay,Game1.isRaining,captain);
-        if(haul==null){Notice(sailor,"No trawl fish in reach. Try another crossing.");return null;}
-        if(sailor.modData.ContainsKey(PendingNet)||!CanReturnItems(sailor,new[]{haul.Stack()}))
-        {Notice(sailor,"Make room for the net and sail here again.");return null;}
+        if(haul==null){Notice(sailor,"No trawl fish in reach. Try another crossing.");return;}
+        if(haul.Stack() is not StardewValley.Object fish||!Ledger.Sellable(fish))return;
+        long owner=sailor.UniqueMultiplayerID;
+        int price=PortPrice(fish,owner);
+        if(price<=0)return;
+        AddCargo(trip,new Lot(owner,fish.QualifiedItemId,fish.Quality,haul.Count,price));
+        // Do not touch LastPacked: a passive haul is not a manual deposit.
         Game1.MasterPlayer.modData[Sea.Key+net]=today.ToString();
         trip.TrawlDay=today;
-        return haul;
-    }
-
-    // The same once-only receipt that charges the navigator delivers the
-    // whole stack. If inventory changed in transit, retain it on the owner.
-    private static void ReceiveTrawl(Farmer player,TrawlHaul haul)
-    {
-        var stack=haul.Stack();
-        if(!CanReturnItems(player,new[]{stack}))
-        {
-            if(!player.modData.ContainsKey(PendingNet))
-            {
-                player.modData[PendingNet]=JsonSerializer.Serialize(haul);
-                Game1.showRedMessage("Make room in your backpack for the trawl catch.");
-            }
-            return;
-        }
-        player.addItemToInventoryBool(stack);
-        player.modData.Remove(PendingNet);
         string label=haul.School?"School haul":"Trawl";
-        Game1.addHUDMessage(new HUDMessage($"{label}: {haul.Count} x {stack.DisplayName}"));
-    }
-
-    private static void RetryTrawl(Farmer player)
-    {
-        if(player.modData.TryGetValue(PendingNet,out var raw)&&JsonSerializer.Deserialize<TrawlHaul>(raw) is {} haul)
-            ReceiveTrawl(player,haul);
+        Notice(sailor,$"{label}: {haul.Count} x {fish.DisplayName} sent to ship bin.");
     }
 }

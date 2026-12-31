@@ -114,8 +114,8 @@ public sealed partial class ModEntry
             ("devices","Fit sonar at the shipyard."),("odds","Top three bite chances assume steady aim."),("compare","X sets the best depth. Compare full drift."));
         Add(15,"branch","Fishing careers","Reach Fishing 15.","Biologists earn 25% more research XP. Anglers lose 25% less catch progress. Your choice sets your options at Fishing 20.",
             ("careers","Select Fishing 15 in Skills. Click twice to choose."));
-        Add(16,"trawl","Trawl net",yard,"One local catch per region daily. An eligible school gives a pair. Captain doubles the haul.",
-            ("deepgear","Fit the trawl at Fishing 16."),("trawl","Check the net preview for a school bonus."),("+pairs","Keep matching offshore pairs to breed."));
+        Add(16,"trawl","Trawl net",yard,"One local catch per region daily goes straight into the ship bin. Eligible schools give a pair. Captain doubles the haul.",
+            ("deepgear","Fit the trawl at Fishing 16."),("trawl","Check the net preview for a school bonus."),("+pairs","Withdraw matching offshore pairs from the ship bin to breed."));
         Add(17,"winch","Power winch",yard,"The winch reaches 160 m early and widens the safe edges. It also reveals a deep school.",
             ("deepgear","Fit the winch at Fishing 17."),("shelf","Try 142 m in Open Ocean."),("reel","The wider bar helps on difficult catches."));
         Add(18,"lights","Deck lights",yard,"Lights narrow the spread around your chosen depth in Midnight Waters and the Abyss. Keel plates handle physical drift.",

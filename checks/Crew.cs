@@ -14,6 +14,7 @@ public sealed partial class ModEntry
         int tick=0;
         bool boot=false,started=false,selected=false;
         int[] stage=new int[2],cash=new int[2];
+        int guestTrawlValue=0;
         int[] filled=Array.Empty<int>();
         bool seenDeck=false,seenCargo=false,guestAtDockBin=false;
         int[] buildPhase=new int[2];
@@ -331,7 +332,8 @@ public sealed partial class ModEntry
                 Interact(Bunk);
                 if(Game1.activeClickableMenu is not DialogueBox)throw new Exception("Docked sleep prompt unavailable");
                 Game1.exitActiveMenu();Game1.dialogueUp=false;p.isInBed.Value=false;p.CanMove=true;
-                Log("Docked cabin, bed prompt and remote deposit/withdraw verified");
+                CheckPortSound();
+                Log("Docked cabin, bed prompt, Beach music and remote deposit/withdraw verified");
                 p.UsingTool=true;stage[1]=32;return;
             }
             if(i==1&&stage[i]==32&&stage[0]==31)
@@ -490,12 +492,16 @@ public sealed partial class ModEntry
                 if(i==0&&p.Stamina!=hostEnergy)throw new Exception("Host paid a passenger fare");
                 if(i==1)
                 {
-                    var haul=PendingFare(p.UniqueMultiplayerID)?.Haul;
-                    if(passengerEnergy-p.Stamina!=60||haul==null||Trip.TrawlDay!=Game1.Date.TotalDays
-                        ||!FishingPools.Areas[1].Any(row=>row.Bycatch&&row.ItemId==haul.ItemId)
-                        ||haul.Count!=(haul.School?2:1)||p.Items.CountId("(O)"+haul.ItemId)!=haul.Count)
-                        throw new Exception($"Guest fare or reef trawl wrong: {passengerEnergy} -> {p.Stamina}, {haul}");
-                    Log("Guest steered with host aboard, paid 60 and took the trawl");
+                    var net=Trip.Cargo.Single(l=>l.Quality==0);
+                    var predicted=TrawlHaul.Select(Sea.Chart((long)Game1.uniqueIDForThisGame,(int)Game1.stats.DaysPlayed)[1],
+                        Sea.Limit(Level(p),Shared("part5")=="1"),Game1.currentSeason,Game1.timeOfDay,Game1.isRaining,false);
+                    if(passengerEnergy-p.Stamina!=60||predicted==null||Trip.TrawlDay!=Game1.Date.TotalDays
+                        ||net.Owner!=p.UniqueMultiplayerID||net.Id!="(O)"+predicted.ItemId||net.Count!=predicted.Count
+                        ||net.Price!=PortPrice((StardewValley.Object)predicted.Stack(),p.UniqueMultiplayerID)
+                        ||Trip.Cargo.Count!=3||p.Items.CountId(net.Id)!=0)
+                        throw new Exception($"Guest fare or reef trawl wrong: {passengerEnergy} -> {p.Stamina}, {net}");
+                    guestTrawlValue=net.Price*net.Count;
+                    Log("Guest steered with host aboard, paid 60 and deposited the trawl in ship cargo");
                     if(Game1.activeClickableMenu==Active.Value)Game1.exitActiveMenu();
                     if(Game1.currentLocation.Name==Boat){Game1.warpFarmer(Cabin,10,7,2);stage[i]=64;return;}
                 }
@@ -518,7 +524,7 @@ public sealed partial class ModEntry
                 Game1.currentLocation.answerDialogueAction("Sleep_Yes",Array.Empty<string>());
                 return;
             }
-            if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==2){
+            if(stage[i]==7&&Game1.dayOfMonth==2&&Active.Value!=null&&Context.IsPlayerFree&&Game1.currentLocation.Name==Cabin&&Trip.Area==1&&Trip.Cargo.Count==3){
                 if(Active.Value.TestDepth!=(i==0?12:25))throw new Exception("Personal depth lost overnight");
                 if(Trip.NightsAtSea!=1||Trip.PassageCost(0)!=27)throw new Exception("Missing first night discount");
                 // Stand at the helm before measuring energy. Staying in bed
@@ -587,6 +593,10 @@ public sealed partial class ModEntry
                     return;
                 if(Trip.Energy!=27||passengerEnergy-p.Stamina!=27)
                     throw new Exception($"New navigator must pay the discounted fare once: {passengerEnergy} -> {p.Stamina}");
+                var extra=Trip.Cargo.Where(l=>l.Quality==0&&l.Owner==p.UniqueMultiplayerID).Sum(l=>l.Price*l.Count);
+                if(Trip.TrawlDay!=Game1.Date.TotalDays||extra<=guestTrawlValue
+                    ||Trip.Cargo.Count!=4)throw new Exception("Missing second regional trawl or duplicate haul");
+                guestTrawlValue=extra;
                 Log("Rapid remote course A retained; stale B rejected");
                 // Stardew's real local multiplayer disconnect path. The
                 // last sailor disappears while still on the boat.
@@ -600,7 +610,7 @@ public sealed partial class ModEntry
                 if(!busyReturnObserved)throw new Exception("Host event/transition gate blocked automatic return");
                 Log("Automatic return executed while host-local event gate was active");
                 var offline=Game1.getAllFarmers().Single(f=>f.UniqueMultiplayerID==crewIds[1]);
-                if(p.Money!=cash[0]+187||offline.Money!=cash[1]+374)
+                if(p.Money!=cash[0]+187||offline.Money!=cash[1]+374+guestTrawlValue)
                     throw new Exception("Automatic return payout mismatch");
                 if(!Game1.MasterPlayer.modData.TryGetValue(Receipt+crewIds[1],out var report)||
                     System.Text.Json.JsonSerializer.Deserialize<Expedition>(report)?.Id!=completedTrip)
@@ -615,7 +625,7 @@ public sealed partial class ModEntry
                     throw new Exception("Saved farmhand-only voyage returned before grace");
                 arrivalDeadlines.Value[crewIds[1]]=Environment.TickCount64-1;
                 ReconcileCrew();
-                if(Trip.Id!=""||Trip.Area!=-1||offline.Money!=cash[1]+374)
+                if(Trip.Id!=""||Trip.Area!=-1||offline.Money!=cash[1]+374+guestTrawlValue)
                     throw new Exception("Expired saved voyage was not returned exactly once");
                 Game1.MasterPlayer.modData[Receipt+crewIds[1]]=report;
                 Log("Saved offline crew grace and timeout OK");
@@ -631,7 +641,7 @@ public sealed partial class ModEntry
             }
             if(i==1&&stage[i]==10&&rejoined&&Game1.activeClickableMenu is Ledger)
             {
-                if(p.UniqueMultiplayerID!=crewIds[1]||p.Money!=cash[1]+374||Trip.Id!="")
+                if(p.UniqueMultiplayerID!=crewIds[1]||p.Money!=cash[1]+374+guestTrawlValue||Trip.Id!="")
                     throw new Exception("Offline payout/receipt lost or duplicated on reconnect");
                 Game1.activeClickableMenu.exitThisMenu();stage[1]=8;Log("Reconnect receipt OK");return;
             }
@@ -826,7 +836,7 @@ public sealed partial class ModEntry
             }
             if(i==1&&stage[i]==43&&Game1.activeClickableMenu is Ledger)
             {
-                if(Trip.Id!=""||Trip.Area!=-1||p.Money!=cash[1]+374)throw new Exception("Saved trip repeated payout");
+                if(Trip.Id!=""||Trip.Area!=-1||p.Money!=cash[1]+374+guestTrawlValue)throw new Exception("Saved trip repeated payout");
                 Game1.activeClickableMenu.exitThisMenu();stage[1]=44;return;
             }
             if(i==0&&stage[0]==41&&stage[1]==44&&!Game1.MasterPlayer.modData.ContainsKey(Receipt+crewIds[1]))
