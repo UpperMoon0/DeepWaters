@@ -4,6 +4,14 @@
 
 Take the Tidefin offshore, follow feeding bands through five regions, and raise Fishing from 10 to 20. A SMAPI expansion for [Valley Skills](https://github.com/UpperMoon0/ValleySkills).
 
+**[Download on CurseForge](https://www.curseforge.com/stardewvalley/mods/deep-waters)** · [First trip](#first-trip) · [Sea chart](#sea-chart) · [Co-op](#overnight-expeditions-and-co-op)
+
+## Aboard the Tidefin
+
+![A farmer aboard the Tidefin with the cabin, sonar and fishing gear on deck](assets/lesson-deck.png)
+
+Walk aboard at Willy’s pier. The table inside the cabin opens the sea chart. Once you reach your fishing grounds, set your line depth and cast straight from the deck.
+
 ## Fishing Field Notes
 
 With [Valley Skills 0.1.0](https://github.com/UpperMoon0/ValleySkills) or later, select **Skills > Fishing > Notes**. Press N with Fishing selected or use Y on a controller. Each farmer discovers the 38 lessons independently through Fishing ranks and first encounters. The 98 replayable frames show the actual game, from fishing letters and construction to co-op cargo, livewell breeding and tracking wakes. Pause or step through a demonstration to study a particular control.
@@ -54,6 +62,8 @@ Each of the five regions has one fishing spot. Each regular pool has ten species
 
 ### Reeling offshore
 
+![A farmer reels in a fish from the Tidefin using the fishing bar](assets/lesson-cast.png)
+
 Keep the fish inside the **bright center** for full reel speed. The **pale edges** still earn 35% progress but ignore hazards. The bright section is 96 pixels tall and shifts toward the ends of the track so you can reach fish hugging the surface or bottom. Every two pixels of bar size above 176 add one pixel offshore. A 256-pixel bar becomes 216. Fishing on land or at port is unchanged.
 
 A mine, jellyfish or whirlpool can show up while you reel in any fish offshore. Watch the pointer on the left. When a fish or treasure crosses the hazard, its icon moves aside so you can still see the target. Each warning lasts half a second before the hazard becomes active. Move just the bright center away from the pointer to avoid the effect. Your first encounter unlocks **Reeling hazards** in Fishing Field Notes.
@@ -98,6 +108,8 @@ The **Now** reading shows the depth of your lure. A taut line lifts it by up to 
 
 ### How depth affects a bite
 
+![Five orange fish cluster in the highlighted band near 20 metres](assets/lesson-depth.png)
+
 Each eligible fish has a preferred depth. Its chance rises smoothly as the line approaches that depth, with a small bonus for the nearest species. Current broadens the range. Every active fish within your line limit retains a chance, even at a different setting. Time, weather, season and rod restrictions still apply. Targeted bait multiplies the matching species’ weight by six before the odds are calculated. A prepared leviathan encounter at 285 m still takes priority.
 
 | Region | Examples of returning ocean species |
@@ -113,6 +125,8 @@ Each eligible fish has a preferred depth. Its chance rises smoothly as the line 
 The cabin uses the same interior tiles, walls, flooring and furniture system as a farmhouse. The host furnishes the cabin once per save. Furniture you take or move stays that way. The navigation table stays fixed. The crew can pick up the **Ship Bin** and place it on two adjacent floor tiles inside the Tidefin cabin only. Moving the bin leaves all packed fish in the shared hold. To upgrade an old blue station chest, leave it empty in its original spot (11, 7) until morning. It will turn into a Ship Bin.
 
 ## Sea chart
+
+![The sea chart shows the Tidefin between the pier, reef, lighthouse and wreck](assets/lesson-map.png)
 
 Walk aboard at the pier and use the model ship in the cabin to open the chart. Hover over the flags or landmarks for names. Pick a region and confirm the crossing. Anyone aboard can set the course. Only the player who starts the crossing spends stamina. The chart shows the total by the lightning bolt. Returning to Stardew Valley is always free. The whole crew travels together. New passengers can board only at port. Select **Return to port** or the home pier to confirm returning the crew and selling the catch. Choose **Ship menu** for gear, line depth and the field log.
 
